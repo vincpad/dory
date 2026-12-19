@@ -56,6 +56,10 @@ Côté web, la reconnaissance tourne en continu (`continuous: true`) et redémar
 
 Les cas `multi_cases` de `parse_cases.json` (7 dictées) sont rejoués par `eval-parse` en mode multiple. Ils vérifient le nombre de tâches, puis chaque tâche dans l'ordre.
 
+Premier passage (2026-12-19) : 57/59 (96,6 %), dictées 6/7. Les deux échecs sont des erreurs de date du modèle :
+- « premier lundi du mois » daté d'un lundi qui n'est pas le premier. Le serveur remplace désormais une échéance hors de la série par la première occurrence.
+- « samedi » rendu en jeudi dans une dictée de trois tâches. Aucune vérification serveur n'est possible pour une tâche non récurrente.
+
 ## Web
 
 Champ d'ajout rapide sur toutes les vues, bouton micro (Web Speech API en `fr-FR`, visible seulement si le navigateur la propose), puis aperçu en chips modifiables : titre, date, heure, projet, priorité, récurrence (libellé en français, règle modifiable), labels, rappels et sous-tâches. Dans une vue Projet, un brouillon sans projet explicite va dans ce projet plutôt que dans la boîte de réception.

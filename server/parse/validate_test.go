@@ -170,6 +170,13 @@ func TestValidateRecurrence(t *testing.T) {
 	if d.DueDate != "2026-12-01" || len(w) != 0 {
 		t.Fatalf("past one-off due date must be kept: %+v %v", d, w)
 	}
+	// A due date off the pattern becomes the first occurrence
+	// (eval-parse: "premier lundi du mois" due on Monday 21 December).
+	d, w = Validate(&Result{Title: "x", DueDate: ptr("2026-12-21"),
+		Recurrence: Recurrence{Freq: ptr("MONTHLY"), ByDay: []string{"MO"}, Nth: ptr(1)}}, req)
+	if d.DueDate != "2027-01-04" || len(w) != 1 {
+		t.Fatalf("off-pattern due date: %+v %v", d, w)
+	}
 	// Every-other-week without a date: next Tuesday, not the RFC 5545 week
 	// anchor (which would give the 29th from a Saturday).
 	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{Freq: ptr("WEEKLY"), Interval: ptr(2), ByDay: []string{"TU"}}}, req)

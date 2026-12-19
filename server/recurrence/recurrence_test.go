@@ -87,3 +87,23 @@ func TestNextErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestIsOccurrence(t *testing.T) {
+	cases := []struct {
+		rule, date string
+		want       bool
+	}{
+		{"FREQ=MONTHLY;BYDAY=1MO", "2027-01-04", true},
+		{"FREQ=MONTHLY;BYDAY=1MO", "2026-12-21", false}, // a Monday, not the first one
+		{"FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", "2026-12-29", true},
+		{"FREQ=WEEKLY;BYDAY=MO", "2026-12-22", false},
+		{"FREQ=MONTHLY;BYMONTHDAY=-1", "2027-02-28", true},
+		{"FREQ=MONTHLY;INTERVAL=3", "2026-12-19", true}, // no BY*: any day anchors
+		{"FREQ=DAILY", "2026-12-19", true},
+	}
+	for _, c := range cases {
+		if got := IsOccurrence(c.rule, c.date); got != c.want {
+			t.Errorf("%s on %s: %v, want %v", c.rule, c.date, got, c.want)
+		}
+	}
+}

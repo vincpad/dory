@@ -34,6 +34,7 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 
 	now := req.Now.In(req.Location)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, req.Location)
+	dateFromTime := false
 
 	d := &Draft{
 		Title:     truncate(strings.TrimSpace(res.Title), maxTitle),
@@ -61,6 +62,7 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 			if d.DueDate == "" {
 				// "à 15h" alone means today.
 				d.DueDate = today.Format(time.DateOnly)
+				dateFromTime = true
 			}
 		} else {
 			warn("heure invalide ignorée : %q", *res.DueTime)
@@ -103,12 +105,19 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 				d.RecurrenceMode = modeAfter
 			}
 			// The due date is the first upcoming occurrence (docs/SPECS.md).
-			// A past date is an LLM slip (seen: right day, year 2020).
-			if d.DueDate == "" || d.DueDate < today.Format(time.DateOnly) {
-				if d.DueDate != "" {
-					warn("échéance passée remplacée par la prochaine occurrence : %s", d.DueDate)
-				}
-				d.DueDate, _ = recurrence.FirstOccurrence(rule, today.Format(time.DateOnly))
+			// LLM slips seen in eval-parse: right day but year 2020; "premier
+			// lundi du mois" due on a Monday that is not the first one.
+			todayISO := today.Format(time.DateOnly)
+			switch {
+			case d.DueDate == "" || dateFromTime:
+				// No date from the model ("en semaine à 7h30"): first occurrence.
+				d.DueDate, _ = recurrence.FirstOccurrence(rule, todayISO)
+			case d.DueDate < todayISO:
+				warn("échéance passée remplacée par la prochaine occurrence : %s", d.DueDate)
+				d.DueDate, _ = recurrence.FirstOccurrence(rule, todayISO)
+			case !recurrence.IsOccurrence(rule, d.DueDate):
+				warn("échéance hors de la série remplacée par la première occurrence : %s", d.DueDate)
+				d.DueDate, _ = recurrence.FirstOccurrence(rule, todayISO)
 			}
 		}
 	}

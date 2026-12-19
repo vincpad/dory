@@ -131,6 +131,13 @@ func FirstOccurrence(rule, today string) (string, error) {
 	return next.Format(dateLayout), nil
 }
 
+// IsOccurrence reports whether date falls on the rule's pattern (INTERVAL
+// ignored: any matching day can anchor the series).
+func IsOccurrence(rule, date string) bool {
+	first, err := FirstOccurrence(rule, date)
+	return err == nil && first == date
+}
+
 // addPeriod adds n periods, clamping month-based additions to the end of the
 // month (31 January + 1 month = 28 February).
 func addPeriod(d time.Time, freq rrule.Frequency, n int) time.Time {
