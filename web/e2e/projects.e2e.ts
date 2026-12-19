@@ -8,6 +8,16 @@ test('create, share, archive and delete a project', async ({ loggedIn: page, api
 	try {
 		// Create "Vacances" in Perso: the app opens it.
 		await page.getByTestId('add-project').click();
+		// The colour swatches stay visible in both themes (their radio overlay is transparent).
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			const radios = page.locator('dialog input[name="color"]');
+			await expect(radios).toHaveCount(10);
+			await expect(radios.first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			await page
+				.locator('dialog')
+				.screenshot({ path: `test-results/project-dialog-${scheme}.png` });
+		}
 		await page.getByTestId('project-name').fill('Vacances');
 		await page.getByTestId('project-space').selectOption({ label: 'Perso' });
 		await page.getByRole('button', { name: 'Créer le projet' }).click();

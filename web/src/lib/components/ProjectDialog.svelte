@@ -180,7 +180,11 @@
 	}
 
 	.swatch input {
+		/* Transparent hit area over the colour (the global input style would hide it). */
 		appearance: none;
+		background: transparent;
+		border: none;
+		padding: 0;
 		margin: 0;
 		width: 100%;
 		height: 100%;
