@@ -19,7 +19,7 @@ define not_implemented
 	@echo "$(1) : pas encore implémenté"
 endef
 
-.PHONY: help ci dev down logs ps smoke test test-server test-web e2e \
+.PHONY: help ci dev down logs ps seed smoke test test-server test-web e2e \
 	android-test android-it eval-parse lint lint-server
 
 help: ## List available targets
@@ -45,6 +45,9 @@ logs: ## Follow container logs
 
 ps: ## Show container status
 	$(COMPOSE_DEV) ps
+
+seed: ## Seed dev data (alice@ / bob@example.com, password123) into the dev stack
+	./scripts/seed.sh
 
 smoke: ## Run smoke checks against the running dev stack
 	./scripts/smoke.sh

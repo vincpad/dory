@@ -8,7 +8,12 @@ import (
 	"path/filepath"
 
 	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/plugins/migratecmd"
 	"github.com/pocketbase/pocketbase/tools/osutils"
+	"github.com/spf13/cobra"
+
+	"github.com/todo-kickoff/server/clock"
+	"github.com/todo-kickoff/server/seed"
 )
 
 func main() {
@@ -22,7 +27,21 @@ func main() {
 		"the directory to serve static files from (web build)",
 	)
 
-	configure(app, &publicDir)
+	// Schema changes are written by hand in server/migrations (no automigrate).
+	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Automigrate: false})
+
+	configure(app, &publicDir, clock.System)
+
+	var seedPassword string
+	seedCmd := &cobra.Command{
+		Use:   "seed",
+		Short: "Create development data (2 users, a shared project, sample tasks)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return seed.Run(app, clock.System.Now(), seedPassword, cmd.OutOrStdout())
+		},
+	}
+	seedCmd.Flags().StringVar(&seedPassword, "password", seed.DefaultPassword, "password of the seeded users")
+	app.RootCmd.AddCommand(seedCmd)
 
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
