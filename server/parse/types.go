@@ -119,4 +119,7 @@ type Response struct {
 	Warnings []string `json:"warnings"`
 	// "unavailable" or "quota" when Status is "to_parse".
 	Error string `json:"error,omitempty"`
+	// Detail is the underlying provider error, for server logs and
+	// eval-parse only: it may contain provider internals, never sent to clients.
+	Detail string `json:"-"`
 }

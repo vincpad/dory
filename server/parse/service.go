@@ -82,7 +82,7 @@ func (s *Service) handle(e *core.RequestEvent) error {
 	}
 	resp := s.Run(e.Request.Context(), Request{Text: in.Text, Now: now, Location: loc, Context: userCtx})
 	if resp.Error != "" {
-		e.App.Logger().Warn("parse fallback", "provider", resp.Provider, "error", resp.Error)
+		e.App.Logger().Warn("parse fallback", "provider", resp.Provider, "error", resp.Error, "detail", resp.Detail)
 	}
 	return e.JSON(http.StatusOK, resp)
 }
@@ -97,6 +97,7 @@ func (s *Service) Run(ctx context.Context, req Request) Response {
 	if err != nil {
 		resp.Status = "to_parse"
 		resp.Error = "unavailable"
+		resp.Detail = err.Error()
 		if errors.Is(err, ErrQuota) {
 			resp.Error = "quota"
 		}
@@ -194,6 +195,7 @@ func (s *Service) RetryPending(app core.App) (int, error) {
 			if resp.Error == "quota" {
 				return parsed, ErrQuota
 			}
+			app.Logger().Warn("parse retry failed", "task", task.Id, "detail", resp.Detail)
 			continue
 		}
 		if err := ApplyDraft(app, task, userID, resp.Draft); err != nil {

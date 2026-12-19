@@ -128,8 +128,12 @@ func TestParseEndpoint(t *testing.T) {
 			`"due_date":"2027-03-30"`),
 		scenario("resolves a project of the user", fx.token, `{"text":"ranger #maison"}`, http.StatusOK,
 			`"project_id":"`+fx.maisonID+`"`),
-		scenario("provider unavailable -> to_parse", fx.token, `{"text":"__fail__ acheter du pain"}`, http.StatusOK,
-			`"status":"to_parse"`, `"error":"unavailable"`),
+		func() tests.ApiScenario {
+			s := scenario("provider unavailable -> to_parse, without leaking the provider error", fx.token,
+				`{"text":"__fail__ acheter du pain"}`, http.StatusOK, `"status":"to_parse"`, `"error":"unavailable"`)
+			s.NotExpectedContent = []string{"llm unavailable", "detail"}
+			return s
+		}(),
 		scenario("quota exceeded -> to_parse", fx.token, `{"text":"__quota__ x"}`, http.StatusOK,
 			`"status":"to_parse"`, `"error":"quota"`),
 	} {

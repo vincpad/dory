@@ -20,6 +20,8 @@ func main() {
 	only := flag.String("only", "", "comma-separated case ids or tags to run")
 	delay := flag.Duration("delay", 4*time.Second, "pause between calls (free-tier rate limits)")
 	minRate := flag.Float64("min", 90, "exit with status 1 below this success rate (%)")
+	retries := flag.Int("retries", 1, "retries after a transient provider error (not quota)")
+	retryPause := flag.Duration("retry-pause", 10*time.Second, "pause before a retry")
 	flag.Parse()
 
 	if os.Getenv("GEMINI_API_KEY") == "" {
@@ -59,9 +61,15 @@ func main() {
 			fail(err.Error())
 		}
 		resp := svc.Run(context.Background(), req)
+		var notes []string
+		for attempt := 1; attempt <= *retries && resp.Status != "ok" && resp.Error != "quota"; attempt++ {
+			notes = append(notes, fmt.Sprintf("attempt %d: %s", attempt, resp.Detail))
+			time.Sleep(*retryPause)
+			resp = svc.Run(context.Background(), req)
+		}
 		var diffs []string
 		if resp.Status != "ok" {
-			diffs = []string{"provider error: " + resp.Error}
+			diffs = []string{fmt.Sprintf("provider error: %s: %s", resp.Error, resp.Detail)}
 		} else {
 			diffs = parse.Compare(c.Expected, resp.Draft, file.Context)
 		}
@@ -81,7 +89,13 @@ func main() {
 		if !ok {
 			status = "FAIL"
 		}
+		if ok && len(notes) > 0 {
+			status = "PASS*"
+		}
 		fmt.Printf("%s  %-32s %q\n", status, c.ID, c.Text)
+		for _, n := range notes {
+			fmt.Printf("      retried after transient error (%s)\n", n)
+		}
 		for _, d := range diffs {
 			fmt.Printf("      %s\n", d)
 		}
