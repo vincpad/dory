@@ -24,10 +24,10 @@ async function call<T>(method: string, path: string, token: string, body?: unkno
 export class Api {
 	constructor(readonly user: TestUser) {}
 
-	/** Inbox of the user's default space (Perso). */
-	async inbox(): Promise<string> {
+	/** Inbox of one of the user's spaces (Perso by default). */
+	async inbox(space: 'Perso' | 'Pro' = 'Perso'): Promise<string> {
 		const filter = encodeURIComponent(
-			`user_id="${this.user.id}" && project_id.is_inbox=true && space_id.name="Perso"`
+			`user_id="${this.user.id}" && project_id.is_inbox=true && space_id.name="${space}"`
 		);
 		const res = await call<{ items: { project_id: string }[] }>(
 			'GET',

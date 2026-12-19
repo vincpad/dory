@@ -166,3 +166,30 @@ test('logout returns to the login page', async ({ loggedIn: page }) => {
 	await page.goto('/today');
 	await expect(page).toHaveURL(/\/login$/);
 });
+
+test('all tasks view, filtered by space', async ({ loggedIn: page, api }) => {
+	const perso = await api.inbox();
+	const pro = await api.inbox('Pro');
+	await api.createTask({ project_id: pro, title: 'Devis client' });
+	await api.createTask({ project_id: pro, title: 'Relancer facture', due_date: parisDate(10) });
+	await api.createTask({ project_id: perso, title: 'Réparer le vélo' });
+	await page.getByRole('link', { name: 'Toutes les tâches' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Toutes les tâches' })).toBeVisible();
+
+	const visible = () =>
+		page
+			.locator('[data-testid="task-row"]')
+			.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.title).sort());
+	await expect.poll(visible).toEqual(['Devis client', 'Relancer facture', 'Réparer le vélo']);
+
+	await page.getByRole('radio', { name: 'Pro' }).click();
+	await expect.poll(visible).toEqual(['Devis client', 'Relancer facture']);
+
+	await page.getByRole('radio', { name: 'Perso' }).click();
+	await expect.poll(visible).toEqual(['Réparer le vélo']);
+
+	await page.getByRole('radio', { name: 'Tous' }).click();
+	await expect.poll(visible).toEqual(['Devis client', 'Relancer facture', 'Réparer le vélo']);
+	await expect(page.getByTestId('all-count')).toHaveText('3');
+	await page.screenshot({ path: SCREENSHOT.replace('today.png', 'all.png'), fullPage: true });
+});

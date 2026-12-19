@@ -74,7 +74,7 @@ export interface TaskLabel extends BaseRecord {
 	user_id: string;
 }
 
-export type ViewName = 'today' | 'upcoming' | 'project';
+export type ViewName = 'today' | 'upcoming' | 'project' | 'all';
 export type SortBy = 'default' | 'due' | 'priority' | 'created' | 'manual';
 export type GroupBy = 'none' | 'day' | 'project' | 'space' | 'priority' | 'label' | 'assignee';
 

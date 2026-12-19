@@ -21,11 +21,18 @@
 			? t.views.today
 			: view === 'upcoming'
 				? t.views.upcoming
-				: (project?.name ?? '')
+				: view === 'all'
+					? t.views.all
+					: (project?.name ?? '')
 	);
-	// Manual reordering only makes sense when the list shows the manual order.
+	// The project name is redundant inside a project or under project headings.
+	const showProject = $derived(view !== 'project' && prefs.group !== 'project');
+	// Manual reordering only makes sense when the list shows the manual order
+	// of a single project per section.
 	const sortable = $derived(
-		view === 'project' && prefs.sort === 'manual' && prefs.group === 'none'
+		prefs.sort === 'manual' &&
+			((view === 'project' && prefs.group === 'none') ||
+				(view === 'all' && prefs.group === 'project'))
 	);
 </script>
 
@@ -42,7 +49,7 @@
 	defaultDate={view === 'today' ? store.today : ''}
 />
 
-<TaskList {sections} {view} {sortable} onopen={(task: Task) => (editing = task.id)} />
+<TaskList {sections} {view} {sortable} {showProject} onopen={(task: Task) => (editing = task.id)} />
 
 {#if editing}
 	{#key editing}

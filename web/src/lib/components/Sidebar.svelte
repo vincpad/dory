@@ -10,6 +10,10 @@
 		buildView('today', store.context).reduce((n, section) => n + section.rows.length, 0)
 	);
 
+	const allCount = $derived(
+		buildView('all', store.context).reduce((n, section) => n + section.rows.length, 0)
+	);
+
 	const visibleProjects = $derived(
 		store.myProjects.filter(
 			(p) => !store.spaceFilter || store.projectSpace.get(p.id) === store.spaceFilter
@@ -66,6 +70,12 @@
 		<li>
 			<a href={resolve('/upcoming')} class:active={isActive(resolve('/upcoming'))}>
 				<span>{t.nav.upcoming}</span>
+			</a>
+		</li>
+		<li>
+			<a href={resolve('/all')} class:active={isActive(resolve('/all'))}>
+				<span>{t.nav.all}</span>
+				{#if allCount > 0}<span class="count" data-testid="all-count">{allCount}</span>{/if}
 			</a>
 		</li>
 	</ul>

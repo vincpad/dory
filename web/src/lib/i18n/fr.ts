@@ -20,6 +20,7 @@ export const t = {
 	nav: {
 		today: "Aujourd'hui",
 		upcoming: 'À venir',
+		all: 'Toutes les tâches',
 		projects: 'Projets',
 		allSpaces: 'Tous',
 		spaceFilter: 'Espace'
@@ -28,6 +29,8 @@ export const t = {
 		today: "Aujourd'hui",
 		overdue: 'En retard',
 		upcoming: 'À venir',
+		all: 'Toutes les tâches',
+		noDate: 'Sans date',
 		empty: 'Rien à faire ici.',
 		noLabel: 'Sans label',
 		unassigned: 'Non assignée',

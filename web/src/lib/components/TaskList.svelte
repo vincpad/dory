@@ -8,10 +8,11 @@
 		sections: Section[];
 		view: ViewName;
 		sortable: boolean;
+		showProject: boolean;
 		onopen: (task: Task) => void;
 	}
 
-	let { sections, view, sortable, onopen }: Props = $props();
+	let { sections, view, sortable, showProject, onopen }: Props = $props();
 </script>
 
 {#if sections.length === 0}
@@ -29,6 +30,7 @@
 					{view}
 					{siblings}
 					{sortable}
+					{showProject}
 					children={row.children}
 					progress={row.progress}
 					parentTitle={row.parentTitle}

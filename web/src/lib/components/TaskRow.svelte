@@ -14,6 +14,8 @@
 		/** Siblings in display order, for drag & drop. */
 		siblings: Task[];
 		sortable: boolean;
+		/** Show the project name (hidden when the list is already by project). */
+		showProject?: boolean;
 		children?: Task[];
 		progress?: Progress;
 		parentTitle?: string;
@@ -25,6 +27,7 @@
 		view,
 		siblings,
 		sortable,
+		showProject = true,
 		children = [],
 		progress,
 		parentTitle,
@@ -123,7 +126,7 @@
 					<span class="chip" data-testid="progress">☑ {progress.done}/{progress.total}</span>
 				{/if}
 				{#if assignee}<span class="chip">@{assignee.name || assignee.email}</span>{/if}
-				{#if view !== 'project' && project}
+				{#if showProject && project}
 					<span class="project">{projectLabel}</span>
 				{/if}
 			</span>
@@ -142,7 +145,7 @@
 	{#if expanded && children.length > 0}
 		<ul class="children">
 			{#each children as child (child.id)}
-				<TaskRow task={child} {view} siblings={children} {sortable} {onopen} />
+				<TaskRow task={child} {view} siblings={children} {sortable} {showProject} {onopen} />
 			{/each}
 		</ul>
 	{/if}

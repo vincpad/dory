@@ -315,3 +315,49 @@ describe('progressByParent', () => {
 		expect(progress.get(parent.id)).toEqual({ done: 1, total: 1 });
 	});
 });
+
+describe('All tasks view', () => {
+	const tasks = () => {
+		const parent = task({ title: 'Courses', project_id: 'home', position: 'a1' });
+		return [
+			task({ title: 'Undated perso', project_id: 'inbox', position: 'a0' }),
+			parent,
+			task({ title: 'Pain', project_id: 'home', parent_id: parent.id, due_date: TODAY }),
+			task({ title: 'Dated pro', project_id: 'work', due_date: '2027-01-15' }),
+			task({ title: 'Overdue pro', project_id: 'work', due_date: '2026-12-01', position: 'a5' }),
+			task({ title: 'Done', project_id: 'work', status: 'done' }),
+			task({ title: 'Deleted', project_id: 'inbox', deleted_at: 'x' })
+		];
+	};
+
+	it('lists every open task, dated or not, grouped by project with nested subtasks', () => {
+		const sections = buildView('all', ctx(tasks()));
+		expect(sections.map((s) => s.title)).toEqual([
+			'Client',
+			'Boîte de réception · Perso',
+			'Maison'
+		]);
+		expect(titles(sections[0].rows)).toEqual(['Dated pro', 'Overdue pro']);
+		expect(titles(sections[1].rows)).toEqual(['Undated perso']);
+		const courses = sections[2].rows[0];
+		expect(courses.task.title).toBe('Courses');
+		expect(courses.children.map((c) => c.title)).toEqual(['Pain']);
+		expect(courses.parentTitle).toBeUndefined();
+	});
+
+	it('shows only the Pro tasks, only the Perso tasks, or all of them', () => {
+		const all = (spaceFilter: string) =>
+			buildView('all', ctx(tasks(), { spaceFilter }))
+				.flatMap((s) => titles(s.rows))
+				.sort();
+		expect(all('pro')).toEqual(['Dated pro', 'Overdue pro']);
+		expect(all('perso')).toEqual(['Courses', 'Undated perso']);
+		expect(all('')).toEqual(['Courses', 'Dated pro', 'Overdue pro', 'Undated perso']);
+	});
+
+	it('groups undated tasks under "Sans date", last', () => {
+		const sections = buildView('all', ctx(tasks()), { sort: 'default', group: 'day' });
+		expect(sections.map((s) => s.title).at(-1)).toBe('Sans date');
+		expect(titles(sections.at(-1)!.rows).sort()).toEqual(['Courses', 'Undated perso']);
+	});
+});

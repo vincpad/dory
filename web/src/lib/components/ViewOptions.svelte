@@ -9,7 +9,8 @@
 	const groups: Record<ViewName, GroupBy[]> = {
 		today: ['none', 'project', 'space', 'priority', 'label', 'assignee'],
 		upcoming: ['day', 'none', 'project', 'space', 'priority', 'label', 'assignee'],
-		project: ['none', 'priority', 'label', 'assignee']
+		project: ['none', 'priority', 'label', 'assignee'],
+		all: ['project', 'space', 'none', 'day', 'priority', 'label', 'assignee']
 	};
 
 	const prefs = $derived(store.viewPrefs(view));

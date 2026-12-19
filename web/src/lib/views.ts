@@ -56,7 +56,9 @@ export interface ViewContext {
 export const DEFAULT_PREFS: Record<ViewName, ViewPrefs> = {
 	today: { sort: 'default', group: 'none' },
 	upcoming: { sort: 'default', group: 'day' },
-	project: { sort: 'manual', group: 'none' }
+	project: { sort: 'manual', group: 'none' },
+	// Every open task of the filtered space(s), dated or not, by project.
+	all: { sort: 'manual', group: 'project' }
 };
 
 // ---------------------------------------------------------------------------
@@ -146,6 +148,8 @@ function select(view: ViewName, ctx: ViewContext): Task[] {
 			return visible.filter((task) => task.due_date > ctx.today);
 		case 'project':
 			return visible.filter((task) => task.project_id === ctx.projectId && !task.parent_id);
+		case 'all':
+			return visible.filter((task) => !task.parent_id);
 	}
 }
 
@@ -161,6 +165,7 @@ interface Group {
 function groupsOf(task: Task, group: GroupBy, ctx: ViewContext): Group[] {
 	switch (group) {
 		case 'day':
+			if (!task.due_date) return [{ key: '', title: t.views.noDate, order: '\uffff' }];
 			return [
 				{
 					key: task.due_date,
@@ -234,8 +239,11 @@ export function buildView(
 	const progress = progressByParent(ctx.tasks);
 	const titles = new Map(ctx.tasks.map((task) => [task.id, task.title]));
 
+	// Project and All views nest subtasks under their parent; Today and
+	// Upcoming list dated subtasks on their own.
+	const nested = view === 'project' || view === 'all';
 	const children = new Map<string, Task[]>();
-	if (view === 'project') {
+	if (nested) {
 		for (const task of ctx.tasks) {
 			if (!task.parent_id || !isLive(task)) continue;
 			const list = children.get(task.parent_id) ?? [];
@@ -248,7 +256,7 @@ export function buildView(
 	const toRow = (task: Task): TaskRow => ({
 		task,
 		children: children.get(task.id) ?? [],
-		parentTitle: view !== 'project' && task.parent_id ? titles.get(task.parent_id) : undefined,
+		parentTitle: !nested && task.parent_id ? titles.get(task.parent_id) : undefined,
 		progress: progress.get(task.id)
 	});
 
