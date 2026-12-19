@@ -75,11 +75,13 @@ Décisions : `docs/decisions/0005-notifications.md` (heures calmes reportées, c
 
 ## Phase 6 — Android : base et synchronisation
 
-- [ ] Projet Gradle, Hilt, Room (mêmes entités que le serveur), écran de connexion (URL du serveur + identifiants)
-- [ ] Synchronisation : envoi des changements locaux, récupération depuis le dernier `updated_at`, conflits par dernière écriture ; WorkManager périodique + à la demande
-- [ ] Écrans Aujourd'hui, À venir, Projet, détail de tâche, sous-tâches, tri
-- [ ] Récurrence locale avec lib-recur, testée contre `shared/fixtures/recurrence.json`
-- [ ] Ajout rapide texte → `/api/parse` → aperçu ; hors-ligne : enregistrement `to_parse`
+- [x] Projet Gradle, Hilt, Room (mêmes entités que le serveur), écran de connexion (URL du serveur + identifiants)
+- [x] Synchronisation : envoi des changements locaux, récupération depuis le dernier `updated_at`, conflits par dernière écriture ; WorkManager périodique + à la demande
+- [x] Écrans Aujourd'hui, À venir, Projet, détail de tâche, sous-tâches, tri
+- [x] Récurrence locale avec lib-recur, testée contre `shared/fixtures/recurrence.json`
+- [x] Ajout rapide texte → `/api/parse` → aperçu ; hors-ligne : enregistrement `to_parse`
+
+Décisions : `docs/decisions/0006-android.md` (Android 17 : permission `ACCESS_LOCAL_NETWORK` pour un serveur local ; Kotlin 2.4 tant que Hilt ne lit pas 2.5).
 
 **Vérification** : `make android-test` (Room, sync avec serveur simulé, fixtures récurrence) ; `make android-it` sur émulateur contre `make dev` : se connecter, créer une tâche sur le web, la voir apparaître sur Android, la compléter hors-ligne (`adb shell svc wifi disable` et `svc data disable`), rétablir le réseau, vérifier côté serveur.
 

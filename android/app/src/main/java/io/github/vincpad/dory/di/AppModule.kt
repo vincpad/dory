@@ -2,6 +2,7 @@ package io.github.vincpad.dory.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.work.WorkManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,6 +30,11 @@ object AppModule {
 
     @Provides @Singleton
     fun clock(): Clock = Clock.systemDefaultZone()
+
+    @Provides
+    fun workManager(
+        @ApplicationContext context: Context,
+    ): WorkManager = WorkManager.getInstance(context)
 
     @Provides @Singleton
     fun httpClient(): HttpClient =

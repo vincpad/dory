@@ -3,7 +3,10 @@ package io.github.vincpad.dory.data.repo
 import androidx.room.withTransaction
 import io.github.vincpad.dory.data.local.AppDatabase
 import io.github.vincpad.dory.data.local.PendingChange
+import io.github.vincpad.dory.data.local.ReminderEntity
 import io.github.vincpad.dory.data.local.TaskEntity
+import io.github.vincpad.dory.data.local.TaskLabelEntity
+import io.github.vincpad.dory.data.remote.Draft
 import io.github.vincpad.dory.data.remote.SessionStore
 import io.github.vincpad.dory.domain.FractionalIndex
 import io.github.vincpad.dory.domain.Recurrence
@@ -113,6 +116,68 @@ class TaskRepository(
         }
         requestSync()
     }
+
+    /**
+     * Saves a reviewed natural-language draft: the task, its subtasks, the
+     * user's reminders and labels.
+     */
+    suspend fun createFromDraft(
+        draft: Draft,
+        rawText: String,
+    ): TaskEntity {
+        val me = session.cached.userId
+        val task =
+            create(
+                TaskEntity(
+                    id = "",
+                    projectId = draft.projectId.ifEmpty { defaultInboxId() },
+                    title = draft.title,
+                    priority = draft.priority,
+                    dueDate = draft.dueDate,
+                    dueTime = if (draft.dueDate.isEmpty()) "" else draft.dueTime,
+                    rrule = draft.rrule,
+                    recurrenceMode = draft.recurrenceMode.ifEmpty { Recurrence.MODE_FIXED },
+                    rawInput = rawText,
+                ),
+            )
+        for (sub in draft.subtasks) {
+            create(TaskEntity(id = "", projectId = task.projectId, parentId = task.id, title = sub.title, dueDate = sub.dueDate))
+        }
+        for (r in draft.reminders) {
+            val reminder = ReminderEntity(id = UUID.randomUUID().toString(), taskId = task.id, userId = me, offsetMinutes = r.offsetMinutes)
+            db.withTransaction {
+                db.refs().upsertReminder(reminder)
+                enqueue("reminders", reminder.id, "create", record(ReminderEntity.serializer(), reminder))
+            }
+        }
+        for (l in draft.labels) {
+            val link = TaskLabelEntity(id = UUID.randomUUID().toString(), taskId = task.id, labelId = l.id, userId = me)
+            db.withTransaction {
+                db.refs().upsertTaskLabels(listOf(link))
+                enqueue("task_labels", link.id, "create", record(TaskLabelEntity.serializer(), link))
+            }
+        }
+        requestSync()
+        return task
+    }
+
+    /** Parse impossible (offline, provider down): keep the raw sentence. */
+    suspend fun createToParse(text: String): TaskEntity =
+        create(TaskEntity(id = "", projectId = defaultInboxId(), title = text, rawInput = text, status = "to_parse"))
+
+    /** Inbox of the user's default space. */
+    suspend fun defaultInboxId(): String {
+        val me = session.cached.userId
+        val settings = db.refs().settings()
+        val projects = db.refs().projects().associateBy { it.id }
+        val mine = db.refs().members().filter { it.userId == me && projects[it.projectId]?.isInbox == true }
+        return (mine.firstOrNull { it.spaceId == settings?.defaultSpaceId } ?: mine.firstOrNull())?.projectId.orEmpty()
+    }
+
+    private fun <T> record(
+        serializer: kotlinx.serialization.KSerializer<T>,
+        value: T,
+    ): JsonObject = JsonObject(json.encodeToJsonElement(serializer, value).jsonObject - SERVER_FIELDS)
 
     /** Soft delete, subtasks included (sync-friendly). */
     suspend fun delete(id: String) {

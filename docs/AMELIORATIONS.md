@@ -40,6 +40,14 @@ Des pistes repérées pendant le développement : elles ne sont ni planifiées n
 - **Annuler une complétion récurrente** : cocher une tâche récurrente par erreur la fait avancer sans retour possible. Il faudrait un « Annuler » de quelques secondes qui supprime la ligne `completions` et restaure l'échéance (route serveur dédiée).
 - **Faire glisser une tâche sous une autre** pour en faire une sous-tâche (prévu dans `docs/SPECS.md` § Sous-tâches, non fait en phase 2).
 
+## Android
+
+- **Glisser-déposer** pour l'ordre manuel et pour transformer une tâche en sous-tâche : aujourd'hui, seul l'appui long « Monter / Descendre » existe.
+- **Récurrence lisible** : le détail d'une tâche affiche la RRULE brute ; porter `describeRRule` (web) en Kotlin, avec les mêmes cas de test, et permettre de modifier la règle.
+- **Aperçu d'ajout rapide complet** : seules la priorité et le titre se modifient dans l'aperçu ; ajouter le choix de la date, de l'heure et du projet, comme sur le web.
+- **Kotlin 2.5** : repasser à la dernière version dès qu'une version de Hilt lit ses métadonnées.
+- **Retrait d'un partage** : un projet qu'un autre membre cesse de partager reste dans la base locale. Il faudrait une réconciliation périodique de la liste complète des identifiants visibles.
+
 ## Modèle de données
 
 - **Date de départ explicite des séries** : aujourd'hui, l'échéance courante sert de point de départ et `COUNT` stocke les occurrences restantes (`docs/decisions/0004-recurrence.md`). Un champ `rrule_start` permettrait d'afficher « 3 sur 10 » et d'éditer une série sans perdre son point de départ. Il faudrait une migration et l'adaptation des trois implémentations.

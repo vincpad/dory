@@ -1,4 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Dory</string>
+
+    <!-- Connexion -->
+    <string name="login_title">Connexion</string>
+    <string name="login_server">Adresse du serveur</string>
+    <string name="login_email">E-mail</string>
+    <string name="login_password">Mot de passe</string>
+    <string name="login_submit">Se connecter</string>
+    <string name="login_failed">Identifiants incorrects.</string>
+    <string name="login_unreachable">Serveur injoignable.</string>
+    <string name="logout">Se déconnecter</string>
+
+    <!-- Navigation -->
+    <string name="nav_today">Aujourd\'hui</string>
+    <string name="nav_upcoming">À venir</string>
+    <string name="nav_all">Toutes</string>
+    <string name="nav_projects">Projets</string>
+    <string name="all_spaces">Tous</string>
+    <string name="refresh">Synchroniser</string>
+    <string name="pending_changes">%1$d modification(s) en attente</string>
+    <string name="empty">Rien à faire ici.</string>
+    <string name="more">Plus</string>
+
+    <!-- Tâches -->
+    <string name="complete_task">Terminer « %1$s »</string>
+    <string name="reopen_task">Rouvrir « %1$s »</string>
+    <string name="to_parse">À analyser</string>
+    <string name="move_up">Monter</string>
+    <string name="move_down">Descendre</string>
+    <string name="task_title">Titre</string>
+    <string name="task_description">Description</string>
+    <string name="task_date">Date</string>
+    <string name="task_time">Heure</string>
+    <string name="task_no_date">Sans date</string>
+    <string name="task_no_time">Sans heure</string>
+    <string name="task_priority">Priorité</string>
+    <string name="task_project">Projet</string>
+    <string name="task_recurrence">Récurrence</string>
+    <string name="subtasks">Sous-tâches</string>
+    <string name="add_subtask">Ajouter une sous-tâche</string>
+    <string name="save">Enregistrer</string>
+    <string name="cancel">Annuler</string>
+    <string name="delete">Supprimer</string>
+    <string name="delete_confirm">Supprimer cette tâche et ses sous-tâches ?</string>
+    <string name="clear">Effacer</string>
+    <string name="ok">OK</string>
+    <string name="back">Retour</string>
+
+    <!-- Ajout rapide -->
+    <string name="quick_add">Ajouter une tâche</string>
+    <string name="quick_add_hint">Ex. « appeler le plombier mardi 9h urgent »</string>
+    <string name="analyze">Analyser</string>
+    <string name="analyzing">Analyse…</string>
+    <string name="saved_offline">Hors connexion : tâche enregistrée, elle sera analysée plus tard.</string>
+    <string name="saved">« %1$s » ajoutée.</string>
 </resources>

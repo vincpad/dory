@@ -68,11 +68,16 @@ class PocketBase(
         if (t.isNotEmpty()) header("Authorization", t)
     }
 
-    private suspend fun <T> call(block: suspend () -> HttpResponse, read: suspend (HttpResponse) -> T): T {
+    private suspend fun <T> call(
+        block: suspend () -> HttpResponse,
+        read: suspend (HttpResponse) -> T,
+    ): T {
         val response =
             try {
                 block()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("Dory", "request failed: ${e.javaClass.simpleName}: ${e.message}")
                 throw ApiException(0, e.message ?: "unreachable")
             }
         if (!response.status.isSuccess()) throw ApiException(response.status.value, response.bodyAsText().take(300))
@@ -87,10 +92,12 @@ class PocketBase(
         call({
             http.post(server.trimEnd('/') + "/api/collections/users/auth-with-password") {
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("identity", email)
-                    put("password", password)
-                }.toString())
+                setBody(
+                    buildJsonObject {
+                        put("identity", email)
+                        put("password", password)
+                    }.toString(),
+                )
             }
         }) { json.decodeFromString<AuthResponse>(it.bodyAsText()) }
 
@@ -161,10 +168,12 @@ class PocketBase(
             http.post(url("/api/tasks/$taskId/complete")) {
                 auth()
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("occurrence_date", occurrenceDate)
-                    put("device_id", deviceId)
-                }.toString())
+                setBody(
+                    buildJsonObject {
+                        put("occurrence_date", occurrenceDate)
+                        put("device_id", deviceId)
+                    }.toString(),
+                )
             }
         }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
 
@@ -177,11 +186,13 @@ class PocketBase(
             http.post(url("/api/parse")) {
                 auth()
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("text", text)
-                    put("now", now)
-                    put("timezone", timezone)
-                }.toString())
+                setBody(
+                    buildJsonObject {
+                        put("text", text)
+                        put("now", now)
+                        put("timezone", timezone)
+                    }.toString(),
+                )
             }
         }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
 }

@@ -77,7 +77,13 @@ class SyncTest {
             assertEquals("Acheter du pain", stored["title"]!!.jsonPrimitive.content)
             assertEquals("a0", stored["position"]!!.jsonPrimitive.content)
             // The pull brings back the server's updated_at.
-            assertTrue(db.tasks().get(t.id)!!.updatedAt.isNotEmpty())
+            assertTrue(
+                db
+                    .tasks()
+                    .get(t.id)!!
+                    .updatedAt
+                    .isNotEmpty(),
+            )
         }
 
     @Test
@@ -99,17 +105,23 @@ class SyncTest {
             repo.update(t.id) { it.copy(title = "Courses de Noël") }
             repo.update(t.id) { it.copy(dueDate = "2026-12-23") }
             engine.push()
-            assertEquals(listOf("PATCH /api/collections/tasks/records/${t.id} {\"title\":\"Courses de Noël\",\"due_date\":\"2026-12-23\"}"), writes())
+            assertEquals(
+                listOf("PATCH /api/collections/tasks/records/${t.id} {\"title\":\"Courses de Noël\",\"due_date\":\"2026-12-23\"}"),
+                writes(),
+            )
         }
 
     @Test
     fun pullIsIncrementalAndKeepsPendingLocalChanges() =
         runTest {
-            server.put("tasks", buildJsonObject {
-                put("id", "s1")
-                put("project_id", "inbox")
-                put("title", "Depuis le web")
-            })
+            server.put(
+                "tasks",
+                buildJsonObject {
+                    put("id", "s1")
+                    put("project_id", "inbox")
+                    put("title", "Depuis le web")
+                },
+            )
             engine.pull()
             assertEquals("Depuis le web", db.tasks().get("s1")!!.title)
             val cursor = db.sync().cursor("tasks")!!
@@ -117,11 +129,14 @@ class SyncTest {
             // Local edit not pushed yet, server edit meanwhile: the local
             // version is kept until it is pushed.
             repo.update("s1") { it.copy(title = "Modifié sur le téléphone") }
-            server.put("tasks", buildJsonObject {
-                put("id", "s1")
-                put("project_id", "inbox")
-                put("title", "Modifié sur le web")
-            })
+            server.put(
+                "tasks",
+                buildJsonObject {
+                    put("id", "s1")
+                    put("project_id", "inbox")
+                    put("title", "Modifié sur le web")
+                },
+            )
             server.requests.clear()
             engine.pull()
             assertTrue(server.requests.any { it.contains("updated_at >= \"$cursor\"") })
@@ -179,11 +194,14 @@ class SyncTest {
     @Test
     fun updateOfARecordGoneOnTheServerIsDropped() =
         runTest {
-            server.put("tasks", buildJsonObject {
-                put("id", "gone")
-                put("project_id", "inbox")
-                put("title", "x")
-            })
+            server.put(
+                "tasks",
+                buildJsonObject {
+                    put("id", "gone")
+                    put("project_id", "inbox")
+                    put("title", "x")
+                },
+            )
             engine.pull()
             server.records["tasks"]!!.remove("gone")
             repo.update("gone") { it.copy(title = "y") }
@@ -199,7 +217,15 @@ class SyncTest {
             engine.sync()
             repo.delete(parent.id)
             engine.push()
-            assertTrue(server.records["tasks"]!![parent.id]!!["deleted_at"]!!.jsonPrimitive.content.isNotEmpty())
-            assertTrue(server.records["tasks"]!![child.id]!!["deleted_at"]!!.jsonPrimitive.content.isNotEmpty())
+            assertTrue(
+                server.records["tasks"]!![parent.id]!!["deleted_at"]!!
+                    .jsonPrimitive.content
+                    .isNotEmpty(),
+            )
+            assertTrue(
+                server.records["tasks"]!![child.id]!!["deleted_at"]!!
+                    .jsonPrimitive.content
+                    .isNotEmpty(),
+            )
         }
 }

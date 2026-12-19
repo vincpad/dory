@@ -34,7 +34,7 @@ define not_implemented
 endef
 
 .PHONY: help ci dev down logs ps seed smoke web-dev test test-server test-web e2e \
-	android-test android-it eval-parse lint lint-server lint-web
+	android-test android-it emulator eval-parse lint lint-server lint-web lint-android
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -90,8 +90,11 @@ android-test: ## Android JVM unit tests (host SDK; skipped with a warning withou
 		cd android && ANDROID_HOME="$(ANDROID_SDK)" JAVA_HOME="$(ANDROID_JAVA)" ./gradlew --no-daemon -q testDebugUnitTest; \
 	fi
 
-android-it: ## Android instrumented tests (emulator)
-	$(call not_implemented,android-it)
+android-it: ## Android instrumented tests on the emulator against make dev (scripts/emulator.sh first)
+	./scripts/android-it.sh
+
+emulator: ## Start the headless test emulator (AVD todo_api)
+	./scripts/emulator.sh
 
 eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota). ARGS="-only=recurrence"
 	@test -f .env || { echo "eval-parse needs GEMINI_API_KEY in .env"; exit 2; }
@@ -102,10 +105,17 @@ eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota).
 
 ## --- Lint --------------------------------------------------------------
 
-lint: lint-server lint-web ## All linters
+lint: lint-server lint-web lint-android ## All linters
 
 lint-server: ## go vet + gofmt
 	cd server && $(GO_RUN) sh -c 'go vet ./... && out=$$(gofmt -l .) && if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi'
+
+lint-android: ## ktlint (host SDK; skipped with a warning without it)
+	@if [ -z "$(ANDROID_SDK)" ]; then \
+		echo "lint-android : SDK Android introuvable (ANDROID_HOME), ktlint ignoré"; \
+	else \
+		cd android && ANDROID_HOME="$(ANDROID_SDK)" JAVA_HOME="$(ANDROID_JAVA)" ./gradlew --no-daemon -q ktlintCheck; \
+	fi
 
 lint-web: ## prettier + eslint
 	$(NODE_RUN) sh -c '$(WEB_DEPS) && npm run lint'

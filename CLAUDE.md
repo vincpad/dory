@@ -63,7 +63,8 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | `make test-web` | `cd web && npm run check && npm test` (Vitest) |
 | `make e2e` | Playwright (image officielle, réseau de la stack) contre `make dev` ; captures dans `web/test-results/` |
 | `make android-test` | `cd android && ./gradlew testDebugUnitTest` |
-| `make android-it` | tests instrumentés sur émulateur (`connectedDebugAndroidTest`) |
+| `make emulator` | démarre l'émulateur de test sans fenêtre (`scripts/emulator.sh`) |
+| `make android-it` | test instrumenté sur émulateur contre `make dev` (`scripts/android-it.sh` : compte jetable, `am instrument`) |
 | `make eval-parse` | **manuel uniquement** : rejoue `parse_cases.json` contre Gemini réel (consomme du quota) et affiche le taux de réussite ; `ARGS="-only=<id ou tag>"` pour un sous-ensemble |
 | `make lint` | `go vet`, `gofmt -l`, `eslint`/`prettier`, `ktlint` |
 | `make ci` | contrôle complet en local : `lint`, `test`, `dev`, `smoke` (même enchaînement que la CI) |
@@ -113,3 +114,5 @@ Ports de dev : PocketBase `8090` (API, admin `/_/`, web buildé), Vite `5173`, n
 - Alarmes : vérifie la programmation avec `adb shell dumpsys alarm | grep <package>` ; la logique de calcul des alarmes est testée en unitaire avec horloge figée.
 - Widget : tests unitaires avec `androidx.glance:glance-appwidget-testing`, puis contrôle visuel sur l'émulateur.
 - Si le SDK Android ou la virtualisation (KVM / Hypervisor) manquent, signale-le et continue sur les tests JVM.
+- Android 17 (cible API 37) bloque le réseau local sans `ACCESS_LOCAL_NETWORK` : l'app la demande quand le serveur est local (`10.0.2.2`, IP privée) ; en test, `adb shell pm grant io.github.vincpad.dory android.permission.ACCESS_LOCAL_NETWORK`.
+- Gradle tourne sur l'hôte (SDK dans `/opt/homebrew/share/android-commandlinetools` si `ANDROID_HOME` n'est pas défini, JDK 21).

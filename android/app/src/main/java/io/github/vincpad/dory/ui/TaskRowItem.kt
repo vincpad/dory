@@ -1,0 +1,157 @@
+package io.github.vincpad.dory.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.vincpad.dory.R
+import io.github.vincpad.dory.data.local.TaskEntity
+import io.github.vincpad.dory.domain.Progress
+import io.github.vincpad.dory.domain.TaskViews
+import io.github.vincpad.dory.ui.theme.DueGreen
+import io.github.vincpad.dory.ui.theme.Overdue
+import io.github.vincpad.dory.ui.theme.priorityColor
+import java.time.LocalDate
+
+@Composable
+fun PriorityCircle(
+    task: TaskEntity,
+    onToggle: () -> Unit,
+) {
+    val done = task.status == "done"
+    val label =
+        if (done) stringResource(R.string.reopen_task, task.title) else stringResource(R.string.complete_task, task.title)
+    val color = priorityColor(task.priority)
+    Box(
+        modifier =
+            Modifier
+                .padding(top = 2.dp)
+                .size(22.dp)
+                .background(if (done) color else color.copy(alpha = 0.1f), CircleShape)
+                .border(2.dp, color, CircleShape)
+                .combinedClickable(onClick = onToggle)
+                .semantics {
+                    contentDescription = label
+                    role = Role.Checkbox
+                }.testTag("check:${task.title}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) Text("✓", color = Color.White, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+fun TaskRowItem(
+    task: TaskEntity,
+    today: LocalDate,
+    projectTitle: String?,
+    parentTitle: String?,
+    progress: Progress?,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+    onMove: ((up: Boolean) -> Unit)? = null,
+    indent: Boolean = false,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onOpen, onLongClick = { if (onMove != null) menu = true })
+            .testTag("task:${task.title}"),
+    ) {
+        Row(
+            Modifier.padding(start = if (indent) 44.dp else 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PriorityCircle(task, onToggle)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                parentTitle?.let {
+                    Text("$it ›", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    task.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (task.status == "done") TextDecoration.LineThrough else null,
+                )
+                Meta(task, today, projectTitle, progress)
+            }
+        }
+        HorizontalDivider()
+        if (onMove != null) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.move_up)) }, onClick = {
+                    menu = false
+                    onMove(true)
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.move_down)) }, onClick = {
+                    menu = false
+                    onMove(false)
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Meta(
+    task: TaskEntity,
+    today: LocalDate,
+    projectTitle: String?,
+    progress: Progress?,
+) {
+    val parts = mutableListOf<Pair<String, Color?>>()
+    if (task.status == "to_parse") parts += stringResource(R.string.to_parse) to Color(0xFFEA8A00)
+    if (task.dueDate.isNotEmpty()) {
+        val date = LocalDate.parse(task.dueDate)
+        val label =
+            buildString {
+                append(TaskViews.formatDue(date, today))
+                if (task.dueTime.isNotEmpty()) append(" ${task.dueTime}")
+                if (task.rrule.isNotEmpty()) append(" ↻")
+            }
+        parts += label to if (task.status != "done" && date.isBefore(today)) Overdue else DueGreen
+    }
+    if (progress != null && progress.total > 0) parts += "☑ ${progress.done}/${progress.total}" to null
+    projectTitle?.let { parts += it to null }
+    if (parts.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((text, color) in parts) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                color = color ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

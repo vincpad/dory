@@ -1,0 +1,68 @@
+package io.github.vincpad.dory.data.repo
+
+import androidx.work.WorkManager
+import io.github.vincpad.dory.data.local.AppDatabase
+import io.github.vincpad.dory.data.remote.ApiException
+import io.github.vincpad.dory.data.remote.PocketBase
+import io.github.vincpad.dory.data.remote.Session
+import io.github.vincpad.dory.data.remote.SessionStore
+import io.github.vincpad.dory.data.sync.SyncScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AuthRepository
+    @Inject
+    constructor(
+        private val api: PocketBase,
+        private val session: SessionStore,
+        private val db: AppDatabase,
+        private val scheduler: SyncScheduler,
+        private val workManager: dagger.Lazy<WorkManager>,
+    ) {
+        val sessions = session.session
+
+        /** Throws [ApiException] (401: bad credentials, 0: unreachable). */
+        suspend fun login(
+            server: String,
+            email: String,
+            password: String,
+        ) {
+            val url = server.trim().trimEnd('/')
+            val auth = api.login(url, email.trim(), password)
+            val previous = session.load()
+            if (previous.userId.isNotEmpty() && previous.userId != auth.record.id) clearLocalData()
+            session.save(Session(url, auth.token, auth.record.id, auth.record.name.ifEmpty { auth.record.email }))
+            scheduler.schedulePeriodic()
+            scheduler.syncNow()
+        }
+
+        /**
+         * Startup: the stored token may have expired or belong to a deleted
+         * account; a refused refresh logs out, a network error keeps the
+         * session (offline use).
+         */
+        suspend fun resume() {
+            val current = session.load()
+            if (!current.loggedIn) return
+            try {
+                session.updateToken(api.refresh().token)
+            } catch (e: ApiException) {
+                if (e.unauthorized || e.notFound) session.clearToken()
+            }
+            scheduler.schedulePeriodic()
+            scheduler.syncNow()
+        }
+
+        fun syncNow() = scheduler.syncNow()
+
+        suspend fun logout() {
+            workManager.get().cancelAllWork()
+            session.clearToken()
+            clearLocalData()
+        }
+
+        private suspend fun clearLocalData() = withContext(Dispatchers.IO) { db.clearAllTables() }
+    }

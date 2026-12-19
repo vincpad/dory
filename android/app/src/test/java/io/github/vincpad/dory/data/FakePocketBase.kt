@@ -52,6 +52,7 @@ class FakePocketBase {
         val body = (request.body as? TextContent)?.text?.let { Json.parseToJsonElement(it).jsonObject }
         requests += "${request.method.value} $path ${body ?: request.url.parameters["filter"] ?: ""}"
         val parts = path.trim('/').split('/') // api, collections, {c}, records, {id}
+
         fun json(
             value: Any,
             status: HttpStatusCode = HttpStatusCode.OK,
@@ -65,7 +66,11 @@ class FakePocketBase {
         val store = records.getOrPut(collection) { mutableMapOf() }
         return when {
             request.method == HttpMethod.Get -> {
-                val since = request.url.parameters["filter"]?.substringAfter("\"")?.substringBefore("\"").orEmpty()
+                val since =
+                    request.url.parameters["filter"]
+                        ?.substringAfter("\"")
+                        ?.substringBefore("\"")
+                        .orEmpty()
                 val items =
                     store.values
                         .filter { (it["updated_at"]?.jsonPrimitive?.content ?: "") >= since }

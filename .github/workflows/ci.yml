@@ -11,10 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Android runs in its own job (JDK 21, platform 37.2).
       - name: Lint
-        run: make lint
+        run: make lint ANDROID_SDK=
       - name: Test
-        run: make test
+        run: make test ANDROID_SDK=
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Android platform 37.2
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+      - name: JVM unit tests and ktlint
+        run: make android-test lint-android
 
   stack:
     runs-on: ubuntu-latest

@@ -16,10 +16,15 @@ object FractionalIndex {
     private const val ZERO = '0'
     private val SMALLEST_INTEGER = INT_DIGITS[0] + ZERO.toString().repeat(INT_DIGITS.length / 2)
 
-    class InvalidKeyException(message: String) : IllegalArgumentException(message)
+    class InvalidKeyException(
+        message: String,
+    ) : IllegalArgumentException(message)
 
     /** A key strictly between [a] and [b] (null = open end); either order. */
-    fun keyBetween(a: String?, b: String?): String {
+    fun keyBetween(
+        a: String?,
+        b: String?,
+    ): String {
         var lo = a
         var hi = b
         lo?.let { validateOrderKey(it) }
@@ -53,7 +58,11 @@ object FractionalIndex {
     }
 
     /** [n] keys between [a] and [b], in order. */
-    fun keysBetween(a: String?, b: String?, n: Int): List<String> {
+    fun keysBetween(
+        a: String?,
+        b: String?,
+        n: Int,
+    ): List<String> {
         if (n == 0) return emptyList()
         if (n == 1) return listOf(keyBetween(a, b))
         if (b == null) {
@@ -84,7 +93,10 @@ object FractionalIndex {
 
     private fun digit(c: Char): Int = DIGITS.indexOf(c)
 
-    private fun midpoint(a: String, b: String?): String {
+    private fun midpoint(
+        a: String,
+        b: String?,
+    ): String {
         if (b != null && a >= b) throw InvalidKeyException("$a >= $b")
         if (a.lastOrNull() == ZERO || b?.lastOrNull() == ZERO) throw InvalidKeyException("trailing zero")
         if (!b.isNullOrEmpty()) {
@@ -93,7 +105,14 @@ object FractionalIndex {
             if (n > 0) return b.substring(0, n) + midpoint(a.substring(minOf(n, a.length)), b.substring(n))
         }
         val digitA = if (a.isNotEmpty()) digit(a[0]) else 0
-        val digitB = if (b != null && b.isNotEmpty()) digit(b[0]) else if (b != null) 0 else DIGITS.length
+        val digitB =
+            if (b != null && b.isNotEmpty()) {
+                digit(b[0])
+            } else if (b != null) {
+                0
+            } else {
+                DIGITS.length
+            }
         if (digitB - digitA > 1) {
             // JavaScript Math.round(0.5 * x) for non-negative x.
             val mid = Math.floorDiv(digitA + digitB + 1, 2)
@@ -147,11 +166,12 @@ object FractionalIndex {
         if (headIndex == INT_DIGITS.length - 1) return null
         val h = INT_DIGITS[headIndex + 1]
         val delta = integerLength(h) - integerLength(head)
-        return h + when {
-            delta > 0 -> trailing + ZERO
-            delta < 0 -> trailing.drop(1)
-            else -> trailing
-        }
+        return h +
+            when {
+                delta > 0 -> trailing + ZERO
+                delta < 0 -> trailing.drop(1)
+                else -> trailing
+            }
     }
 
     private fun decrementInteger(x: String): String? {
@@ -171,10 +191,11 @@ object FractionalIndex {
         if (headIndex == 0) return null
         val h = INT_DIGITS[headIndex - 1]
         val delta = integerLength(h) - integerLength(head)
-        return h + when {
-            delta > 0 -> trailing + last
-            delta < 0 -> trailing.drop(1)
-            else -> trailing
-        }
+        return h +
+            when {
+                delta > 0 -> trailing + last
+                delta < 0 -> trailing.drop(1)
+                else -> trailing
+            }
     }
 }

@@ -20,11 +20,16 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-        testInstrumentationRunner = "io.github.vincpad.dory.HiltTestRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        debug {
+            // The dev stack (make dev) seen from the emulator.
+            buildConfigField("String", "DEFAULT_SERVER", "\"http://10.0.2.2:8090\"")
+        }
         release {
+            buildConfigField("String", "DEFAULT_SERVER", "\"https://\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

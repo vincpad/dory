@@ -83,7 +83,9 @@ class SessionStore
 
         /** Stable id of this installation, sent with completions. */
         suspend fun deviceId(): String {
-            context.sessionStore.data.first()[Keys.deviceId]?.let { return it }
+            context.sessionStore.data
+                .first()[Keys.deviceId]
+                ?.let { return it }
             val id = UUID.randomUUID().toString()
             context.sessionStore.edit { it[Keys.deviceId] = id }
             return id
