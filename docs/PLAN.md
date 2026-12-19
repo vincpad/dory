@@ -94,6 +94,16 @@ Décisions : `docs/decisions/0006-android.md` (Android 17 : permission `ACCESS_L
 
 **Vérification** : tests unitaires du calcul des alarmes (horloge figée) ; sur émulateur, `dumpsys alarm` montre l'alarme attendue après création d'une tâche à +2 min, puis la notification apparaît (capture d'écran).
 
+## Phase 7 bis — Gestion des projets
+
+Oubliée dans le découpage initial, alors que les specs la prévoient dans le MVP ; décisions : `docs/decisions/0008-gestion-des-projets.md`.
+
+- [x] Web : créer (espace, couleur), modifier, archiver et restaurer, supprimer, quitter ; partager par e-mail, retirer un membre
+- [x] Android : créer, modifier, changer d'espace, archiver et restaurer, supprimer, quitter (hors-ligne) ; partage depuis le web
+- [x] Serveur : archivage et suppression réservés au propriétaire, suppression en cascade des tâches, invitation sans révéler l'existence des comptes
+
+**Vérification** : `make test-server` (scénarios d'accès et d'invitation) ; `make e2e` (`projects.e2e.ts`) ; `make android-test` (`ProjectSyncTest`) ; sur émulateur, création puis archivage d'un projet vérifiés côté serveur.
+
 ## Phase 8 — Widget
 
 - [ ] Widget Glance : tâches non terminées triées comme la vue Aujourd'hui, case à cocher, boutons micro et texte, filtre d'espace choisi à l'ajout, `SizeMode.Responsive`

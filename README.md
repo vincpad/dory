@@ -33,6 +33,6 @@ APK de debug : `cd android && ./gradlew installDebug` (serveur de dev : `http://
 
 - `docs/SPECS.md` : spécifications fonctionnelles.
 - `docs/PLAN.md` : plan de développement par phases et état d'avancement.
-- `docs/decisions/` : décisions d'architecture (modèle de données, web, langage naturel, récurrence, notifications, Android, UnifiedPush).
+- `docs/decisions/` : décisions d'architecture (modèle de données, web, langage naturel, récurrence, notifications, Android, UnifiedPush, gestion des projets).
 - `docs/AMELIORATIONS.md` : pistes d'amélioration repérées en cours de route.
 - `CLAUDE.md` : conventions et commandes du dépôt.

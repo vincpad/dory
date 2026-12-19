@@ -47,6 +47,8 @@ Des pistes repérées pendant le développement : elles ne sont ni planifiées n
 - **Aperçu d'ajout rapide complet** : seules la priorité et le titre se modifient dans l'aperçu ; ajouter le choix de la date, de l'heure et du projet, comme sur le web.
 - **Kotlin 2.5** : repasser à la dernière version dès qu'une version de Hilt lit ses métadonnées.
 - **Retrait d'un partage** : un projet qu'un autre membre cesse de partager reste dans la base locale. Il faudrait une réconciliation périodique de la liste complète des identifiants visibles.
+- **Partage depuis Android** : inviter et retirer des membres depuis l'app (route d'invitation appelée en direct, avec un message hors-ligne).
+- **Assignations après un départ** : un membre qui quitte un projet reste assigné à ses tâches ; le serveur pourrait vider `assignee_id` à ce moment.
 
 ## Modèle de données
 
