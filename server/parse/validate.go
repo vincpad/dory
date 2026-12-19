@@ -1,0 +1,260 @@
+package parse
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/teambition/rrule-go"
+	"golang.org/x/text/runes"
+	"golang.org/x/text/transform"
+	"golang.org/x/text/unicode/norm"
+)
+
+const (
+	maxTitle     = 500
+	maxSubtasks  = 30
+	minReminder  = -30 * 24 * 60 // one month before
+	defaultPrio  = 4
+	modeFixed    = "fixed"
+	modeAfter    = "after_completion"
+	maxRRuleSize = 500
+)
+
+// Validate turns a raw LLM result into a draft that only references the
+// user's own records. Invalid fields are dropped with a warning rather than
+// failing the whole parse: the user reviews the draft before saving.
+func Validate(res *Result, req Request) (*Draft, []string) {
+	var warnings []string
+	warn := func(format string, args ...any) { warnings = append(warnings, fmt.Sprintf(format, args...)) }
+
+	now := req.Now.In(req.Location)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, req.Location)
+
+	d := &Draft{
+		Title:     truncate(strings.TrimSpace(res.Title), maxTitle),
+		Priority:  defaultPrio,
+		Labels:    []LabelRef{},
+		Reminders: []Reminder{},
+		Subtasks:  []DraftSub{},
+	}
+	if d.Title == "" {
+		d.Title = truncate(strings.TrimSpace(req.Text), maxTitle)
+		warn("titre manquant : texte brut utilisé")
+	}
+
+	// Due date and time.
+	if res.DueDate != nil && *res.DueDate != "" {
+		if _, err := time.Parse(time.DateOnly, *res.DueDate); err == nil {
+			d.DueDate = *res.DueDate
+		} else {
+			warn("date invalide ignorée : %q", *res.DueDate)
+		}
+	}
+	if res.DueTime != nil && *res.DueTime != "" {
+		if t, ok := normalizeTime(*res.DueTime); ok {
+			d.DueTime = t
+			if d.DueDate == "" {
+				// "à 15h" alone means today.
+				d.DueDate = today.Format(time.DateOnly)
+			}
+		} else {
+			warn("heure invalide ignorée : %q", *res.DueTime)
+		}
+	}
+
+	if res.Priority != nil {
+		if *res.Priority >= 1 && *res.Priority <= 4 {
+			d.Priority = *res.Priority
+		} else {
+			warn("priorité invalide ignorée : %d", *res.Priority)
+		}
+	}
+
+	resolvePlace(d, res, req.Context, warn)
+
+	// Labels: only the user's existing labels.
+	for _, name := range res.Labels {
+		if l, ok := findByName(req.Context.Labels, name, func(l LabelRef) string { return l.Name }); ok {
+			if !slices.ContainsFunc(d.Labels, func(x LabelRef) bool { return x.ID == l.ID }) {
+				d.Labels = append(d.Labels, l)
+			}
+		} else if strings.TrimSpace(name) != "" {
+			warn("label inconnu ignoré : %q", name)
+		}
+	}
+
+	// Recurrence.
+	if res.Recurrence.RRule != nil && strings.TrimSpace(*res.Recurrence.RRule) != "" {
+		rule := normalizeRRule(*res.Recurrence.RRule)
+		if r, err := parseRRule(rule, today); err != nil {
+			warn("récurrence invalide ignorée : %q", *res.Recurrence.RRule)
+		} else {
+			d.RRule = rule
+			d.RecurrenceMode = modeFixed
+			if res.Recurrence.Mode != nil && *res.Recurrence.Mode == modeAfter {
+				d.RecurrenceMode = modeAfter
+			}
+			if d.DueDate == "" {
+				// The first occurrence is the due date.
+				if next := r.After(today, true); !next.IsZero() {
+					d.DueDate = next.Format(time.DateOnly)
+				}
+			}
+		}
+	}
+
+	// Reminders (minutes relative to the due time).
+	for _, rem := range res.Reminders {
+		switch {
+		case rem.OffsetMinutes > 0 || rem.OffsetMinutes < minReminder:
+			warn("rappel invalide ignoré : %d min", rem.OffsetMinutes)
+		case d.DueDate == "":
+			warn("rappel ignoré : la tâche n'a pas d'échéance")
+		case !slices.Contains(d.Reminders, rem):
+			d.Reminders = append(d.Reminders, rem)
+		}
+	}
+	if len(d.Reminders) == 0 && d.DueTime != "" && req.Context.DefaultReminder != nil {
+		d.Reminders = append(d.Reminders, Reminder{OffsetMinutes: *req.Context.DefaultReminder})
+	}
+
+	// Subtasks.
+	for i, sub := range res.Subtasks {
+		if i >= maxSubtasks {
+			warn("sous-tâches au-delà de %d ignorées", maxSubtasks)
+			break
+		}
+		title := truncate(strings.TrimSpace(sub.Title), maxTitle)
+		if title == "" {
+			continue
+		}
+		ds := DraftSub{Title: title}
+		if sub.DueDate != nil && *sub.DueDate != "" {
+			if _, err := time.Parse(time.DateOnly, *sub.DueDate); err == nil {
+				ds.DueDate = *sub.DueDate
+			}
+		}
+		d.Subtasks = append(d.Subtasks, ds)
+	}
+
+	if warnings == nil {
+		warnings = []string{}
+	}
+	return d, warnings
+}
+
+// resolvePlace picks the project: the named one if it exists, else the inbox
+// of the named space, else the inbox of the default space.
+func resolvePlace(d *Draft, res *Result, ctx UserContext, warn func(string, ...any)) {
+	if res.Project != nil && strings.TrimSpace(*res.Project) != "" {
+		p, ok := findByName(nonInbox(ctx.Projects), *res.Project, func(p ProjectRef) string { return p.Name })
+		if ok {
+			d.ProjectID, d.SpaceID = p.ID, p.SpaceID
+			return
+		}
+		warn("projet inconnu ignoré : %q", *res.Project)
+	}
+	spaceID := ctx.DefaultSpaceID
+	if res.Space != nil && strings.TrimSpace(*res.Space) != "" {
+		if s, ok := findByName(ctx.Spaces, *res.Space, func(s SpaceRef) string { return s.Name }); ok {
+			spaceID = s.ID
+		} else {
+			warn("espace inconnu ignoré : %q", *res.Space)
+		}
+	}
+	if spaceID == "" && len(ctx.Spaces) > 0 {
+		spaceID = ctx.Spaces[0].ID
+	}
+	d.SpaceID = spaceID
+	for _, p := range ctx.Projects {
+		if p.IsInbox && p.SpaceID == spaceID {
+			d.ProjectID = p.ID
+			return
+		}
+	}
+}
+
+func nonInbox(projects []ProjectRef) []ProjectRef {
+	out := make([]ProjectRef, 0, len(projects))
+	for _, p := range projects {
+		if !p.IsInbox {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// findByName matches names ignoring case, accents and surrounding spaces.
+func findByName[T any](items []T, name string, nameOf func(T) string) (T, bool) {
+	want := Fold(name)
+	for _, it := range items {
+		if Fold(nameOf(it)) == want {
+			return it, true
+		}
+	}
+	var zero T
+	return zero, false
+}
+
+// Fold lowercases, strips accents and collapses spaces: "Client  Durand " ==
+// "client durand", "École" == "ecole".
+func Fold(s string) string {
+	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+	out, _, err := transform.String(t, s)
+	if err != nil {
+		out = s
+	}
+	return strings.Join(strings.Fields(strings.ToLower(out)), " ")
+}
+
+// normalizeTime accepts "9:00", "09:00" or "9h" and returns "09:00".
+func normalizeTime(s string) (string, bool) {
+	s = strings.TrimSpace(strings.ToLower(strings.ReplaceAll(s, "h", ":")))
+	if strings.HasSuffix(s, ":") {
+		s += "00"
+	}
+	for _, layout := range []string{"15:04", "3:04"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.Format("15:04"), true
+		}
+	}
+	return "", false
+}
+
+// normalizeRRule strips an "RRULE:" prefix, uppercases and drops DTSTART:
+// the start is the task's due date.
+func normalizeRRule(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	s = strings.TrimPrefix(s, "RRULE:")
+	parts := strings.Split(s, ";")
+	kept := parts[:0]
+	for _, p := range parts {
+		if p != "" && !strings.HasPrefix(p, "DTSTART") {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, ";")
+}
+
+func parseRRule(rule string, start time.Time) (*rrule.RRule, error) {
+	if len(rule) > maxRRuleSize || !strings.Contains(rule, "FREQ=") {
+		return nil, fmt.Errorf("invalid rrule")
+	}
+	opt, err := rrule.StrToROptionInLocation(rule, start.Location())
+	if err != nil {
+		return nil, err
+	}
+	opt.Dtstart = start
+	return rrule.NewRRule(*opt)
+}
+
+func truncate(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
+}

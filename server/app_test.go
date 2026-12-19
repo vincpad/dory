@@ -10,6 +10,7 @@ import (
 	"github.com/pocketbase/pocketbase/tests"
 
 	"github.com/todo-kickoff/server/clock"
+	"github.com/todo-kickoff/server/parse"
 )
 
 func newTestAppFactory(publicDir string) func(t testing.TB) *tests.TestApp {
@@ -18,7 +19,7 @@ func newTestAppFactory(publicDir string) func(t testing.TB) *tests.TestApp {
 		if err != nil {
 			t.Fatal(err)
 		}
-		configure(app, &publicDir, clock.System)
+		configure(app, &publicDir, clock.System, parse.Fake{})
 		return app
 	}
 }

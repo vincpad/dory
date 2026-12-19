@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/todo-kickoff/server/clock"
+	"github.com/todo-kickoff/server/parse"
 	"github.com/todo-kickoff/server/seed"
 )
 
@@ -30,7 +31,11 @@ func main() {
 	// Schema changes are written by hand in server/migrations (no automigrate).
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Automigrate: false})
 
-	configure(app, &publicDir, clock.System)
+	llm, err := parse.NewFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	configure(app, &publicDir, clock.System, llm)
 
 	var seedPassword string
 	seedCmd := &cobra.Command{

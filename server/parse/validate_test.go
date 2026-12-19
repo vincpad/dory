@@ -1,0 +1,200 @@
+package parse
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func loadFixture(t *testing.T) *CaseFile {
+	t.Helper()
+	f, err := LoadCases("../../shared/fixtures/parse_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func fixtureRequest(t *testing.T, text string) Request {
+	t.Helper()
+	f := loadFixture(t)
+	req, err := f.Request(Case{Text: text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return req
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// Every shared case must be reachable: a perfect LLM answer, once validated,
+// matches the expectation. This keeps the fixtures, Validate and Compare
+// consistent (dates exist, rrules parse, projects exist…).
+func TestFixturesAreConsistent(t *testing.T) {
+	f := loadFixture(t)
+	if len(f.Cases) < 40 {
+		t.Fatalf("want at least 40 cases, got %d", len(f.Cases))
+	}
+	seen := map[string]bool{}
+	for _, c := range f.Cases {
+		if seen[c.ID] {
+			t.Errorf("duplicate case id %q", c.ID)
+		}
+		seen[c.ID] = true
+		req, err := f.Request(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		draft, warnings := Validate(PerfectResult(c.Expected), req)
+		if diffs := Compare(c.Expected, draft, f.Context); len(diffs) > 0 {
+			t.Errorf("%s: %v (warnings %v)", c.ID, diffs, warnings)
+		}
+		if len(warnings) > 0 {
+			t.Errorf("%s: perfect answer raised warnings %v", c.ID, warnings)
+		}
+	}
+}
+
+func TestValidateDatesAndTimes(t *testing.T) {
+	req := fixtureRequest(t, "x")
+	d, w := Validate(&Result{Title: "x", DueDate: ptr("2026-02-30"), DueTime: ptr("25:00")}, req)
+	if d.DueDate != "" || d.DueTime != "" || len(w) != 2 {
+		t.Fatalf("invalid date/time must be dropped with warnings: %+v %v", d, w)
+	}
+	d, _ = Validate(&Result{Title: "x", DueTime: ptr("9h")}, req)
+	if d.DueTime != "09:00" || d.DueDate != "2026-12-19" {
+		t.Fatalf("a time alone means today at that time: %+v", d)
+	}
+	d, _ = Validate(&Result{Title: "x", DueDate: ptr("2026-12-20"), DueTime: ptr("14:5")}, req)
+	if d.DueTime != "" {
+		t.Fatalf("malformed time accepted: %q", d.DueTime)
+	}
+}
+
+func TestValidatePlace(t *testing.T) {
+	req := fixtureRequest(t, "x")
+	d, _ := Validate(&Result{Title: "x"}, req)
+	if d.SpaceID != "space-perso" || d.ProjectID != "inbox-perso" {
+		t.Fatalf("default: Perso inbox, got %+v", d)
+	}
+	d, _ = Validate(&Result{Title: "x", Space: ptr("pro")}, req)
+	if d.SpaceID != "space-pro" || d.ProjectID != "inbox-pro" {
+		t.Fatalf("space only: Pro inbox, got %+v", d)
+	}
+	// The project wins over a contradicting space, and matching ignores
+	// case and accents.
+	d, _ = Validate(&Result{Title: "x", Space: ptr("Perso"), Project: ptr("client  durand")}, req)
+	if d.ProjectID != "client-durand" || d.SpaceID != "space-pro" {
+		t.Fatalf("project must win: %+v", d)
+	}
+	d, w := Validate(&Result{Title: "x", Project: ptr("Projet fantôme"), Space: ptr("Inconnu")}, req)
+	if d.ProjectID != "inbox-perso" || len(w) != 2 {
+		t.Fatalf("unknown project and space: default inbox + 2 warnings, got %+v %v", d, w)
+	}
+	// The LLM cannot target an inbox by name.
+	d, _ = Validate(&Result{Title: "x", Space: ptr("Pro"), Project: ptr("Boîte de réception")}, req)
+	if d.ProjectID != "inbox-pro" {
+		t.Fatalf("inbox by name: %+v", d)
+	}
+}
+
+func TestValidateLabelsPriorityTitle(t *testing.T) {
+	req := fixtureRequest(t, "texte brut")
+	d, w := Validate(&Result{Title: "  ", Priority: ptr(7), Labels: []string{"Téléphone", "telephone", "inconnu"}}, req)
+	if d.Title != "texte brut" {
+		t.Fatalf("empty title falls back to the raw text: %q", d.Title)
+	}
+	if d.Priority != 4 {
+		t.Fatalf("out-of-range priority: %d", d.Priority)
+	}
+	if len(d.Labels) != 1 || d.Labels[0].ID != "label-phone" {
+		t.Fatalf("labels: %+v", d.Labels)
+	}
+	if len(w) != 3 {
+		t.Fatalf("want 3 warnings (title, priority, label), got %v", w)
+	}
+}
+
+func TestValidateRecurrence(t *testing.T) {
+	req := fixtureRequest(t, "x")
+	d, _ := Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("RRULE:freq=weekly;byday=MO")}}, req)
+	if d.RRule != "FREQ=WEEKLY;BYDAY=MO" || d.RecurrenceMode != "fixed" {
+		t.Fatalf("normalized rrule: %+v", d)
+	}
+	if d.DueDate != "2026-12-21" {
+		t.Fatalf("missing due date = first occurrence, got %q", d.DueDate)
+	}
+	d, w := Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("FREQ=SOMETIMES"), Mode: ptr("fixed")}}, req)
+	if d.RRule != "" || d.RecurrenceMode != "" || len(w) != 1 {
+		t.Fatalf("invalid rrule must be dropped: %+v %v", d, w)
+	}
+	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("FREQ=DAILY;INTERVAL=3"), Mode: ptr("after_completion")}}, req)
+	if d.RecurrenceMode != "after_completion" || d.DueDate != "2026-12-19" {
+		t.Fatalf("after completion: %+v", d)
+	}
+	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("DTSTART:20200101T000000Z;FREQ=YEARLY")}}, req)
+	if d.RRule != "FREQ=YEARLY" {
+		t.Fatalf("DTSTART must be stripped: %q", d.RRule)
+	}
+}
+
+func TestValidateReminders(t *testing.T) {
+	req := fixtureRequest(t, "x")
+	d, w := Validate(&Result{Title: "x", DueDate: ptr("2026-12-20"), Reminders: []Reminder{{-15}, {-15}, {30}, {-99999}}}, req)
+	if !slices.Equal(d.Reminders, []Reminder{{-15}}) || len(w) != 2 {
+		t.Fatalf("reminders: %+v %v", d.Reminders, w)
+	}
+	_, w = Validate(&Result{Title: "x", Reminders: []Reminder{{-15}}}, req)
+	if len(w) != 1 {
+		t.Fatalf("a reminder without due date must be dropped: %v", w)
+	}
+	def := -10
+	req.Context.DefaultReminder = &def
+	d, _ = Validate(&Result{Title: "x", DueDate: ptr("2026-12-20"), DueTime: ptr("09:00")}, req)
+	if !slices.Equal(d.Reminders, []Reminder{{-10}}) {
+		t.Fatalf("default reminder for timed tasks: %+v", d.Reminders)
+	}
+	d, _ = Validate(&Result{Title: "x", DueDate: ptr("2026-12-20")}, req)
+	if len(d.Reminders) != 0 {
+		t.Fatalf("no default reminder without a time: %+v", d.Reminders)
+	}
+}
+
+func TestValidateSubtasks(t *testing.T) {
+	req := fixtureRequest(t, "x")
+	subs := []Subtask{{Title: " Pain "}, {Title: ""}, {Title: "Lait", DueDate: ptr("2026-13-01")}, {Title: "Œufs", DueDate: ptr("2026-12-20")}}
+	for i := 0; i < 40; i++ {
+		subs = append(subs, Subtask{Title: "extra"})
+	}
+	d, w := Validate(&Result{Title: "Courses", Subtasks: subs}, req)
+	if len(d.Subtasks) != maxSubtasks-1 { // one empty title skipped within the first 30
+		t.Fatalf("subtasks capped: got %d", len(d.Subtasks))
+	}
+	if d.Subtasks[0].Title != "Pain" || d.Subtasks[1].DueDate != "" || d.Subtasks[2].DueDate != "2026-12-20" {
+		t.Fatalf("subtasks: %+v", d.Subtasks[:3])
+	}
+	if !slices.ContainsFunc(w, func(s string) bool { return strings.Contains(s, "sous-tâches") }) {
+		t.Fatalf("cap warning missing: %v", w)
+	}
+}
+
+func TestCompareHelpers(t *testing.T) {
+	if !sameRRule("BYDAY=MO;FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;BYDAY=MO") {
+		t.Fatal("rrule part order must not matter")
+	}
+	if sameRRule("FREQ=WEEKLY", "") || !sameRRule("", "") {
+		t.Fatal("empty rrule comparison")
+	}
+	if looseText("Œufs !") != looseText("oeufs") {
+		t.Fatal("loose text")
+	}
+}
+
+func TestFrenchDateTime(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Paris")
+	got := FrenchDateTime(time.Date(2026, 12, 19, 10, 0, 0, 0, loc))
+	if got != "samedi 19 décembre 2026, 10:00" {
+		t.Fatal(got)
+	}
+}
