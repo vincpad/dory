@@ -1,0 +1,182 @@
+package io.github.vincpad.dory.data.repo
+
+import androidx.room.withTransaction
+import io.github.vincpad.dory.data.local.AppDatabase
+import io.github.vincpad.dory.data.local.PendingChange
+import io.github.vincpad.dory.data.local.TaskEntity
+import io.github.vincpad.dory.data.remote.SessionStore
+import io.github.vincpad.dory.domain.FractionalIndex
+import io.github.vincpad.dory.domain.Recurrence
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+/**
+ * Local-first writes: Room first (the UI updates at once, offline included),
+ * then the outbox, then a sync request.
+ */
+class TaskRepository(
+    private val db: AppDatabase,
+    private val session: SessionStore,
+    private val clock: Clock,
+    private val requestSync: () -> Unit,
+) {
+    private val json = Json { encodeDefaults = true }
+    private val tasks = db.tasks()
+    private val outbox = db.sync()
+
+    fun observeTasks() = tasks.observeAll()
+
+    fun observeTask(id: String) = tasks.observe(id)
+
+    /** Creates a task at the end of its siblings. */
+    suspend fun create(draft: TaskEntity): TaskEntity {
+        val siblings = tasks.siblings(draft.projectId, draft.parentId)
+        val task =
+            draft.copy(
+                id = draft.id.ifEmpty { UUID.randomUUID().toString() },
+                position = draft.position.ifEmpty { FractionalIndex.keyAfterLast(siblings.map { it.position }) },
+                createdAt = draft.createdAt.ifEmpty { pbNow() },
+            )
+        db.withTransaction {
+            tasks.upsert(task)
+            val body = json.encodeToJsonElement(TaskEntity.serializer(), task).jsonObject
+            enqueue("tasks", task.id, "create", JsonObject(body - SERVER_FIELDS))
+        }
+        requestSync()
+        return task
+    }
+
+    /** Applies [change] locally and queues only the fields that changed. */
+    suspend fun update(
+        id: String,
+        change: (TaskEntity) -> TaskEntity,
+    ) {
+        db.withTransaction {
+            val before = tasks.get(id) ?: return@withTransaction
+            val after = change(before)
+            if (after == before) return@withTransaction
+            tasks.upsert(after)
+            queueDiff(before, after)
+        }
+        requestSync()
+    }
+
+    /**
+     * Completes (or reopens) a task. A recurring task moves to its next
+     * occurrence computed locally (lib-recur, same rules as the server) and
+     * its subtasks are unchecked; the server replays the completion
+     * (idempotent) and stays authoritative.
+     */
+    suspend fun toggleComplete(id: String) {
+        db.withTransaction {
+            val task = tasks.get(id) ?: return@withTransaction
+            if (task.status == "done") {
+                val reopened = task.copy(status = "open", completedAt = "")
+                tasks.upsert(reopened)
+                queueDiff(task, reopened)
+                return@withTransaction
+            }
+            val today = LocalDate.now(clock.withZone(zone(task)))
+            val occurrence = task.dueDate.ifEmpty { today.toString() }
+            val next =
+                if (task.rrule.isNotEmpty() && task.dueDate.isNotEmpty()) {
+                    Recurrence.next(task.rrule, task.recurrenceMode, task.catchUp, LocalDate.parse(task.dueDate), today, today)
+                } else {
+                    null
+                }
+            if (next == null || next.ended) {
+                tasks.upsert(task.copy(status = "done", completedAt = pbNow()))
+            } else {
+                tasks.upsert(task.copy(dueDate = next.nextDueDate.toString(), rrule = next.rrule))
+                for (child in tasks.children(task.id).filter { it.status == "done" }) {
+                    tasks.upsert(child.copy(status = "open", completedAt = ""))
+                }
+            }
+            enqueue(
+                "tasks",
+                task.id,
+                "complete",
+                buildJsonObject {
+                    put("occurrence_date", occurrence)
+                    put("device_id", session.deviceId())
+                },
+            )
+        }
+        requestSync()
+    }
+
+    /** Soft delete, subtasks included (sync-friendly). */
+    suspend fun delete(id: String) {
+        val stamp = pbNow()
+        db.withTransaction {
+            val task = tasks.get(id) ?: return@withTransaction
+            for (t in tasks.children(id) + task) {
+                val deleted = t.copy(deletedAt = stamp)
+                tasks.upsert(deleted)
+                queueDiff(t, deleted)
+            }
+        }
+        requestSync()
+    }
+
+    /** Moves a task between two siblings (manual order). */
+    suspend fun move(
+        id: String,
+        before: String?,
+        after: String?,
+    ) = update(id) { it.copy(position = FractionalIndex.keyBetween(before, after)) }
+
+    private suspend fun queueDiff(
+        before: TaskEntity,
+        after: TaskEntity,
+    ) {
+        val a = json.encodeToJsonElement(TaskEntity.serializer(), before).jsonObject
+        val b = json.encodeToJsonElement(TaskEntity.serializer(), after).jsonObject
+        val changed = JsonObject(b.filter { (k, v) -> a[k] != v && k !in SERVER_FIELDS && k != "id" })
+        if (changed.isEmpty()) return
+        // Not sent yet: fold the change into the pending create.
+        outbox.pendingCreate(after.id)?.let { create ->
+            val merged = Json.parseToJsonElement(create.payload).jsonObject + changed
+            outbox.updatePayload(create.seq, JsonObject(merged).toString())
+            return
+        }
+        // Merge consecutive updates of the same record into one request.
+        val last = outbox.lastUpdate(after.id)
+        val newest = outbox.pending().lastOrNull()
+        if (last != null && newest?.seq == last.seq) {
+            val merged = Json.parseToJsonElement(last.payload).jsonObject + changed
+            outbox.updatePayload(last.seq, JsonObject(merged).toString())
+        } else {
+            enqueue("tasks", after.id, "update", changed)
+        }
+    }
+
+    private suspend fun enqueue(
+        collection: String,
+        id: String,
+        op: String,
+        payload: JsonObject,
+    ) {
+        outbox.insert(PendingChange(collection = collection, recordId = id, op = op, payload = payload.toString()))
+    }
+
+    private fun zone(task: TaskEntity): ZoneId = runCatching { ZoneId.of(task.timezone) }.getOrDefault(ZoneId.of("Europe/Paris"))
+
+    /** PocketBase datetime format. */
+    private fun pbNow(): String = PB_FORMAT.format(Instant.now(clock))
+
+    companion object {
+        /** Managed by the server, never sent. */
+        val SERVER_FIELDS = setOf("created_at", "updated_at")
+        val PB_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS'Z'").withZone(ZoneId.of("UTC"))
+    }
+}
