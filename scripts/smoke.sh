@@ -156,6 +156,33 @@ expect 200 "b completes the occurrence"
 req POST /api/collections/completions/records "$B" "$C"
 expect 400 "completing the same occurrence twice is rejected"
 
+# --- Recurrence: complete a monthly task twice ------------------------------------
+# Dates far in the future keep the check independent of today's date.
+
+M=$(uuid)
+req POST /api/collections/tasks/records "$A" \
+  "{\"id\":\"$M\",\"project_id\":\"$P\",\"title\":\"Relever le compteur\",\"due_date\":\"2099-01-31\",\"rrule\":\"FREQ=MONTHLY;BYMONTHDAY=-1\"}"
+expect 200 "a creates a monthly task (last day of the month)"
+
+req POST "/api/tasks/$M/complete" "$B" '{}'
+expect 200 "b completes the January occurrence"
+[[ "$(field .task.due_date)" == "2099-02-28" && "$(field .advanced)" == "true" ]] || fail "first completion: $BODY"
+ok "next occurrence: 2099-02-28"
+
+req POST "/api/tasks/$M/complete" "$A" '{}'
+expect 200 "a completes the February occurrence"
+[[ "$(field .task.due_date)" == "2099-03-31" ]] || fail "second completion: $BODY"
+ok "next occurrence: 2099-03-31"
+
+req POST "/api/tasks/$M/complete" "$B" '{"occurrence_date":"2099-02-28"}'
+expect 200 "completing February again (other device)"
+[[ "$(field .duplicate)" == "true" && "$(field .task.due_date)" == "2099-03-31" ]] || fail "idempotence: $BODY"
+ok "duplicate completion changes nothing"
+
+req GET "/api/collections/completions/records?filter=(task_id='$M')&sort=occurrence_date" "$A"
+[[ "$(field '[.items[].occurrence_date] | join(",")')" == "2099-01-31,2099-02-28" ]] || fail "completions: $BODY"
+ok "two completions recorded"
+
 # --- Natural language (/api/parse, fake provider only) ----------------------------
 
 req POST /api/parse "" '{"text":"x"}'

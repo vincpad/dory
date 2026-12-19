@@ -10,6 +10,8 @@ import (
 	"unicode"
 
 	"github.com/teambition/rrule-go"
+
+	"github.com/todo-kickoff/server/recurrence"
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
@@ -108,7 +110,7 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 				if d.DueDate != "" {
 					warn("échéance passée remplacée par la prochaine occurrence : %s", d.DueDate)
 				}
-				d.DueDate = firstOccurrence(rule, today)
+				d.DueDate, _ = recurrence.FirstOccurrence(rule, today.Format(time.DateOnly))
 			}
 		}
 	}
@@ -317,27 +319,6 @@ func checkRRuleSyntax(rule string) error {
 		return fmt.Errorf("rrule with both COUNT and UNTIL")
 	}
 	return nil
-}
-
-// firstOccurrence returns the first date on or after today matching the rule's
-// pattern, ignoring INTERVAL: "un mardi sur deux" said on a Saturday starts
-// next Tuesday, whereas RFC 5545 would anchor the interval on today's week.
-// The interval applies from that first due date on.
-func firstOccurrence(rule string, today time.Time) string {
-	opt, err := rrule.StrToROptionInLocation(rule, today.Location())
-	if err != nil {
-		return ""
-	}
-	opt.Dtstart = today
-	opt.Interval = 1
-	r, err := rrule.NewRRule(*opt)
-	if err != nil {
-		return ""
-	}
-	if next := r.After(today, true); !next.IsZero() {
-		return next.Format(time.DateOnly)
-	}
-	return ""
 }
 
 func parseRRule(rule string, start time.Time) (*rrule.RRule, error) {

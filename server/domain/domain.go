@@ -31,6 +31,8 @@ func Register(app core.App, clk clock.Clock) {
 	app.OnRecordCreate("projects").BindFunc(h.inTransaction(createOwnerMembership))
 	app.OnRecordUpdate("tasks").BindFunc(h.inTransaction(propagateProjectToSubtasks))
 
+	registerCompletionRoute(app, clk)
+
 	app.OnRecordValidate("project_members").BindFunc(h.validateProjectMember)
 	app.OnRecordValidate("tasks").BindFunc(h.validateTask)
 	app.OnRecordValidate("reminders").BindFunc(h.validateReminder)
