@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Dory icon (same artwork as web/static/icon.svg), drawn in the
+     72dp safe zone of a 108dp adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:scaleX="0.66"
+        android:scaleY="0.66"
+        android:pivotX="256"
+        android:pivotY="256">
+        <path android:fillColor="#1F4BFF" android:pathData="M224,272m-122,0a122,84 0,1 1,244 0a122,84 0,1 1,-244 0" />
+        <path
+            android:strokeColor="#1F4BFF"
+            android:strokeWidth="40"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M334,272l42,46 72,-104" />
+        <path android:fillColor="#FFFFFF" android:pathData="M168,252m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0" />
+        <path android:fillColor="#0B1F80" android:pathData="M164,252m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+        <path
+            android:strokeColor="#FFCC00"
+            android:strokeWidth="12"
+            android:strokeLineCap="round"
+            android:pathData="M206,222q18,50 0,100" />
+        <path android:fillColor="#591F4BFF" android:pathData="M392,128m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0" />
+        <path android:fillColor="#4D1F4BFF" android:pathData="M424,178m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+    </group>
+</vector>
