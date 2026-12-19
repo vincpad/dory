@@ -84,6 +84,11 @@ export function sectionTitles(page: Page, section: string) {
 		.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.title));
 }
 
+/** Deletes a user with the superuser token (tests of stale sessions). */
+export function deleteUser(id: string) {
+	return call('DELETE', `/api/collections/users/records/${id}`, process.env.SU_TOKEN!);
+}
+
 export const test = base.extend<{ user: TestUser; api: Api; loggedIn: Page }>({
 	// eslint-disable-next-line no-empty-pattern
 	user: async ({}, use, testInfo) => {
@@ -106,7 +111,10 @@ export const test = base.extend<{ user: TestUser; api: Api; loggedIn: Page }>({
 			}
 		);
 		await use({ id: created.id, email, password, token: auth.token });
-		await call('DELETE', `/api/collections/users/records/${created.id}`, su);
+		// A test may already have deleted its user.
+		await call('DELETE', `/api/collections/users/records/${created.id}`, su).catch((err: Error) => {
+			if (!err.message.includes(': 404 ')) throw err;
+		});
 	},
 
 	api: async ({ user }, use) => {

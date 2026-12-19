@@ -68,6 +68,7 @@ class AppStore {
 	spaceFilter = $state('');
 
 	#unsubscribers: (() => Promise<void>)[] = [];
+	#initializing = false;
 	#timer: ReturnType<typeof setInterval> | undefined;
 
 	today = $derived(todayIn(this.now, DEFAULT_TIMEZONE));
@@ -112,10 +113,31 @@ class AppStore {
 	});
 
 	async init() {
+		if (this.#initializing || !pb.authStore.record) return;
+		this.#initializing = true;
+		try {
+			// The stored token may be expired server-side or belong to a deleted
+			// account (e.g. after a database reset): PocketBase then answers as
+			// a guest and every list comes back empty. Ask the server first.
+			await pb.collection('users').authRefresh();
+		} catch (err) {
+			this.#initializing = false;
+			const status = (err as { status?: number }).status ?? 0;
+			if (status === 401 || status === 403 || status === 404) {
+				pb.authStore.clear();
+				this.user = null;
+				return;
+			}
+			// Network failure: keep the session, show the offline message.
+			console.error(err);
+			this.error = 'load';
+		}
 		const model = pb.authStore.record;
 		if (!model) return;
 		this.user = { id: model.id, name: model.name as string, email: model.email as string };
 		this.spaceFilter = localStorage.getItem(SPACE_FILTER_KEY) ?? '';
+		this.#initializing = false;
+		if (this.error) return;
 		try {
 			await this.load();
 			await this.subscribe();

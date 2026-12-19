@@ -18,7 +18,10 @@
 		if (!pb.authStore.isValid && !isLogin) {
 			void goto(resolve('/login'), { replaceState: true });
 		} else if (pb.authStore.isValid && !store.user) {
-			void store.init();
+			// init() clears a session the server rejects: go to the login page.
+			void store.init().then(() => {
+				if (!pb.authStore.isValid && !isLogin) void goto(resolve('/login'), { replaceState: true });
+			});
 		}
 	});
 </script>

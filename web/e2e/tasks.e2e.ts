@@ -1,4 +1,4 @@
-import { expect, parisDate, sectionTitles, test } from './fixtures';
+import { deleteUser, expect, parisDate, sectionTitles, test } from './fixtures';
 
 const SCREENSHOT = process.env.SCREENSHOT_PATH ?? 'test-results/today.png';
 
@@ -192,4 +192,17 @@ test('all tasks view, filtered by space', async ({ loggedIn: page, api }) => {
 	await expect.poll(visible).toEqual(['Devis client', 'Relancer facture', 'Réparer le vélo']);
 	await expect(page.getByTestId('all-count')).toHaveText('3');
 	await page.screenshot({ path: SCREENSHOT.replace('today.png', 'all.png'), fullPage: true });
+});
+
+test('a session whose account no longer exists goes back to login', async ({
+	loggedIn: page,
+	user
+}) => {
+	// E.g. after the dev database was reset: the token is still in localStorage
+	// and not expired, but the server no longer knows the account.
+	await deleteUser(user.id);
+	await page.reload();
+	await expect(page).toHaveURL(/\/login$/);
+	await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+	expect(await page.evaluate(() => localStorage.getItem('pocketbase_auth'))).toBeNull();
 });
