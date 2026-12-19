@@ -64,6 +64,7 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | `make android-it` | tests instrumentés sur émulateur (`connectedDebugAndroidTest`) |
 | `make eval-parse` | **manuel uniquement** : rejoue `parse_cases.json` contre Gemini réel (consomme du quota) et affiche le taux de réussite |
 | `make lint` | `go vet`, `gofmt -l`, `eslint`/`prettier`, `ktlint` |
+| `make ci` | contrôle complet en local : `lint`, `test`, `dev`, `smoke` (même enchaînement que la CI) |
 
 Ports de dev : PocketBase `8090` (API, admin `/_/`, web buildé), Vite `5173`, ntfy `8091`.
 
