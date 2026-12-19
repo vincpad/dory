@@ -117,6 +117,22 @@ expect 200 "a shares the project with b"
 req GET "/api/collections/projects/records/$P" "$B"
 expect 200 "b sees the shared project"
 
+# --- UnifiedPush: b's phone subscribes through the self-hosted ntfy -------------
+# Its endpoint is under NTFY_BASE_URL (dev default http://localhost:8091); the
+# server delivers encrypted Web Push there through the internal ntfy URL.
+
+NTFY_PUBLIC="${NTFY_BASE_URL:-http://localhost:8091}"
+b64url() { base64 | tr '+/' '-_' | tr -d '=\n'; }
+UP_TOPIC="up$(openssl rand -hex 6)"
+P256DH=$(openssl ecparam -name prime256v1 -genkey -noout | openssl ec -pubout -outform DER 2>/dev/null | tail -c 65 | b64url)
+AUTH_SECRET=$(openssl rand 16 | b64url)
+req POST /api/collections/devices/records "$B" \
+  "{\"user_id\":\"$B_ID\",\"platform\":\"android\",\"handles_reminders\":true,\"web_push\":{\"endpoint\":\"$NTFY_PUBLIC/$UP_TOPIC\",\"keys\":{\"p256dh\":\"$P256DH\",\"auth\":\"$AUTH_SECRET\"}}}"
+expect 200 "b registers an Android device with a UnifiedPush endpoint"
+req POST /api/collections/devices/records "$B" \
+  "{\"user_id\":\"$B_ID\",\"platform\":\"android\",\"web_push\":{\"endpoint\":\"http://pocketbase:8090/api/x\",\"keys\":{\"p256dh\":\"$P256DH\",\"auth\":\"$AUTH_SECRET\"}}}"
+expect 400 "push endpoint to an internal URL is rejected"
+
 # --- Tasks -------------------------------------------------------------------
 
 T=$(uuid)
@@ -169,6 +185,15 @@ ok "b's ntfy topic received the assignment"
 [[ "$(curl -s -H "Authorization: Bearer $NTFY_DEV_TOKEN" "$NTFY_URL/todo-$A_ID/json?poll=1" | jq -rs 'map(select(.title|test("assigné")?)) | length')" == "0" ]] \
   || fail "the author must not be notified"
 ok "a (author) got no notification"
+
+up_msg=""
+for _ in $(seq 1 20); do
+  up_msg=$(curl -s "$NTFY_URL/$UP_TOPIC/json?poll=1" | jq -rs 'map(select(.event == "message")) | .[0].encoding // ""')
+  [[ -n "$up_msg" ]] && break
+  sleep 0.5
+done
+[[ "$up_msg" == "base64" ]] || fail "no encrypted UnifiedPush message on b's phone topic"
+ok "b's phone topic received an encrypted Web Push message"
 
 # --- Completions ---------------------------------------------------------------
 

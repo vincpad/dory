@@ -83,6 +83,7 @@ func newDispatcher(app core.App) *notify.Dispatcher {
 		}
 		if url := os.Getenv("NTFY_URL"); url != "" {
 			d.Ntfy = notify.NewNtfy(url, os.Getenv("NTFY_TOKEN"))
+			d.NtfyPublicURL = os.Getenv("NTFY_BASE_URL")
 		}
 		return nil
 	})

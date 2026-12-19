@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/pocketbase/tools/types"
 
 	"github.com/todo-kickoff/server/clock"
 	"github.com/todo-kickoff/server/domain"
@@ -299,11 +301,86 @@ func TestReminderPreferencesAndAndroid(t *testing.T) {
 
 	settings.Set("notification_prefs", map[string]bool{"reminders": true})
 	_ = e.app.Save(settings)
-	save(t, e.app, "devices", map[string]any{"user_id": aliceID, "platform": "android", "handles_reminders": true})
-	reminderSetup(t, e, map[string]any{"title": "autre"})
+	// A phone not seen for more than a week no longer takes the reminders.
+	phone := save(t, e.app, "devices", map[string]any{"user_id": aliceID, "platform": "android", "handles_reminders": true,
+		"last_seen_at": types.NowDateTime().Add(-notify.AndroidSeenWithin - time.Hour)})
+	reminderSetup(t, e, map[string]any{"title": "téléphone perdu"})
 	runAt(t, e, fire.Add(time.Minute))
-	if got := e.rec.all(); len(got) != 0 {
-		t.Fatalf("an Android device rings reminders locally: no Web Push, got %+v", got)
+	if got := e.rec.all(); len(got) != 1 || got[0].endpoint != "https://push.example/alice" {
+		t.Fatalf("stale Android device: the browser must ring, got %+v", got)
+	}
+
+	phone.Set("last_seen_at", types.NowDateTime())
+	phone.Set("web_push", map[string]any{"endpoint": "https://ntfy.example/upAlicePhone01", "keys": map[string]string{"auth": "a", "p256dh": "b"}})
+	if err := e.app.Save(phone); err != nil {
+		t.Fatal(err)
+	}
+	reminderSetup(t, e, map[string]any{"title": "autre"})
+	runAt(t, e, fire.Add(2*time.Minute))
+	if got := e.rec.all(); len(got) != 1 {
+		t.Fatalf("an Android device rings reminders locally: no Web Push, not even to the phone, got %+v", got)
+	}
+}
+
+func TestSharingReachesAndroidThroughUnifiedPush(t *testing.T) {
+	e := newEnv(t, time.Date(2026, 12, 19, 10, 0, 0, 0, paris))
+	defer e.app.Cleanup()
+	save(t, e.app, "devices", map[string]any{"user_id": bobID, "platform": "android", "handles_reminders": true,
+		"last_seen_at": types.NowDateTime(),
+		"web_push":     map[string]any{"endpoint": "https://ntfy.example/upBobPhone0001", "keys": map[string]string{"auth": "a", "p256dh": "b"}}})
+	e.dispatcher.Send(notify.Notification{UserID: bobID, Kind: notify.KindAssigned, Title: "t", Body: "b"})
+	var endpoints []string
+	for _, s := range e.rec.all() {
+		if s.channel == "webpush" {
+			endpoints = append(endpoints, s.endpoint)
+		}
+	}
+	sort.Strings(endpoints)
+	if strings.Join(endpoints, ",") != "https://ntfy.example/upBobPhone0001,https://push.example/bob" {
+		t.Fatalf("sharing notification must reach the browser and the phone, got %v", endpoints)
+	}
+}
+
+func TestOwnNtfyEndpointIsReachedInternally(t *testing.T) {
+	e := newEnv(t, time.Date(2026, 12, 19, 10, 0, 0, 0, paris))
+	defer e.app.Cleanup()
+	e.dispatcher.NtfyPublicURL = "https://ntfy.example"
+	save(t, e.app, "devices", map[string]any{"user_id": bobID, "platform": "android",
+		"web_push": map[string]any{"endpoint": "https://ntfy.example/upBobPhone0002", "keys": map[string]string{"auth": "a", "p256dh": "b"}}})
+	e.dispatcher.Send(notify.Notification{UserID: bobID, Kind: notify.KindAssigned, Title: "t", Body: "b"})
+	want := e.dispatcher.Ntfy.URL + "/upBobPhone0002"
+	for _, s := range e.rec.all() {
+		if s.channel == "webpush" && strings.Contains(s.endpoint, "upBobPhone0002") {
+			if s.endpoint != want {
+				t.Fatalf("got %s, want %s", s.endpoint, want)
+			}
+			return
+		}
+	}
+	t.Fatalf("phone not notified: %+v", e.rec.all())
+}
+
+func TestPushEndpointIsValidated(t *testing.T) {
+	t.Setenv("NTFY_BASE_URL", "http://192.168.1.20:8091")
+	e := newEnv(t, time.Now())
+	defer e.app.Cleanup()
+	c, _ := e.app.FindCachedCollectionByNameOrId("devices")
+	for endpoint, ok := range map[string]bool{
+		"https://fcm.googleapis.com/fcm/send/abc":    true,
+		"http://192.168.1.20:8091/upPhone123456":     true,  // self-hosted ntfy over the LAN
+		"http://192.168.1.20:8091.evil.example/up12": false, // prefix trick
+		"http://pocketbase:8090/api/admins":          false,
+		"http://127.0.0.1:8090/x":                    false,
+		"https://user:pw@push.example/x":             false,
+		"not a url":                                  false,
+	} {
+		r := core.NewRecord(c)
+		r.Load(map[string]any{"user_id": aliceID, "platform": "android",
+			"web_push": map[string]any{"endpoint": endpoint, "keys": map[string]string{"auth": "a", "p256dh": "b"}}})
+		err := e.app.Save(r)
+		if ok != (err == nil) {
+			t.Errorf("%s: accepted=%v, err=%v", endpoint, err == nil, err)
+		}
 	}
 }
 

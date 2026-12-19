@@ -1,10 +1,13 @@
 package notify
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 
 	"github.com/pocketbase/dbx"
+	validation "github.com/pocketbase/ozzo-validation/v4"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 
@@ -35,6 +38,22 @@ func Register(app core.App, clk clock.Clock, d *Dispatcher) {
 	})
 
 	registerSharingHooks(app, d)
+
+	// Every save of a device (API or sync replay) checks its push endpoint.
+	app.OnRecordValidate("devices").BindFunc(func(e *core.RecordEvent) error {
+		var sub Subscription
+		raw := e.Record.GetString("web_push")
+		if raw == "" || raw == "null" {
+			return e.Next()
+		}
+		if err := json.Unmarshal([]byte(raw), &sub); err != nil {
+			return validation.Errors{"web_push": validation.NewError("validation_invalid_push", "invalid push subscription")}
+		}
+		if err := ValidEndpoint(sub.Endpoint, os.Getenv("NTFY_BASE_URL")); err != nil {
+			return validation.Errors{"web_push": validation.NewError("validation_invalid_push", err.Error())}
+		}
+		return e.Next()
+	})
 }
 
 // registerSharingHooks notifies the other members of a shared project. The

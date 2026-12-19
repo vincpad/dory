@@ -15,6 +15,8 @@ services:
     environment:
       TZ: Europe/Paris
       NTFY_URL: http://ntfy:80
+      # Public ntfy URL: UnifiedPush endpoints of the phones start with it.
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-http://localhost:8091}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
     volumes:
       - pb_data:/pb/pb_data
@@ -40,7 +42,11 @@ services:
       # token. The password behind this hash was random and discarded: only
       # the token is used, and it is the secret (NTFY_TOKEN in .env).
       NTFY_AUTH_USERS: "todo-server:$$2a$$10$$IY7kR.eNX3hslkSbcmF/Z.waWoUiZ/s/gqIRQE2VjnWQOqgD69VSW:user"
-      NTFY_AUTH_ACCESS: "todo-server:todo-*:rw"
+      # UnifiedPush (Android sharing notifications): the phone's ntfy app
+      # subscribes anonymously to its own random up<12 chars> topic and the
+      # app server posts encrypted Web Push messages to it (unreadable to
+      # anyone without the phone's key).
+      NTFY_AUTH_ACCESS: "todo-server:todo-*:rw,everyone:up*:rw"
       NTFY_AUTH_TOKENS: "todo-server:${NTFY_TOKEN:-}:server"
     volumes:
       - ntfy_data:/var/lib/ntfy

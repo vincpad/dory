@@ -7,9 +7,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -178,6 +180,25 @@ func (n *Ntfy) Publish(ctx context.Context, topic string, msg Notification) erro
 	if resp.StatusCode >= 300 {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return fmt.Errorf("ntfy: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return nil
+}
+
+// ValidEndpoint guards the URLs the server will POST to (a device's
+// web_push.endpoint, set by its owner): HTTPS push services, or the
+// self-hosted ntfy (ntfyBaseURL, NTFY_BASE_URL) for UnifiedPush, which may
+// be plain HTTP on a home network. Anything else could make the server reach
+// internal services.
+func ValidEndpoint(endpoint, ntfyBaseURL string) error {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Host == "" || u.User != nil {
+		return errors.New("invalid push endpoint")
+	}
+	if base := strings.TrimSuffix(ntfyBaseURL, "/"); base != "" && strings.HasPrefix(endpoint, base+"/") {
+		return nil
+	}
+	if u.Scheme != "https" {
+		return errors.New("push endpoint must use https")
 	}
 	return nil
 }
