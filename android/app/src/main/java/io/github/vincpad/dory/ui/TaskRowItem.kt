@@ -38,7 +38,9 @@ import io.github.vincpad.dory.data.local.TaskEntity
 import io.github.vincpad.dory.domain.Progress
 import io.github.vincpad.dory.domain.TaskViews
 import io.github.vincpad.dory.ui.theme.DueGreen
+import io.github.vincpad.dory.ui.theme.Night
 import io.github.vincpad.dory.ui.theme.Overdue
+import io.github.vincpad.dory.ui.theme.P2
 import io.github.vincpad.dory.ui.theme.priorityColor
 import java.time.LocalDate
 
@@ -65,7 +67,7 @@ fun PriorityCircle(
                 }.testTag("check:${task.title}"),
         contentAlignment = Alignment.Center,
     ) {
-        if (done) Text("✓", color = Color.White, style = MaterialTheme.typography.labelSmall)
+        if (done) Text("✓", color = Night, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -131,7 +133,7 @@ private fun Meta(
     progress: Progress?,
 ) {
     val parts = mutableListOf<Pair<String, Color?>>()
-    if (task.status == "to_parse") parts += stringResource(R.string.to_parse) to Color(0xFFEA8A00)
+    if (task.status == "to_parse") parts += stringResource(R.string.to_parse) to P2
     if (task.dueDate.isNotEmpty()) {
         val date = LocalDate.parse(task.dueDate)
         val label =

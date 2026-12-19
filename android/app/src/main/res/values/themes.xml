@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Dory" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark only, like the Compose theme. -->
+    <style name="Theme.Dory" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorBackground">@color/night</item>
+    </style>
     <!-- Quick-add dialog: the panel draws its own scrim over the previous screen. -->
-    <style name="Theme.Dory.QuickAdd" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Dory.QuickAdd" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
