@@ -91,9 +91,8 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 	// Recurrence: built from structured fields, then checked by rrule-go.
 	if res.Recurrence.IsSet() {
 		rule, err := res.Recurrence.RRule()
-		var r *rrule.RRule
 		if err == nil {
-			r, err = parseRRule(rule, today)
+			_, err = parseRRule(rule, today)
 		}
 		if err != nil {
 			warn("récurrence invalide ignorée : %v", err)
@@ -103,11 +102,13 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 			if res.Recurrence.Mode != nil && *res.Recurrence.Mode == modeAfter {
 				d.RecurrenceMode = modeAfter
 			}
-			if d.DueDate == "" {
-				// The first occurrence is the due date.
-				if next := r.After(today, true); !next.IsZero() {
-					d.DueDate = next.Format(time.DateOnly)
+			// The due date is the first upcoming occurrence (docs/SPECS.md).
+			// A past date is an LLM slip (seen: right day, year 2020).
+			if d.DueDate == "" || d.DueDate < today.Format(time.DateOnly) {
+				if d.DueDate != "" {
+					warn("échéance passée remplacée par la prochaine occurrence : %s", d.DueDate)
 				}
+				d.DueDate = firstOccurrence(rule, today)
 			}
 		}
 	}
@@ -316,6 +317,27 @@ func checkRRuleSyntax(rule string) error {
 		return fmt.Errorf("rrule with both COUNT and UNTIL")
 	}
 	return nil
+}
+
+// firstOccurrence returns the first date on or after today matching the rule's
+// pattern, ignoring INTERVAL: "un mardi sur deux" said on a Saturday starts
+// next Tuesday, whereas RFC 5545 would anchor the interval on today's week.
+// The interval applies from that first due date on.
+func firstOccurrence(rule string, today time.Time) string {
+	opt, err := rrule.StrToROptionInLocation(rule, today.Location())
+	if err != nil {
+		return ""
+	}
+	opt.Dtstart = today
+	opt.Interval = 1
+	r, err := rrule.NewRRule(*opt)
+	if err != nil {
+		return ""
+	}
+	if next := r.After(today, true); !next.IsZero() {
+		return next.Format(time.DateOnly)
+	}
+	return ""
 }
 
 func parseRRule(rule string, start time.Time) (*rrule.RRule, error) {

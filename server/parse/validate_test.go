@@ -133,6 +133,28 @@ func TestValidateRecurrence(t *testing.T) {
 	if d.RRule != "FREQ=DAILY;INTERVAL=3" || d.RecurrenceMode != "after_completion" || d.DueDate != "2026-12-19" {
 		t.Fatalf("after completion: %+v", d)
 	}
+	// A past due date on a recurring task becomes the next occurrence
+	// (eval-parse: "un mardi sur deux" came back as 2020-12-22).
+	d, w = Validate(&Result{Title: "x", DueDate: ptr("2020-12-22"),
+		Recurrence: Recurrence{Freq: ptr("WEEKLY"), Interval: ptr(2), ByDay: []string{"TU"}}}, req)
+	if d.DueDate != "2026-12-22" || len(w) != 1 {
+		t.Fatalf("past recurring due date: %+v %v", d, w)
+	}
+	// ...but a non-recurring task may be logged as already overdue.
+	d, w = Validate(&Result{Title: "x", DueDate: ptr("2026-12-01")}, req)
+	if d.DueDate != "2026-12-01" || len(w) != 0 {
+		t.Fatalf("past one-off due date must be kept: %+v %v", d, w)
+	}
+	// Every-other-week without a date: next Tuesday, not the RFC 5545 week
+	// anchor (which would give the 29th from a Saturday).
+	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{Freq: ptr("WEEKLY"), Interval: ptr(2), ByDay: []string{"TU"}}}, req)
+	if d.DueDate != "2026-12-22" {
+		t.Fatalf("first occurrence ignores the interval: %q", d.DueDate)
+	}
+	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{Freq: ptr("MONTHLY"), Interval: ptr(3)}}, req)
+	if d.DueDate != "2026-12-19" {
+		t.Fatalf("every 3 months from today: %q", d.DueDate)
+	}
 	// A mode without frequency is not a recurrence.
 	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{Mode: ptr("fixed")}}, req)
 	if d.RRule != "" || d.RecurrenceMode != "" {
