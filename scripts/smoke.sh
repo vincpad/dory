@@ -156,4 +156,23 @@ expect 200 "b completes the occurrence"
 req POST /api/collections/completions/records "$B" "$C"
 expect 400 "completing the same occurrence twice is rejected"
 
+# --- Natural language (/api/parse, fake provider only) ----------------------------
+
+req POST /api/parse "" '{"text":"x"}'
+expect 401 "/api/parse requires authentication"
+
+req POST /api/parse "$A" '{"text":"appeler le plombier demain 9h urgent","now":"2026-12-19T10:00:00","timezone":"Europe/Paris"}'
+expect 200 "a parses a sentence"
+[[ "$(field .provider)" == "fake" ]] || fail "LLM provider is '$(field .provider)', not fake: tests must never call a real LLM"
+ok "provider is fake"
+[[ "$(field '.draft | "\(.title)|\(.due_date)|\(.due_time)|\(.priority)"')" == "Appeler le plombier|2026-12-20|09:00|1" ]] \
+  || fail "parse draft: $BODY"
+[[ "$(field .draft.project_id)" != "" ]] || fail "parse draft has no project"
+ok "draft: title, date, time, priority, project"
+
+req POST /api/parse "$A" '{"text":"__fail__ acheter du pain"}'
+expect 200 "provider failure is not an HTTP error"
+[[ "$(field .status)" == "to_parse" ]] || fail "fallback: $BODY"
+ok "provider failure -> to_parse"
+
 echo "smoke: all checks passed"

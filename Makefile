@@ -8,11 +8,11 @@ SHELL := /bin/bash
 COMPOSE_DEV := docker compose -f compose.yml -f compose.dev.yml
 
 GO_IMAGE ?= golang:1.27-alpine
-# Run from inside server/: the host dir is mounted at /src.
+# Run from inside server/: the repo is mounted (tests read shared/fixtures).
 GO_RUN ?= docker run --rm \
 	-v todo-gomod:/go/pkg/mod \
 	-v todo-gobuild:/root/.cache/go-build \
-	-v "$(CURDIR)/server":/src -w /src \
+	-v "$(CURDIR)":/repo -w /repo/server \
 	$(GO_IMAGE)
 
 NODE_IMAGE ?= node:26-alpine
@@ -85,8 +85,12 @@ android-test: ## Android JVM unit tests
 android-it: ## Android instrumented tests (emulator)
 	$(call not_implemented,android-it)
 
-eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota)
-	$(call not_implemented,eval-parse)
+eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota). ARGS="-only=recurrence"
+	@test -f .env || { echo "eval-parse needs GEMINI_API_KEY in .env"; exit 2; }
+	docker run --rm --env-file .env \
+		-v todo-gomod:/go/pkg/mod -v todo-gobuild:/root/.cache/go-build \
+		-v "$(CURDIR)":/repo -w /repo/server \
+		$(GO_IMAGE) go run ./cmd/evalparse $(ARGS)
 
 ## --- Lint --------------------------------------------------------------
 

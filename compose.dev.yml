@@ -3,6 +3,10 @@ services:
   pocketbase:
     ports:
       - "127.0.0.1:8090:8090"
+    environment:
+      # Dev and tests never call the real LLM unless asked explicitly:
+      # DEV_LLM_PROVIDER=gemini make dev
+      LLM_PROVIDER: ${DEV_LLM_PROVIDER:-fake}
 
   ntfy:
     ports:
