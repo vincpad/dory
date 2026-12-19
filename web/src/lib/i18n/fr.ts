@@ -101,7 +101,9 @@ export const t = {
 		toParse:
 			'Analyse indisponible : la tâche est enregistrée telle quelle et sera analysée automatiquement plus tard.',
 		quota: 'Quota du service d’analyse atteint : la tâche sera analysée plus tard.',
-		saved: (title: string) => `« ${title} » ajoutée.`
+		saved: (title: string) => `« ${title} » ajoutée.`,
+		simulated:
+			'Analyse simulée (serveur de développement, provider « fake ») : seules quelques tournures simples sont comprises. Pour utiliser Gemini : DEV_LLM_PROVIDER=gemini make dev.'
 	},
 	errors: {
 		generic: 'Une erreur est survenue.',

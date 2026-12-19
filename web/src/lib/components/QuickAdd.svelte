@@ -17,6 +17,7 @@
 	let draft = $state<Draft | null>(null);
 	let rawText = $state('');
 	let warnings = $state<string[]>([]);
+	let simulated = $state(false);
 	let message = $state('');
 	let editingRule = $state(false);
 	let listening = $state(false);
@@ -38,6 +39,7 @@
 				draft = d;
 				rawText = input;
 				warnings = res.warnings;
+				simulated = res.provider === 'fake';
 				editingRule = false;
 			} else {
 				await store.createToParse(input);
@@ -254,6 +256,7 @@
 				{/each}
 			</ul>
 		{/if}
+		{#if simulated}<p class="simulated" data-testid="simulated">{t.quick.simulated}</p>{/if}
 		{#if warnings.length > 0}
 			<ul class="warnings">
 				{#each warnings as w, i (i)}<li>{w}</li>{/each}
@@ -407,6 +410,13 @@
 		border: none;
 		border-bottom: 1px solid var(--border);
 		border-radius: 0;
+	}
+
+	.simulated {
+		margin: 0;
+		font-size: 0.8rem;
+		color: var(--text-muted);
+		font-style: italic;
 	}
 
 	.warnings {

@@ -14,7 +14,7 @@ Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvo
 
 ## Règles
 
-**Titre** : une action courte, qui commence par une majuscule, sans point final. Retire du titre tout ce qui va dans les autres champs (date, heure, priorité, récurrence, projet, labels, rappels). Garde le français de l'utilisateur, ne traduis pas, ne reformule pas plus que nécessaire.
+**Titre** : une action courte, qui commence par une majuscule, sans point final. Retire du titre tout ce qui va dans les autres champs (date, heure, priorité, récurrence, projet, labels, rappels). Garde le français de l'utilisateur, ne traduis pas, ne reformule pas plus que nécessaire. Quand la phrase commence par « rappelle-moi de », « pense à », « n'oublie pas de », le titre est l'action seule : « rappelle-moi d'appeler Marc » → `Appeler Marc`. La phrase vient souvent d'une dictée vocale : corrige les fautes manifestes de transcription sans changer le sens (« vider le labbaisselle » → `Vider le lave-vaisselle`).
 
 **Dates** (`due_date`, format `YYYY-MM-DD`, ou `null` si aucune date n'est indiquée) :
 - « aujourd'hui », « ce soir », « tout à l'heure » : aujourd'hui. « demain », « après-demain » : +1, +2 jours.
@@ -23,6 +23,7 @@ Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvo
 - « la semaine prochaine » : le lundi de la semaine prochaine. « ce week-end » : le samedi qui vient (aujourd'hui si on est samedi).
 - « en fin de semaine » : le vendredi qui vient. « à la fin du mois » : le dernier jour du mois en cours.
 - « le 5 », « le 5 janvier » : la prochaine date future correspondante.
+- « dans 3 heures », « dans une heure », « dans 30 minutes » : maintenant plus cette durée, à la minute près ; `due_date` est la date de ce moment-là (le lendemain si on dépasse minuit) et `due_time` son heure.
 
 **Heure** (`due_time`, format `HH:MM` sur 24 h, ou `null`) : « 9h » → `09:00`, « 14h30 » → `14:30`, « midi » → `12:00`. Sans heure précise : « le matin » → `09:00`, « l'après-midi » → `14:00`, « ce soir » → `19:00`. Pas d'heure inventée sinon.
 
@@ -42,7 +43,7 @@ Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvo
 - `mode` (obligatoire dès que `freq` est rempli) : `after_completion` quand l'intervalle se compte à partir de la dernière fois où la tâche a été faite, et non sur le calendrier. Indices : « après l'avoir fait », « après la dernière fois », « depuis la dernière fois », « après chaque … », « N jours (ou semaines) après ». Exemples : « 3 jours après l'avoir fait » → `DAILY`, `interval` 3, `after_completion` ; « 3 semaines après la dernière fois » → `WEEKLY`, `interval` 3, `after_completion`. Sinon `fixed`.
 - Pour une tâche récurrente, `due_date` est la première occurrence à venir (aujourd'hui compris).
 
-**Rappels** (`reminders`) : décalages en minutes, négatifs, par rapport à l'échéance. « rappelle-moi 15 minutes avant » → `-15` ; « une heure avant » → `-60` ; « la veille » → `-1440`. Sans demande explicite : `[]`.
+**Rappels** (`reminders`) : décalages en minutes, négatifs, par rapport à l'échéance. « rappelle-moi 15 minutes avant » → `-15` ; « une heure avant » → `-60` ; « la veille » → `-1440`. « rappelle-moi … » avec une échéance mais sans délai précisé → un rappel à l'échéance : `[{"offset_minutes":0}]`. Sans demande explicite : `[]`.
 
 **Sous-tâches** (`subtasks`) : quand la phrase énumère des éléments (« préparer la valise : passeport, chargeur, maillot »), un objet par élément, avec un titre qui commence par une majuscule ; le titre principal ne garde que la tâche parente. `due_date` d'une sous-tâche seulement si la phrase lui en donne une. Sinon `[]`.
 
@@ -62,6 +63,8 @@ Avec « maintenant » = samedi 19 décembre 2026, 10:00 :
   `{"title":"Arroser les plantes","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":"DAILY","interval":4,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":"after_completion"},"reminders":[],"subtasks":[]}`
 - « changer les draps 10 jours après la dernière fois » →
   `{"title":"Changer les draps","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":"DAILY","interval":10,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":"after_completion"},"reminders":[],"subtasks":[]}`
+- « rappelle-moi dans 2 heures de sortir le linge » →
+  `{"title":"Sortir le linge","due_date":"2026-12-19","due_time":"12:00","priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[{"offset_minutes":0}],"subtasks":[]}`
 - « réunion d'équipe lundi à 14h, rappelle-moi 30 minutes avant » →
   `{"title":"Réunion d'équipe","due_date":"2026-12-21","due_time":"14:00","priority":null,"space":"Pro","project":null,"labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[{"offset_minutes":-30}],"subtasks":[]}`
 - « préparer la valise pour vendredi : passeport, chargeur et maillot » →

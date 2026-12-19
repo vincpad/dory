@@ -117,6 +117,14 @@
 			"expected": { "title": "Aller chercher les enfants", "due_date": "2026-12-23", "due_time": "16:30", "space": "Perso" } },
 		{ "id": "important-suffix", "text": "réserver les vacances, c'est important", "tags": ["priority"],
 			"expected": { "title": "Réserver les vacances", "priority": 2 } },
+		{ "id": "remind-in-hours-dictation", "text": "Rappelle-moi dans trois heures de vider le labbaisselle", "tags": ["reminder", "time", "dictation"],
+			"expected": { "title": "Vider le lave-vaisselle", "due_date": "2026-12-19", "due_time": "13:00", "reminders": [0] } },
+		{ "id": "remind-me-to", "text": "rappelle-moi d'appeler Marc demain à 18h", "tags": ["reminder", "date", "time"],
+			"expected": { "title": "Appeler Marc", "due_date": "2026-12-20", "due_time": "18:00", "reminders": [0] } },
+		{ "id": "in-30-minutes", "text": "dans 30 minutes appeler le garage", "tags": ["time"],
+			"expected": { "title": "Appeler le garage", "due_date": "2026-12-19", "due_time": "10:30" } },
+		{ "id": "in-hours-past-midnight", "text": "dans 15 heures relancer la sauvegarde", "tags": ["time", "date"],
+			"expected": { "title": "Relancer la sauvegarde", "due_date": "2026-12-20", "due_time": "01:00" } },
 		{ "id": "weekly-friday-work", "text": "tous les vendredis à 18h faire le bilan de la semaine pour le travail", "tags": ["recurrence", "time", "space"],
 			"expected": { "title_any": ["Faire le bilan de la semaine"], "rrule": "FREQ=WEEKLY;BYDAY=FR", "due_time": "18:00", "due_date": "2026-12-25", "space": "Pro" } }
 	]

@@ -15,6 +15,8 @@ test('quick add: editable preview, then save', async ({ loggedIn: page, api }) =
 	await expect(preview.getByLabel('Priorité')).toHaveValue('1');
 	// Default reminder (settings: 15 min) added to the timed task.
 	await expect(preview.getByText('15 min avant')).toBeVisible();
+	// The dev stack runs the fake provider: the preview says so.
+	await expect(preview.getByTestId('simulated')).toContainText('Analyse simulée');
 
 	await page.screenshot({ path: 'test-results/quickadd.png' });
 

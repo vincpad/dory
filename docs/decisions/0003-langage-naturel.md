@@ -44,7 +44,7 @@ Une tâche cron (`PARSE_RETRY_SCHEDULE`, toutes les 5 minutes par défaut) trait
 
 ## Cas partagés
 
-`shared/fixtures/parse_cases.json` : 48 phrases, avec « maintenant » figé au samedi 19 décembre 2026 à 10:00 (Paris). Elles couvrent les dates relatives, les heures, les récurrences (dont fin de mois et `after_completion`), les priorités, les espaces, les projets, les labels, les rappels, les sous-tâches et des phrases ambiguës. Seuls les champs présents dans `expected` sont comparés ; `title_any` et `rrule_any` acceptent des variantes. Un test Go vérifie que chaque cas est atteignable : une réponse parfaite, une fois validée, correspond à l'attendu.
+`shared/fixtures/parse_cases.json` : 52 phrases, avec « maintenant » figé au samedi 19 décembre 2026 à 10:00 (Paris). Elles couvrent les dates relatives, les heures, les récurrences (dont fin de mois et `after_completion`), les priorités, les espaces, les projets, les labels, les rappels, les sous-tâches et des phrases ambiguës. Seuls les champs présents dans `expected` sont comparés ; `title_any` et `rrule_any` acceptent des variantes. Un test Go vérifie que chaque cas est atteignable : une réponse parfaite, une fois validée, correspond à l'attendu.
 
 `make eval-parse` rejoue ces phrases contre Gemini (4 s entre deux appels, option `ARGS="-only=recurrence"` pour un sous-ensemble) et affiche le taux de réussite par tag. Objectif : au moins 90 %. Toute modification de `server/parse/prompt.md` doit être suivie d'un nouveau passage.
 
