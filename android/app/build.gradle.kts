@@ -7,6 +7,16 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+// Release version from the tag (CI: DORY_VERSION=1.2.3); versionCode grows
+// with it (1.2.3 -> 10203), as Android and Obtainium require.
+val doryVersion = System.getenv("DORY_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.0"
+val doryVersionCode =
+    doryVersion
+        .split(".")
+        .map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+        .let { (it + listOf(0, 0, 0)).take(3) }
+        .let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+
 android {
     namespace = "io.github.vincpad.dory"
     // Latest stable platform (37.2): recent AndroidX libraries need 37.1+.
@@ -18,9 +28,22 @@ android {
         applicationId = "io.github.vincpad.dory"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = doryVersionCode
+        versionName = doryVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Release key from the environment (CI secrets); never in the repository.
+    val keystore = System.getenv("DORY_KEYSTORE_FILE")
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("DORY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DORY_KEY_ALIAS")
+                keyPassword = System.getenv("DORY_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -29,9 +52,22 @@ android {
             buildConfigField("String", "DEFAULT_SERVER", "\"http://10.0.2.2:8090\"")
         }
         release {
+            // The APK is public (GitHub releases): no server address in it, the
+            // user types theirs once at login.
             buildConfigField("String", "DEFAULT_SERVER", "\"https://\"")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Release code (R8) against the dev stack, signed with the debug key and
+        // installed next to the debug app: checks minification end to end.
+        create("staging") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            buildConfigField("String", "DEFAULT_SERVER", "\"http://10.0.2.2:8090\"")
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 

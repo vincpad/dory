@@ -74,3 +74,21 @@ Ces réglages sont obligatoires ; voir `compose.yml` pour les valeurs exactes.
 Les migrations de base s'appliquent au démarrage. Faire une sauvegarde avant : revenir à une version précédente après une migration demande de restaurer `data.db`.
 
 La première image publiée sur GHCR est privée. Il faut la rendre publique une fois (GitHub → *Packages* → `dory` → *Package settings* → *Change visibility*), ou connecter le serveur à GHCR avec un jeton.
+
+## App Android
+
+Chaque tag `vX.Y.Z` publie aussi un APK signé dans une release GitHub (`.github/workflows/release.yml`) ; [Obtainium](https://github.com/ImranR98/Obtainium) la suit et propose les mises à jour. Le `versionCode` vient du tag (`1.2.3` → `10203`). L'APK ne contient aucune adresse de serveur : l'écran de connexion propose `https://`, à compléter une fois.
+
+**Clé de signature**, une seule fois :
+
+1. `scripts/release-key.sh` crée la clé dans `~/.dory-release/` et affiche son mot de passe.
+2. Garder le fichier `.jks` et le mot de passe dans un gestionnaire de mots de passe. Une autre clé ne peut pas mettre à jour l'app installée : il faudrait la désinstaller sur chaque téléphone.
+3. Dans GitHub (*Settings → Secrets and variables → Actions*), créer `DORY_KEYSTORE_BASE64`, `DORY_KEYSTORE_PASSWORD`, `DORY_KEY_PASSWORD` et `DORY_KEY_ALIAS`, avec les valeurs affichées par le script.
+
+**Sur le téléphone** :
+
+1. Si une version de développement est installée (`./gradlew installDebug`), la désinstaller : sa signature diffère. Les données reviennent du serveur à la connexion.
+2. Obtainium → *Ajouter une app* → `https://github.com/vincpad/dory`.
+3. Installer, ouvrir, puis saisir l'adresse du serveur et ses identifiants.
+
+**Vérifier le code minifié avant un tag** : `./gradlew assembleStaging` produit le code de la release (R8), signé avec la clé de debug, installable à côté de l'app de debug (`io.github.vincpad.dory.staging`) et pointé sur la stack de dev. La CI le construit à chaque push.

@@ -119,7 +119,7 @@ Choix : Traefik et le stack Dockge du NAS plutôt que Cloudflare Tunnel, sauvega
 - [x] Image serveur publiée sur GHCR à chaque tag (`.github/workflows/image.yml` ; `v0.1.0` publiée le 2026-12-19)
 - [x] Stack `dory/` dans `pablo_stacks` : image épinglée, données sur l'hôte, dump SQLite ajouté à `dump-databases.sh` ; déployé sur le serveur (`/api/health` OK, données transférées par `scripts/transfer.sh`)
 - [x] `docs/DEPLOY.md` générique (image, variables, données, ntfy, mise à jour)
-- [ ] CI de release : à chaque tag, APK signé publié en release (compatible Obtainium) ; clé de signature dans les secrets de la CI
+- [ ] CI de release : à chaque tag, APK signé publié en release (compatible Obtainium) ; clé de signature dans les secrets de la CI. Validé en local : APK release signé avec une clé jetable (`apksigner verify`, version issue du tag, aucune adresse dans le code), code R8 installé sur émulateur (`staging`) : connexion, synchronisation, complétion. Reste la première release sur GitHub
 
 **Vérification** : image tirée de GHCR et `make smoke` contre elle ; restauration du dump `data.db` sur une stack vierge ; installation de l'APK de release sur l'émulateur avec l'URL HTTPS.
 

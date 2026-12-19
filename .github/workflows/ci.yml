@@ -29,6 +29,9 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
       - name: JVM unit tests and ktlint
         run: make android-test lint-android
+      - name: Minified build (release code, R8)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleStaging
       - name: Test reports (on failure)
         if: failure()
         uses: actions/upload-artifact@v7
