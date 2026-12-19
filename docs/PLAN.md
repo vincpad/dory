@@ -41,12 +41,14 @@ Choix et limites de la phase : `docs/decisions/0002-web.md`.
 
 ## Phase 3 — Ajout en langage naturel
 
-- [ ] `LlmProvider` + implémentations `fake` et `gemini` ; sélection par `LLM_PROVIDER`
-- [ ] `POST /api/parse` : entrée `{text, now, timezone}`, contexte utilisateur (espaces, projets, labels) ajouté au prompt, sortie validée (schéma de `docs/SPECS.md`, avec `subtasks`)
-- [ ] Repli `to_parse` + tâche planifiée qui réessaie
-- [ ] `shared/fixtures/parse_cases.json` : au moins 40 phrases françaises (dates relatives, heures, récurrences, priorités, espaces, sous-tâches, phrases ambiguës)
-- [ ] Web : champ d'ajout rapide, bouton micro (Web Speech API, `fr-FR`), aperçu en chips modifiables avant enregistrement
-- [ ] `make eval-parse` (manuel)
+- [x] `LlmProvider` + implémentations `fake` et `gemini` ; sélection par `LLM_PROVIDER`
+- [x] `POST /api/parse` : entrée `{text, now, timezone}`, contexte utilisateur (espaces, projets, labels) ajouté au prompt, sortie validée (schéma de `docs/SPECS.md`, avec `subtasks`)
+- [x] Repli `to_parse` + tâche planifiée qui réessaie
+- [x] `shared/fixtures/parse_cases.json` : au moins 40 phrases françaises (dates relatives, heures, récurrences, priorités, espaces, sous-tâches, phrases ambiguës)
+- [x] Web : champ d'ajout rapide, bouton micro (Web Speech API, `fr-FR`), aperçu en chips modifiables avant enregistrement
+- [x] `make eval-parse` (manuel)
+
+Décisions : `docs/decisions/0003-langage-naturel.md`. Reste à faire : ton passage de `make eval-parse` (objectif ≥ 90 %) avant la phase 4.
 
 **Vérification** : `make test-server` (validation, repli, provider fake) ; `make e2e` (ajout rapide avec provider fake) ; je lance moi-même `make eval-parse` et on vise ≥ 90 % de cas corrects avant de passer à la suite.
 

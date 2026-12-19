@@ -1,0 +1,43 @@
+# 0003 — Ajout en langage naturel
+
+Date : 2026-12-19 · Phase 3 · Statut : adopté, en attente du passage de `make eval-parse`
+
+## Modèle
+
+`gemini-3.5-flash-lite` par défaut (`GEMINI_MODEL`). Vérifié le 2026-12-19 sur la documentation officielle : modèle stable, présent dans l'offre gratuite, sorties structurées prises en charge. Les limites de débit de l'offre gratuite ne sont pas publiées pour ce modèle : elles se consultent dans le tableau de bord AI Studio. Sur l'offre gratuite, Google peut utiliser les requêtes pour améliorer ses produits (déjà accepté dans `docs/SPECS.md` § Décisions).
+
+## Qui crée la tâche
+
+`POST /api/parse` ne crée rien : il renvoie un brouillon validé, que le client affiche et enregistre après relecture. En cas d'échec (`status: "to_parse"`), c'est aussi le client qui enregistre la tâche avec le texte brut. Le même parcours servira hors-ligne sur Android, où l'appel à `/api/parse` est impossible.
+
+## Validation côté serveur
+
+Le brouillon ne référence que des enregistrements de l'utilisateur. Un champ invalide est retiré avec un avertissement, sans faire échouer toute l'analyse :
+
+- dates et heures valides ; une heure sans date vaut pour aujourd'hui ;
+- projet : correspondance sans tenir compte de la casse ni des accents. Un projet cité l'emporte sur l'espace ; sinon on prend la boîte de réception de l'espace cité, ou à défaut celle de l'espace par défaut ;
+- labels : seulement ceux qui existent ;
+- RRULE : analysée avec `rrule-go`, sans `DTSTART`. S'il n'y a pas de date, l'échéance devient la première occurrence ;
+- rappels : décalages entre −30 jours et 0. Le rappel par défaut des réglages s'ajoute aux tâches avec heure ;
+- sous-tâches : 30 au maximum.
+
+## Reprise des tâches `to_parse`
+
+Une tâche cron (`PARSE_RETRY_SCHEDULE`, toutes les 5 minutes par défaut) traite au plus 10 tâches par passage, de la plus ancienne à la plus récente, et s'arrête au premier dépassement de quota. Le « maintenant » utilisé est la date de création de la tâche, pour que « demain » garde son sens. Le contexte est celui du propriétaire du projet.
+
+## Tests sans réseau
+
+- Le provider `fake` est déterministe : quelques règles de français, et les marqueurs `__fail__` / `__quota__` pour simuler les pannes.
+- `compose.dev.yml` force `LLM_PROVIDER=fake`, même si `.env` contient `gemini`. Pour essayer Gemini en dev, lance `DEV_LLM_PROVIDER=gemini make dev`.
+- `make smoke` échoue si le provider de la stack n'est pas `fake`.
+- Le provider Gemini est testé contre un faux serveur HTTP (en-têtes, schéma de réponse, prompt, erreurs 429 et 5xx).
+
+## Cas partagés
+
+`shared/fixtures/parse_cases.json` : 47 phrases, avec « maintenant » figé au samedi 19 décembre 2026 à 10:00 (Paris). Elles couvrent les dates relatives, les heures, les récurrences (dont fin de mois et `after_completion`), les priorités, les espaces, les projets, les labels, les rappels, les sous-tâches et des phrases ambiguës. Seuls les champs présents dans `expected` sont comparés ; `title_any` et `rrule_any` acceptent des variantes. Un test Go vérifie que chaque cas est atteignable : une réponse parfaite, une fois validée, correspond à l'attendu.
+
+`make eval-parse` rejoue ces phrases contre Gemini (4 s entre deux appels, option `ARGS="-only=recurrence"` pour un sous-ensemble) et affiche le taux de réussite par tag. Objectif : au moins 90 %. Toute modification de `server/parse/prompt.md` doit être suivie d'un nouveau passage.
+
+## Web
+
+Champ d'ajout rapide sur toutes les vues, bouton micro (Web Speech API en `fr-FR`, visible seulement si le navigateur la propose), puis aperçu en chips modifiables : titre, date, heure, projet, priorité, récurrence (libellé en français, règle modifiable), labels, rappels et sous-tâches. Dans une vue Projet, un brouillon sans projet explicite va dans ce projet plutôt que dans la boîte de réception.

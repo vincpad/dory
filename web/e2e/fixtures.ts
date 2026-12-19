@@ -41,6 +41,27 @@ export class Api {
 		return call<{ id: string }>('POST', '/api/collections/tasks/records', this.user.token, data);
 	}
 
+	/** The user's task with this exact title (fails if absent). */
+	async findTask(title: string) {
+		const filter = encodeURIComponent(`title="${title.replaceAll('"', '\\"')}"`);
+		const res = await call<{ items: Record<string, unknown>[] }>(
+			'GET',
+			`/api/collections/tasks/records?filter=${filter}`,
+			this.user.token
+		);
+		if (res.items.length !== 1) throw new Error(`task "${title}": ${res.items.length} found`);
+		return res.items[0] as Record<string, unknown> & { id: string };
+	}
+
+	async count(collection: string, filter: string): Promise<number> {
+		const res = await call<{ totalItems: number }>(
+			'GET',
+			`/api/collections/${collection}/records?perPage=1&filter=${encodeURIComponent(filter)}`,
+			this.user.token
+		);
+		return res.totalItems;
+	}
+
 	getTask(id: string) {
 		return call<Record<string, unknown>>(
 			'GET',

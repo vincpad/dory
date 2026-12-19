@@ -81,6 +81,28 @@ export const t = {
 		confirmCompleteSubtasks: (n: number) =>
 			`Terminer aussi ${n > 1 ? `les ${n} sous-tâches restantes` : 'la sous-tâche restante'} ?`
 	},
+	quick: {
+		label: 'Ajout rapide',
+		placeholder: 'Ajouter en langage naturel : « appeler le plombier mardi 9h urgent »',
+		analyze: 'Analyser',
+		analyzing: 'Analyse…',
+		dictate: 'Dicter',
+		stopDictation: 'Arrêter la dictée',
+		listening: 'Je vous écoute…',
+		micError: 'Dictée impossible : vérifiez l’accès au micro.',
+		preview: 'Aperçu de la tâche',
+		save: 'Enregistrer',
+		recurrence: 'Récurrence',
+		rruleInput: 'Règle de récurrence (RRULE)',
+		removeRecurrence: 'Retirer la récurrence',
+		removeReminder: (label: string) => `Retirer le rappel ${label}`,
+		removeLabel: (label: string) => `Retirer le label ${label}`,
+		removeSubtask: (title: string) => `Retirer la sous-tâche ${title}`,
+		toParse:
+			'Analyse indisponible : la tâche est enregistrée telle quelle et sera analysée automatiquement plus tard.',
+		quota: 'Quota du service d’analyse atteint : la tâche sera analysée plus tard.',
+		saved: (title: string) => `« ${title} » ajoutée.`
+	},
 	errors: {
 		generic: 'Une erreur est survenue.',
 		offline: 'Serveur injoignable.'

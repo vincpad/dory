@@ -17,6 +17,7 @@ import type {
 	ViewName,
 	ViewPrefs
 } from './types';
+import type { Draft } from './parse';
 import { DEFAULT_PREFS, type ViewContext } from './views';
 
 const SPACE_FILTER_KEY = 'todo.spaceFilter';
@@ -44,6 +45,10 @@ export type TaskInput = Partial<
 		| 'project_id'
 		| 'parent_id'
 		| 'assignee_id'
+		| 'rrule'
+		| 'recurrence_mode'
+		| 'raw_input'
+		| 'status'
 	>
 >;
 
@@ -251,11 +256,64 @@ class AppStore {
 			project_id: projectId,
 			parent_id: parentId,
 			assignee_id: input.assignee_id ?? '',
+			rrule: input.rrule ?? '',
+			recurrence_mode: input.recurrence_mode || 'fixed',
+			raw_input: input.raw_input ?? '',
+			status: input.status ?? 'open',
 			timezone: DEFAULT_TIMEZONE,
 			position: keyAfterLast(siblings)
 		});
 		this.#apply(record);
 		return record;
+	}
+
+	/** Saves a reviewed natural-language draft with its subtasks, reminders and labels. */
+	async createFromDraft(draft: Draft, rawText: string): Promise<Task> {
+		const task = await this.createTask({
+			title: draft.title,
+			due_date: draft.due_date,
+			due_time: draft.due_time,
+			priority: draft.priority,
+			project_id: draft.project_id,
+			rrule: draft.rrule,
+			recurrence_mode: draft.recurrence_mode || 'fixed',
+			raw_input: rawText
+		});
+		for (const sub of draft.subtasks) {
+			await this.createTask({
+				title: sub.title,
+				due_date: sub.due_date,
+				project_id: task.project_id,
+				parent_id: task.id
+			});
+		}
+		const userId = this.user!.id;
+		await Promise.all([
+			...draft.reminders.map((r) =>
+				pb.collection('reminders').create({
+					id: uuid(),
+					task_id: task.id,
+					user_id: userId,
+					type: 'offset',
+					offset_minutes: r.offset_minutes
+				})
+			),
+			...draft.labels.map(async (l) => {
+				const link = await pb.collection('task_labels').create<TaskLabel>({
+					id: uuid(),
+					task_id: task.id,
+					label_id: l.id,
+					user_id: userId
+				});
+				this.taskLabels = [...this.taskLabels, link];
+			})
+		]);
+		return task;
+	}
+
+	/** Parse failed or offline: keep the raw sentence, the server retries later. */
+	createToParse(text: string): Promise<Task> {
+		return this.createTask({ title: text, raw_input: text, status: 'to_parse' });
 	}
 
 	async updateTask(id: string, patch: Partial<Task>): Promise<Task> {

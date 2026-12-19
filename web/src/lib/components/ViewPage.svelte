@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AddTask from './AddTask.svelte';
+	import QuickAdd from './QuickAdd.svelte';
 	import TaskEditor from './TaskEditor.svelte';
 	import TaskList from './TaskList.svelte';
 	import ViewOptions from './ViewOptions.svelte';
@@ -43,6 +44,8 @@
 	</div>
 	<ViewOptions {view} />
 </header>
+
+<QuickAdd projectId={view === 'project' ? projectId : ''} />
 
 <AddTask
 	projectId={view === 'project' ? projectId : ''}

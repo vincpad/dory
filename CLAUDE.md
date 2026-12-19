@@ -64,9 +64,11 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | `make e2e` | Playwright (image officielle, réseau de la stack) contre `make dev` ; captures dans `web/test-results/` |
 | `make android-test` | `cd android && ./gradlew testDebugUnitTest` |
 | `make android-it` | tests instrumentés sur émulateur (`connectedDebugAndroidTest`) |
-| `make eval-parse` | **manuel uniquement** : rejoue `parse_cases.json` contre Gemini réel (consomme du quota) et affiche le taux de réussite |
+| `make eval-parse` | **manuel uniquement** : rejoue `parse_cases.json` contre Gemini réel (consomme du quota) et affiche le taux de réussite ; `ARGS="-only=<id ou tag>"` pour un sous-ensemble |
 | `make lint` | `go vet`, `gofmt -l`, `eslint`/`prettier`, `ktlint` |
 | `make ci` | contrôle complet en local : `lint`, `test`, `dev`, `smoke` (même enchaînement que la CI) |
+
+La stack de dev utilise toujours le provider LLM `fake` (`compose.dev.yml`) ; `DEV_LLM_PROVIDER=gemini make dev` pour essayer Gemini à la main.
 
 Ports de dev : PocketBase `8090` (API, admin `/_/`, web buildé), Vite `5173`, ntfy `8091`.
 
