@@ -15,12 +15,22 @@ GO_RUN ?= docker run --rm \
 	-v "$(CURDIR)/server":/src -w /src \
 	$(GO_IMAGE)
 
+NODE_IMAGE ?= node:26-alpine
+# Repo root mounted (web tests read shared/fixtures); node_modules in a volume
+# so the host tree stays clean and Linux-native binaries never mix with macOS.
+NODE_RUN ?= docker run --rm \
+	-v "$(CURDIR)":/repo -w /repo/web \
+	-v todo-web-nm:/repo/web/node_modules \
+	-v todo-npm-cache:/root/.npm \
+	$(NODE_IMAGE)
+WEB_DEPS := ../scripts/web-deps.sh
+
 define not_implemented
 	@echo "$(1) : pas encore implémenté"
 endef
 
-.PHONY: help ci dev down logs ps seed smoke test test-server test-web e2e \
-	android-test android-it eval-parse lint lint-server
+.PHONY: help ci dev down logs ps seed smoke web-dev test test-server test-web e2e \
+	android-test android-it eval-parse lint lint-server lint-web
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -28,11 +38,12 @@ help: ## List available targets
 
 ## --- Stack -------------------------------------------------------------
 
-ci: ## Full local check: lint, tests, dev stack, smoke (same as the CI)
+ci: ## Full local check: lint, tests, dev stack, smoke, e2e (same as the CI)
 	$(MAKE) lint
 	$(MAKE) test
 	$(MAKE) dev
 	$(MAKE) smoke
+	$(MAKE) e2e
 
 dev: ## Build and start the dev stack (ports on 127.0.0.1)
 	$(COMPOSE_DEV) up -d --build --wait
@@ -52,6 +63,9 @@ seed: ## Seed dev data (alice@ / bob@example.com, password123) into the dev stac
 smoke: ## Run smoke checks against the running dev stack
 	./scripts/smoke.sh
 
+web-dev: ## Vite dev server on http://127.0.0.1:5173 (needs make dev for the API)
+	$(COMPOSE_DEV) --profile web up web
+
 ## --- Tests -------------------------------------------------------------
 
 test: test-server test-web android-test ## Run all automated tests
@@ -59,11 +73,11 @@ test: test-server test-web android-test ## Run all automated tests
 test-server: ## Go tests (server)
 	cd server && $(GO_RUN) go test ./...
 
-test-web: ## Web checks + Vitest
-	$(call not_implemented,test-web)
+test-web: ## svelte-check + Vitest
+	$(NODE_RUN) sh -c '$(WEB_DEPS) && npm run check && npm test'
 
-e2e: ## Playwright against the dev stack
-	$(call not_implemented,e2e)
+e2e: ## Playwright against the dev stack (make dev first); screenshot in web/test-results/
+	./scripts/e2e.sh
 
 android-test: ## Android JVM unit tests
 	$(call not_implemented,android-test)
@@ -76,7 +90,10 @@ eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota)
 
 ## --- Lint --------------------------------------------------------------
 
-lint: lint-server ## All linters
+lint: lint-server lint-web ## All linters
 
 lint-server: ## go vet + gofmt
 	cd server && $(GO_RUN) sh -c 'go vet ./... && out=$$(gofmt -l .) && if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi'
+
+lint-web: ## prettier + eslint
+	$(NODE_RUN) sh -c '$(WEB_DEPS) && npm run lint'

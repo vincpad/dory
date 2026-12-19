@@ -1,7 +1,15 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (see compose.yml).
 
-# --- Stage 1: build the Go server ---
+# --- Stage 1: build the web SPA ---
+FROM node:26-alpine AS web-build
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# --- Stage 2: build the Go server ---
 FROM golang:1.27-alpine AS server-build
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
@@ -12,15 +20,14 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/todo-server .
 
-# --- Stage 2: runtime ---
-# (Phase 2 adds a web build stage whose output replaces pb_public.)
+# --- Stage 3: runtime ---
 FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata wget \
     && addgroup -S app && adduser -S -G app app \
     && mkdir -p /pb/pb_data && chown app:app /pb/pb_data
 WORKDIR /pb
 COPY --from=server-build /out/todo-server /pb/todo-server
-COPY server/pb_public /pb/pb_public
+COPY --from=web-build /web/build /pb/pb_public
 USER app
 EXPOSE 8090
 VOLUME /pb/pb_data
