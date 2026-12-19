@@ -54,6 +54,14 @@
             android:theme="@style/Theme.Dory.QuickAdd"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- UnifiedPush: events from the distributor arrive through the
+             connector's exported receiver, then this internal service. -->
+        <service android:name=".push.DoryPushService" android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".notify.ReminderReceiver" android:exported="false" />
         <receiver android:name=".notify.SystemEventsReceiver" android:exported="true">
             <intent-filter>

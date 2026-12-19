@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** HTTP error from PocketBase; [status] 0 means the server was unreachable. */
@@ -123,6 +124,16 @@ class PocketBase(
                 if (since.isNotEmpty()) parameter("filter", "updated_at >= \"$since\"")
             }
         }) { json.decodeFromString<ListPage>(it.bodyAsText()) }
+
+    /** VAPID public key of the server (Web Push and UnifiedPush). */
+    suspend fun pushPublicKey(): String =
+        call({ http.get(url("/api/push/config")) { auth() } }) {
+            json
+                .decodeFromString<JsonObject>(it.bodyAsText())["public_key"]
+                ?.jsonPrimitive
+                ?.content
+                .orEmpty()
+        }
 
     /** Users visible to the current one (co-members), no updated_at field. */
     suspend fun users(): List<JsonObject> =

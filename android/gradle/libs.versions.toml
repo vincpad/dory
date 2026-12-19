@@ -12,6 +12,7 @@ datastore = "1.3.0"
 hilt = "2.61"
 androidx-hilt = "1.4.0"
 ktor = "3.6.3"
+unifiedpush = "3.3.6"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 lib-recur = "0.17.1"
@@ -49,6 +50,7 @@ hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", vers
 androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidx-hilt" }
 androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidx-hilt" }
 androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidx-hilt" }
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpush" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }

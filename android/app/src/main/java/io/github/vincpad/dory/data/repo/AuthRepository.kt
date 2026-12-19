@@ -1,12 +1,15 @@
 package io.github.vincpad.dory.data.repo
 
+import android.content.Context
 import androidx.work.WorkManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.vincpad.dory.data.local.AppDatabase
 import io.github.vincpad.dory.data.remote.ApiException
 import io.github.vincpad.dory.data.remote.PocketBase
 import io.github.vincpad.dory.data.remote.Session
 import io.github.vincpad.dory.data.remote.SessionStore
 import io.github.vincpad.dory.data.sync.SyncScheduler
+import io.github.vincpad.dory.push.PushRegistrar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -22,6 +25,8 @@ class AuthRepository
         private val scheduler: SyncScheduler,
         private val workManager: dagger.Lazy<WorkManager>,
         private val devices: DeviceRepository,
+        private val push: PushRegistrar,
+        @ApplicationContext private val context: Context,
     ) {
         val sessions = session.session
 
@@ -62,6 +67,8 @@ class AuthRepository
         fun syncNow() = scheduler.syncNow()
 
         suspend fun logout() {
+            // The next account must not receive this one's sharing notifications.
+            runCatching { push.unregister(context) }
             workManager.get().cancelAllWork()
             session.clearToken()
             clearLocalData()
