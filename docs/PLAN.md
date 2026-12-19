@@ -114,12 +114,14 @@ Oubliée dans le découpage initial, alors que les specs la prévoient dans le M
 
 ## Phase 9 — Mise en production
 
-- [ ] `compose.prod.yml` avec `cloudflared` (jeton du tunnel dans `.env`), aucun port publié
-- [ ] `scripts/backup.sh` : instantané cohérent de la base (sauvegarde PocketBase ou `sqlite3 .backup`) dans un dossier dédié, à planifier avant le passage de restic ; script de restauration testé
-- [ ] CI de release : à chaque tag, APK signé publié en release (compatible Obtainium) ; clé de signature dans les secrets de la CI
-- [ ] `docs/DEPLOY.md` : installation sur le NAS, création du tunnel Cloudflare, protection de `/_/` par Cloudflare Access, ajout de l'app dans Obtainium
+Choix : Traefik et le stack Dockge du NAS plutôt que Cloudflare Tunnel, sauvegarde par le backrest existant ([ADR 0009](decisions/0009-production.md)).
 
-**Vérification** : restauration d'une sauvegarde sur une stack vierge puis `make smoke` ; installation de l'APK de release sur l'émulateur avec l'URL HTTPS.
+- [ ] Image serveur publiée sur GHCR à chaque tag (`.github/workflows/image.yml`, vérifié par actionlint ; reste le premier tag poussé)
+- [ ] Stack `dory/` dans `pablo_stacks` : image épinglée, données sur l'hôte, dump SQLite ajouté à `dump-databases.sh`. Validé en local (`docker compose config`, conteneurs en 1000:1000) ; reste le premier déploiement
+- [x] `docs/DEPLOY.md` générique (image, variables, données, ntfy, mise à jour)
+- [ ] CI de release : à chaque tag, APK signé publié en release (compatible Obtainium) ; clé de signature dans les secrets de la CI
+
+**Vérification** : image tirée de GHCR et `make smoke` contre elle ; restauration du dump `data.db` sur une stack vierge ; installation de l'APK de release sur l'émulateur avec l'URL HTTPS.
 
 ---
 

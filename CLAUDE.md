@@ -26,7 +26,7 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | Récurrence | RRULE (RFC 5545) : `teambition/rrule-go` (Go), `rrule` (npm), `org.dmfs:lib-recur` (Kotlin) |
 | Push | Web Push (VAPID, `SherClockHolmes/webpush-go`) pour le web ; ntfy auto-hébergé + UnifiedPush pour Android |
 | LLM | Interface `LlmProvider` ; implémentations `fake` (tests), `gemini` (défaut prod, offre gratuite), `ollama` (plus tard) |
-| Prod | Docker Compose sur un NAS, exposé via Cloudflare Tunnel (`cloudflared`) |
+| Prod | Image `ghcr.io/vincpad/dory` (publiée à chaque tag) dans le stack Dockge du NAS, derrière Traefik ; stack versionné dans le dépôt d'infrastructure (`pablo_stacks`) ; voir `docs/DEPLOY.md` |
 
 ## Arborescence cible
 
@@ -37,7 +37,6 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 ├── .env.example             # jamais de vrai secret commité ; .env est dans .gitignore
 ├── compose.yml              # services de base, AUCUN port publié
 ├── compose.dev.yml          # dev : publie les ports en local
-├── compose.prod.yml         # prod : ajoute cloudflared
 ├── server/                  # Go : main.go, migrations/, parse/, recurrence/, notify/, sync/
 ├── web/                     # SvelteKit
 ├── android/                 # projet Gradle

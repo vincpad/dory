@@ -53,7 +53,7 @@ Un serveur PocketBase centralise les données ; l’app Android garde une copie 
 ┌──────────────┴─────────────────────────────────────┴───────────────┐
 │ Serveur self-hosted (Docker sur NAS) : PocketBase (Go)             │
 │ API REST, auth, SQLite, temps réel · /api/parse · planificateur    │
-│ ntfy (push Android)  ·  cloudflared (Cloudflare Tunnel)            │
+│ ntfy (push Android)  ·  derrière Traefik (HTTPS)                   │
 └──────────────────────────────────┬─────────────────────────────────┘
                           texte + contexte → JSON
                   ┌────────────────┴────────────────┐
@@ -66,7 +66,7 @@ Les deux clients passent par `/parse` pour l’ajout en langage naturel ; seul l
 - **Backend** : PocketBase (binaire Go unique, SQLite, auth, API REST, temps réel) dans Docker, avec des hooks pour `/parse` et le planificateur. Alternative si besoin de plus de contrôle : FastAPI ou NestJS + Postgres.
 - **Web** : SvelteKit en PWA installable.
 - **Android** : Kotlin, Jetpack Compose, Room, WorkManager, Glance. Le natif est nécessaire pour le widget, les activités transparentes et les alarmes exactes.
-- **Exposition** : nom de domaine en HTTPS derrière Cloudflare, idéalement via Cloudflare Tunnel pour n’ouvrir aucun port sur le réseau local.
+- **Exposition** : nom de domaine en HTTPS derrière le reverse proxy Traefik du NAS (décision du 2026-12-19, à la place de Cloudflare Tunnel : voir `docs/decisions/0009-production.md`).
 
 ## Ajout en langage naturel et vocal
 
@@ -289,11 +289,11 @@ Les choix de départ sont fixés ; la phase de test se fait avec un seul utilisa
 | --- | --- | --- |
 | Utilisateurs | 2 comptes, projets partageables ; 1 seul pendant les tests | Tables `project_members`, `assignee_id`, rappels par utilisateur |
 | Fournisseur LLM | Gemini, offre gratuite | Le texte des tâches dictées peut servir à Google ; l’interface `LlmProvider` permet de changer plus tard |
-| Accès externe | HTTPS avec Cloudflare en protection | Vérifier que le temps réel de PocketBase (SSE) passe par le proxy ; si Cloudflare Access est activé, l’app doit utiliser un service token ou l’API doit en être exclue |
+| Accès externe | HTTPS derrière Traefik | Vérifier que le temps réel de PocketBase (SSE) passe par le proxy ; `/_/` protégé par le mot de passe du superutilisateur |
 | Distribution Android | APK installé à la main | Mises à jour via [Obtainium](https://github.com/ImranR98/Obtainium), qui suit les releases d’un dépôt GitHub, GitLab ou Gitea ; APK signé avec une clé de release stable |
 | Import Todoist | Non | Aucun |
-| Hébergement | Docker sur le NAS | Un docker-compose avec PocketBase, ntfy et cloudflared (Cloudflare Tunnel) |
-| Sauvegardes | Le restic existant | Ne pas sauvegarder la base SQLite pendant une écriture : une tâche planifiée produit d’abord un instantané cohérent (sauvegarde intégrée de PocketBase ou sqlite3 .backup) dans un dossier que restic sauvegarde |
+| Hébergement | Docker sur le NAS | Stack Dockge (dépôt `pablo_stacks`) : image Dory publiée sur GHCR et ntfy, derrière Traefik |
+| Sauvegardes | Le restic existant (backrest) | Données sur l’hôte ; le hook de backrest copie la base avec `sqlite3 .backup` avant chaque snapshot (`dump-databases.sh` de `pablo_stacks`) |
 | Notifications entre utilisateurs | Oui | ntfy auto-hébergé pour Android, Web Push pour le web (section Rappels) |
 | Commentaires et pièces jointes | Plus tard | Rien à prévoir dans le MVP ; PocketBase gère déjà les fichiers le moment venu |
 

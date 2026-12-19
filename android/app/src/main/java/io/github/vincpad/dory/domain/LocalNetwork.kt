@@ -6,7 +6,7 @@ import java.net.URI
  * Android 17 blocks local-network traffic for apps targeting API 37 unless
  * ACCESS_LOCAL_NETWORK is granted (docs: privacy-and-security/local-network-
  * permission). The app asks for it only when the server is on the LAN; an
- * Internet server (Cloudflare Tunnel) needs nothing.
+ * Internet server (public HTTPS domain) needs nothing.
  */
 object LocalNetwork {
     const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"

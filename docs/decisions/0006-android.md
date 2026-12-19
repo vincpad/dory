@@ -28,7 +28,7 @@ Code : `android/` (application `io.github.vincpad.dory`). Commandes : `make andr
 
 Une appli qui cible l'API 37 ne peut plus joindre une adresse du réseau local (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, `*.local`…) sans la permission `android.permission.ACCESS_LOCAL_NETWORK`, demandée à l'utilisateur (groupe « appareils à proximité »). Sans elle, la connexion expire. Constaté sur l'émulateur : `10.0.2.2` est injoignable en ciblant 37, et joignable en ciblant 36.
 
-L'appli déclare cette permission et ne la demande que si l'adresse du serveur est locale : en dev (émulateur), ou si l'appli pointe directement sur le NAS. Un serveur sur Internet (Cloudflare Tunnel) n'en a pas besoin, et le système affiche son propre texte de demande. Les tests instrumentés l'accordent par `adb shell pm grant`. Source : developer.android.com/privacy-and-security/local-network-permission.
+L'appli déclare cette permission et ne la demande que si l'adresse du serveur est locale : en dev (émulateur), ou si l'appli pointe directement sur le NAS. Un serveur sur Internet (nom de domaine en HTTPS) n'en a pas besoin, et le système affiche son propre texte de demande. Les tests instrumentés l'accordent par `adb shell pm grant`. Source : developer.android.com/privacy-and-security/local-network-permission.
 
 ## Écrans (phase 6)
 

@@ -6,7 +6,7 @@ Gestionnaire de tâches auto-hébergé, inspiré de Todoist : application web (P
 - Espaces Pro / Perso, projets partagés entre deux comptes, sous-tâches, tri manuel.
 - Tâches récurrentes (RRULE, fin de mois, mode « après l'avoir fait », rattrapage).
 - Rappels par Web Push, notifications de partage via ntfy.
-- Un seul conteneur applicatif (PocketBase + build web), plus ntfy ; exposition prévue via Cloudflare Tunnel.
+- Un seul conteneur applicatif (PocketBase + build web), plus ntfy ; en production derrière un reverse proxy (Traefik).
 
 ## Démarrer
 
@@ -28,6 +28,10 @@ APK de debug : `cd android && ./gradlew installDebug` (serveur de dev : `http://
 - **Ajout vocal** : bouton micro de l'écran d'accueil ou appui long sur l'icône (« Dicter des tâches »). Chaque phrase devient une carte, puis ✓ enregistre tout.
 - **Rappels** : alarmes locales. Autorisez les notifications et les « alarmes et rappels » (bandeau dans l'app).
 - **Notifications de partage** : installez l'appli [ntfy](https://ntfy.sh) et indiquez le ntfy du NAS (`NTFY_BASE_URL`) comme serveur par défaut dans ses réglages, puis rouvrez Dory, qui s'y abonne seul ([ADR 0007](docs/decisions/0007-unifiedpush.md)).
+
+## Déploiement
+
+Image `ghcr.io/vincpad/dory` publiée à chaque tag de version ; besoins (variables, données, ntfy, sauvegarde, mise à jour) : [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Documentation
 

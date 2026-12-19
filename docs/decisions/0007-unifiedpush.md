@@ -11,7 +11,7 @@ Le téléphone reçoit les notifications de partage (assignation, tâche ajouté
 - **Côté téléphone** : l'appli ntfy (F-Droid ou Play Store) est configurée avec l'adresse du ntfy du NAS comme serveur par défaut. Dory s'enregistre au démarrage (connector `org.unifiedpush.android:connector` 3.3.6) et reçoit un endpoint `https://ntfy.<domaine>/up<12 caractères>` ainsi qu'une paire de clés Web Push générée sur l'appareil.
 - **Stockage** : l'endpoint et les clés vont dans le champ `devices.web_push` existant, sous la même forme qu'un abonnement de navigateur (`{endpoint, keys: {p256dh, auth}}`). Le modèle de données ne change pas.
 - **Envoi** : le serveur envoie au téléphone le même message Web Push chiffré (RFC 8291, aes128gcm, VAPID) qu'aux navigateurs. Seul le téléphone peut le déchiffrer. ntfy le relaie tel quel en base64 et le connector le déchiffre. Un appareil Android ne reçoit jamais les rappels par ce canal.
-- **Trajet interne** : un endpoint qui commence par `NTFY_BASE_URL` est livré par l'URL interne (`http://ntfy:80`), pour ne pas sortir puis revenir par le tunnel Cloudflare.
+- **Trajet interne** : un endpoint qui commence par `NTFY_BASE_URL` est livré par l'URL interne (`http://ntfy:80`), pour ne pas sortir puis revenir par le reverse proxy.
 - **Le sujet `todo-<id>`** (publication en clair avec jeton serveur) reste publié ; il sert au débogage et à qui voudrait s'y abonner à la main avec un jeton.
 
 ## Sécurité

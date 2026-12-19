@@ -1,5 +1,5 @@
-# Base services. NO port is published here: see compose.dev.yml (local)
-# and compose.prod.yml (Cloudflare Tunnel).
+# Base services. NO port is published here: see compose.dev.yml (local).
+# Production runs the published image behind a reverse proxy: docs/DEPLOY.md.
 name: todo
 
 services:

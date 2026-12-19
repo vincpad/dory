@@ -1,3 +1,0 @@
-# Prod overlay: no published port. Exposure goes through Cloudflare Tunnel
-# (cloudflared service added in phase 9).
-services: {}
