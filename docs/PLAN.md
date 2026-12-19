@@ -1,0 +1,106 @@
+# Plan de développement
+
+Chaque phase livre quelque chose d'utilisable. Une case ne se coche qu'après avoir exécuté la vérification indiquée.
+Pendant les phases 0 à 8, un seul utilisateur réel ; le deuxième compte n'existe que dans les tests et le seed.
+
+---
+
+## Phase 0 — Socle du dépôt
+
+- [ ] Monorepo selon l'arborescence de `CLAUDE.md`, `.gitignore`, `.env.example`
+- [ ] `server/` : PocketBase en framework Go qui démarre, sert `pb_public`
+- [ ] `compose.yml` (pocketbase, ntfy), `compose.dev.yml` (ports sur 127.0.0.1), `Dockerfile` multi-stage pour le serveur
+- [ ] `Makefile` avec toutes les cibles de `CLAUDE.md` (celles qui n'ont pas encore de contenu affichent « pas encore implémenté »)
+- [ ] CI (GitHub Actions ou Gitea Actions, compatibles) : `make lint` et `make test` sur chaque push
+
+**Vérification** : `make dev` puis `curl -fsS http://127.0.0.1:8090/api/health` répond 200 ; `make test` passe ; `docker compose ps` montre les services sains.
+
+## Phase 1 — Modèle de données et accès
+
+- [ ] Migrations Go pour `spaces`, `projects`, `project_members`, `tasks`, `labels`, `task_labels`, `reminders`, `completions`, `devices`, `settings` (champs de `docs/SPECS.md` § Modèle de données)
+- [ ] À l'inscription : création des espaces Pro et Perso, et d'un projet Boîte de réception dans chacun
+- [ ] API rules : espaces privés ; projets et tâches visibles par les membres du projet uniquement ; `completions` unique sur `(task_id, occurrence_date)`
+- [ ] `scripts/seed.sh` (ou commande Go) : 2 utilisateurs, un projet partagé, une dizaine de tâches variées (récurrentes, sous-tâches, en retard)
+- [ ] `scripts/smoke.sh` couvrant la création et la lecture
+
+**Vérification** : `make test-server` (un `ApiScenario` par règle, y compris les refus pour l'autre utilisateur) ; `make dev && make smoke`.
+
+## Phase 2 — Web : CRUD, vues, tri, sous-tâches
+
+- [ ] Connexion, déconnexion
+- [ ] Vues Aujourd'hui, À venir, Projet ; filtre par espace
+- [ ] Création, édition, complétion, suppression ; sous-tâches sur 2 niveaux avec progression « 2/5 »
+- [ ] Tri par défaut de chaque vue (`docs/SPECS.md` § Tri) ; glisser-déposer avec fractional indexing ; options de tri mémorisées par vue
+- [ ] Build statique copié dans `pb_public` par le Dockerfile
+
+**Vérification** : `make test-web` (Vitest sur le tri et le fractional indexing) ; `make e2e` (Playwright : créer, trier, compléter, sous-tâches) ; capture d'écran Playwright de la vue Aujourd'hui relue.
+
+## Phase 3 — Ajout en langage naturel
+
+- [ ] `LlmProvider` + implémentations `fake` et `gemini` ; sélection par `LLM_PROVIDER`
+- [ ] `POST /api/parse` : entrée `{text, now, timezone}`, contexte utilisateur (espaces, projets, labels) ajouté au prompt, sortie validée (schéma de `docs/SPECS.md`, avec `subtasks`)
+- [ ] Repli `to_parse` + tâche planifiée qui réessaie
+- [ ] `shared/fixtures/parse_cases.json` : au moins 40 phrases françaises (dates relatives, heures, récurrences, priorités, espaces, sous-tâches, phrases ambiguës)
+- [ ] Web : champ d'ajout rapide, bouton micro (Web Speech API, `fr-FR`), aperçu en chips modifiables avant enregistrement
+- [ ] `make eval-parse` (manuel)
+
+**Vérification** : `make test-server` (validation, repli, provider fake) ; `make e2e` (ajout rapide avec provider fake) ; je lance moi-même `make eval-parse` et on vise ≥ 90 % de cas corrects avant de passer à la suite.
+
+## Phase 4 — Récurrence
+
+- [ ] `shared/fixtures/recurrence.json` (au moins 25 cas : hebdo, mensuel le 15, le 31 → `BYMONTHDAY=-1`, le 30 → `BYSETPOS=-1`, premier lundi, tous les 3 mois, changement d'heure, retard avec et sans `catch_up`, `after_completion`, `UNTIL` et `COUNT`)
+- [ ] Complétion côté serveur : avance de l'échéance, ligne dans `completions`, sous-tâches décochées, rappels recalculés
+- [ ] Même logique en TS (aperçu web « prochaine occurrence ») couverte par les fixtures
+
+**Vérification** : `make test-server` et `make test-web` exécutent les mêmes fixtures ; `make smoke` complète une tâche mensuelle deux fois et vérifie les dates.
+
+## Phase 5 — Rappels web et notifications de partage
+
+- [ ] Planificateur (cron PocketBase, chaque minute) : rappels dus → Web Push ; respecte les heures calmes plus tard
+- [ ] Inscription Web Push depuis la PWA (service worker, clés VAPID dans `.env`)
+- [ ] Notifications de partage (assignation, tâche commune ajoutée ou terminée) → Web Push et publication ntfy (sujet par utilisateur, jeton ntfy, accès refusé par défaut)
+- [ ] Pas de Web Push de rappel vers un utilisateur dont un appareil Android déclare gérer les rappels localement (`devices`)
+
+**Vérification** : tests Go du planificateur avec horloge figée ; `make smoke` vérifie qu'un message arrive sur le sujet ntfy de l'autre utilisateur (`curl` sur l'API ntfy).
+
+## Phase 6 — Android : base et synchronisation
+
+- [ ] Projet Gradle, Hilt, Room (mêmes entités que le serveur), écran de connexion (URL du serveur + identifiants)
+- [ ] Synchronisation : envoi des changements locaux, récupération depuis le dernier `updated_at`, conflits par dernière écriture ; WorkManager périodique + à la demande
+- [ ] Écrans Aujourd'hui, À venir, Projet, détail de tâche, sous-tâches, tri
+- [ ] Récurrence locale avec lib-recur, testée contre `shared/fixtures/recurrence.json`
+- [ ] Ajout rapide texte → `/api/parse` → aperçu ; hors-ligne : enregistrement `to_parse`
+
+**Vérification** : `make android-test` (Room, sync avec serveur simulé, fixtures récurrence) ; `make android-it` sur émulateur contre `make dev` : se connecter, créer une tâche sur le web, la voir apparaître sur Android, la compléter hors-ligne (`adb shell svc wifi disable` et `svc data disable`), rétablir le réseau, vérifier côté serveur.
+
+## Phase 7 — Android : voix, rappels, notifications
+
+- [ ] Ajout vocal (`SpeechRecognizer`, `EXTRA_PREFER_OFFLINE`, `fr-FR`) avec repli `debug_text` en debug
+- [ ] Rappels locaux `AlarmManager.setExactAndAllowWhileIdle`, reprogrammés après sync, au démarrage, au changement d'heure ou de fuseau ; parcours de demande de `POST_NOTIFICATIONS` et `SCHEDULE_EXACT_ALARM`
+- [ ] Actions de notification : Fait, +1 h, Demain ; un canal par espace
+- [ ] Réception ntfy via UnifiedPush pour les notifications de partage
+
+**Vérification** : tests unitaires du calcul des alarmes (horloge figée) ; sur émulateur, `dumpsys alarm` montre l'alarme attendue après création d'une tâche à +2 min, puis la notification apparaît (capture d'écran).
+
+## Phase 8 — Widget
+
+- [ ] Widget Glance : tâches non terminées triées comme la vue Aujourd'hui, case à cocher, boutons micro et texte, filtre d'espace choisi à l'ajout, `SizeMode.Responsive`
+- [ ] Activités transparentes d'ajout rapide (texte et voix) partagées avec l'app
+- [ ] Rafraîchissement après chaque écriture Room et à minuit
+
+**Vérification** : tests `glance-appwidget-testing` ; sur émulateur, ajout du widget, capture d'écran, ajout via `debug_text`, la tâche apparaît dans le widget.
+
+## Phase 9 — Mise en production
+
+- [ ] `compose.prod.yml` avec `cloudflared` (jeton du tunnel dans `.env`), aucun port publié
+- [ ] `scripts/backup.sh` : instantané cohérent de la base (sauvegarde PocketBase ou `sqlite3 .backup`) dans un dossier dédié, à planifier avant le passage de restic ; script de restauration testé
+- [ ] CI de release : à chaque tag, APK signé publié en release (compatible Obtainium) ; clé de signature dans les secrets de la CI
+- [ ] `docs/DEPLOY.md` : installation sur le NAS, création du tunnel Cloudflare, protection de `/_/` par Cloudflare Access, ajout de l'app dans Obtainium
+
+**Vérification** : restauration d'une sauvegarde sur une stack vierge puis `make smoke` ; installation de l'APK de release sur l'émulateur avec l'URL HTTPS.
+
+---
+
+## Plus tard (hors MVP)
+
+Heures calmes par espace · raccourcis d'app et tuile de réglages rapides · historique et statistiques · commentaires et pièces jointes · provider Ollama · Web Push « tâche terminée » configurable finement.

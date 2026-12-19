@@ -1,0 +1,36 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# PocketBase runtime data
+pb_data/
+server/pb_data/
+
+# Go
+server/todo-server
+*.test
+coverage.out
+
+# Node / web
+node_modules/
+web/.svelte-kit/
+web/build/
+playwright-report/
+test-results/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
