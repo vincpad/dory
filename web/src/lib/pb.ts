@@ -15,3 +15,21 @@ export function uuid(): string {
 	const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 	return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+
+const DEVICE_KEY = 'todo.deviceId';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Stable id of this browser: its `devices` record id, also sent with completions. */
+export function deviceId(): string {
+	let id = localStorage.getItem(DEVICE_KEY);
+	if (!id || !UUID.test(id)) {
+		id = uuid();
+		localStorage.setItem(DEVICE_KEY, id);
+	}
+	return id;
+}
+
+export function resetDeviceId(): string {
+	localStorage.removeItem(DEVICE_KEY);
+	return deviceId();
+}

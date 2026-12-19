@@ -62,6 +62,14 @@ export class Api {
 		return res.totalItems;
 	}
 
+	list(collection: string, filter: string) {
+		return call<{ items: Record<string, unknown>[] }>(
+			'GET',
+			`/api/collections/${collection}/records?filter=${encodeURIComponent(filter)}`,
+			this.user.token
+		).then((r) => r.items);
+	}
+
 	getTask(id: string) {
 		return call<Record<string, unknown>>(
 			'GET',

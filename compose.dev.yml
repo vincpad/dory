@@ -7,10 +7,14 @@ services:
       # Dev and tests never call the real LLM unless asked explicitly:
       # DEV_LLM_PROVIDER=gemini make dev
       LLM_PROVIDER: ${DEV_LLM_PROVIDER:-fake}
+      # Dev-only ntfy token (not a secret: the stack listens on 127.0.0.1).
+      NTFY_TOKEN: ${DEV_NTFY_TOKEN:-tk_devonlynotasecret000000000000}
 
   ntfy:
     ports:
       - "127.0.0.1:8091:80"
+    environment:
+      NTFY_AUTH_TOKENS: "todo-server:${DEV_NTFY_TOKEN:-tk_devonlynotasecret000000000000}:server"
 
   # Vite dev server with hot reload (make web-dev). Not started by make dev.
   web:

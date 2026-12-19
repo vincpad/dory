@@ -64,10 +64,12 @@ Sémantique retenue : `docs/decisions/0004-recurrence.md` (45 cas partagés).
 
 ## Phase 5 — Rappels web et notifications de partage
 
-- [ ] Planificateur (cron PocketBase, chaque minute) : rappels dus → Web Push ; respecte les heures calmes plus tard
-- [ ] Inscription Web Push depuis la PWA (service worker, clés VAPID dans `.env`)
-- [ ] Notifications de partage (assignation, tâche commune ajoutée ou terminée) → Web Push et publication ntfy (sujet par utilisateur, jeton ntfy, accès refusé par défaut)
-- [ ] Pas de Web Push de rappel vers un utilisateur dont un appareil Android déclare gérer les rappels localement (`devices`)
+- [x] Planificateur (cron PocketBase, chaque minute) : rappels dus → Web Push ; respecte les heures calmes plus tard
+- [x] Inscription Web Push depuis la PWA (service worker, clés VAPID dans `.env`)
+- [x] Notifications de partage (assignation, tâche commune ajoutée ou terminée) → Web Push et publication ntfy (sujet par utilisateur, jeton ntfy, accès refusé par défaut)
+- [x] Pas de Web Push de rappel vers un utilisateur dont un appareil Android déclare gérer les rappels localement (`devices`)
+
+Décisions : `docs/decisions/0005-notifications.md` (heures calmes reportées, clés VAPID générées si absentes).
 
 **Vérification** : tests Go du planificateur avec horloge figée ; `make smoke` vérifie qu'un message arrive sur le sujet ntfy de l'autre utilisateur (`curl` sur l'API ntfy).
 

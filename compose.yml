@@ -14,6 +14,8 @@ services:
         required: false
     environment:
       TZ: Europe/Paris
+      NTFY_URL: http://ntfy:80
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
     volumes:
       - pb_data:/pb/pb_data
     healthcheck:
@@ -34,6 +36,12 @@ services:
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
       NTFY_BEHIND_PROXY: "true"
+      # Declarative users: the app server publishes to todo-<user id> with a
+      # token. The password behind this hash was random and discarded: only
+      # the token is used, and it is the secret (NTFY_TOKEN in .env).
+      NTFY_AUTH_USERS: "todo-server:$$2a$$10$$IY7kR.eNX3hslkSbcmF/Z.waWoUiZ/s/gqIRQE2VjnWQOqgD69VSW:user"
+      NTFY_AUTH_ACCESS: "todo-server:todo-*:rw"
+      NTFY_AUTH_TOKENS: "todo-server:${NTFY_TOKEN:-}:server"
     volumes:
       - ntfy_data:/var/lib/ntfy
     healthcheck:

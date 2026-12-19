@@ -89,4 +89,7 @@ export interface Settings extends BaseRecord {
 	default_reminder_enabled: boolean;
 	default_reminder_minutes: number;
 	view_prefs: Partial<Record<ViewName, ViewPrefs>> | null;
+	notification_prefs: Partial<Record<NotificationKind, boolean>> | null;
 }
+
+export type NotificationKind = 'reminders' | 'assigned' | 'shared_added' | 'shared_completed';

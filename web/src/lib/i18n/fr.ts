@@ -137,6 +137,31 @@ export const t = {
 		empty: 'Les tâches apparaîtront ici au fur et à mesure.',
 		subtasks: (n: number) => `${n} sous-tâche${n > 1 ? 's' : ''}`
 	},
+	settings: {
+		open: 'Réglages',
+		title: 'Réglages',
+		deviceSection: 'Notifications sur cet appareil',
+		enable: 'Activer',
+		disable: 'Désactiver',
+		state: {
+			unsupported:
+				'Ce navigateur ne peut pas recevoir de notifications (sur iPhone, ajoutez d’abord l’app à l’écran d’accueil).',
+			'server-disabled': 'Les notifications ne sont pas configurées sur le serveur.',
+			denied: 'Notifications bloquées : autorisez-les dans les réglages du navigateur.',
+			off: 'Désactivées sur cet appareil.',
+			on: 'Activées sur cet appareil.'
+		},
+		kindsSection: 'Me prévenir',
+		kinds: {
+			reminders: 'Rappels de mes tâches',
+			assigned: 'Quand on m’assigne une tâche',
+			shared_added: 'Quand une tâche est ajoutée dans un projet partagé',
+			shared_completed: 'Quand une tâche partagée est terminée'
+		},
+		defaultReminder: 'Rappel par défaut pour les tâches avec une heure',
+		minutesBefore: 'minutes avant',
+		saved: 'Réglages enregistrés.'
+	},
 	errors: {
 		generic: 'Une erreur est survenue.',
 		offline: 'Serveur injoignable.'

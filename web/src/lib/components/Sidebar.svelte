@@ -5,6 +5,9 @@
 	import { t } from '#lib/i18n/fr.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import { buildView } from '#lib/views.ts';
+	import SettingsDialog from './SettingsDialog.svelte';
+
+	let settingsOpen = $state(false);
 
 	const todayCount = $derived(
 		buildView('today', store.context).reduce((n, section) => n + section.rows.length, 0)
@@ -102,9 +105,12 @@
 
 	<footer>
 		<span class="user">{store.user?.name || store.user?.email}</span>
+		<button class="btn" onclick={() => (settingsOpen = true)}>{t.settings.open}</button>
 		<button class="btn" onclick={logout}>{t.auth.logout}</button>
 	</footer>
 </nav>
+
+{#if settingsOpen}<SettingsDialog onclose={() => (settingsOpen = false)} />{/if}
 
 <style>
 	nav {
@@ -194,6 +200,7 @@
 	footer {
 		margin-top: auto;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;

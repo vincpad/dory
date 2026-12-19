@@ -148,6 +148,28 @@ expect 400 "b cannot create a task in a's inbox"
 req GET "/api/collections/spaces/records/$A_SPACE" "$B"
 expect 404 "b cannot read a's space"
 
+# --- ntfy: sharing notification on the other user's topic ----------------------
+# The assignment above (a -> b) is published to todo-<b's id>, readable only
+# with the server token (deny-all for everyone else).
+
+NTFY_DEV_TOKEN="${DEV_NTFY_TOKEN:-tk_devonlynotasecret000000000000}"
+[[ "$(curl -s -o /dev/null -w '%{http_code}' "$NTFY_URL/todo-$B_ID/json?poll=1")" == "403" ]] \
+  || fail "ntfy topic readable without credentials"
+ok "ntfy denies anonymous access"
+ntfy_msg=""
+for _ in $(seq 1 20); do
+  ntfy_msg=$(curl -s -H "Authorization: Bearer $NTFY_DEV_TOKEN" "$NTFY_URL/todo-$B_ID/json?poll=1" \
+    | jq -rs 'map(select(.event == "message")) | map(.title + " / " + .message) | join("\n")')
+  [[ "$ntfy_msg" == *"vous a assigné une tâche"* ]] && break
+  sleep 0.5
+done
+[[ "$ntfy_msg" == *"a vous a assigné une tâche / « Acheter du pain » dans Smoke partagé"* ]] \
+  || fail "assignment not published on b's ntfy topic: '$ntfy_msg'"
+ok "b's ntfy topic received the assignment"
+[[ "$(curl -s -H "Authorization: Bearer $NTFY_DEV_TOKEN" "$NTFY_URL/todo-$A_ID/json?poll=1" | jq -rs 'map(select(.title|test("assigné")?)) | length')" == "0" ]] \
+  || fail "the author must not be notified"
+ok "a (author) got no notification"
+
 # --- Completions ---------------------------------------------------------------
 
 C='{"task_id":"'$T'","occurrence_date":"2026-12-20","completed_by":"'$B_ID'"}'

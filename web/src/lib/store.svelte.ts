@@ -4,7 +4,7 @@
 import type { RecordModel, RecordSubscription } from 'pocketbase';
 import { DEFAULT_TIMEZONE, todayIn } from './dates';
 import { keyAfterLast } from './order';
-import { pb, uuid } from './pb';
+import { deviceId, pb, uuid } from './pb';
 import type {
 	Label,
 	Project,
@@ -21,17 +21,6 @@ import type { Draft } from './parse';
 import { DEFAULT_PREFS, type ViewContext } from './views';
 
 const SPACE_FILTER_KEY = 'todo.spaceFilter';
-const DEVICE_KEY = 'todo.deviceId';
-
-/** Stable id of this browser, recorded with completions. */
-function deviceId(): string {
-	let id = localStorage.getItem(DEVICE_KEY);
-	if (!id) {
-		id = `web-${uuid()}`;
-		localStorage.setItem(DEVICE_KEY, id);
-	}
-	return id;
-}
 
 export interface CompleteResponse {
 	task: Task;
@@ -408,6 +397,11 @@ class AppStore {
 		// Optimistic: reorder immediately, the server confirms.
 		this.#apply({ ...task, position });
 		await this.updateTask(task.id, { position });
+	}
+
+	async updateSettings(patch: Partial<Settings>) {
+		if (!this.settings) return;
+		this.settings = await pb.collection('settings').update<Settings>(this.settings.id, patch);
 	}
 
 	async setViewPrefs(view: ViewName, prefs: ViewPrefs) {

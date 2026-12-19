@@ -35,7 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	configure(app, &publicDir, clock.System, llm)
+	configure(app, &publicDir, clock.System, llm, newDispatcher(app))
 
 	var seedPassword string
 	seedCmd := &cobra.Command{
