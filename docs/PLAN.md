@@ -116,8 +116,8 @@ Oubliée dans le découpage initial, alors que les specs la prévoient dans le M
 
 Choix : Traefik et le stack Dockge du NAS plutôt que Cloudflare Tunnel, sauvegarde par le backrest existant ([ADR 0009](decisions/0009-production.md)).
 
-- [ ] Image serveur publiée sur GHCR à chaque tag (`.github/workflows/image.yml`, vérifié par actionlint ; reste le premier tag poussé)
-- [ ] Stack `dory/` dans `pablo_stacks` : image épinglée, données sur l'hôte, dump SQLite ajouté à `dump-databases.sh`. Validé en local (`docker compose config`, conteneurs en 1000:1000) ; reste le premier déploiement
+- [x] Image serveur publiée sur GHCR à chaque tag (`.github/workflows/image.yml` ; `v0.1.0` publiée le 2026-12-19)
+- [x] Stack `dory/` dans `pablo_stacks` : image épinglée, données sur l'hôte, dump SQLite ajouté à `dump-databases.sh` ; déployé sur le serveur (`/api/health` OK, données transférées par `scripts/transfer.sh`)
 - [x] `docs/DEPLOY.md` générique (image, variables, données, ntfy, mise à jour)
 - [ ] CI de release : à chaque tag, APK signé publié en release (compatible Obtainium) ; clé de signature dans les secrets de la CI
 
