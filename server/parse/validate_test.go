@@ -198,3 +198,18 @@ func TestFrenchDateTime(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// RFC 5545 multi-line form ("DTSTART:...\nRRULE:...") must keep the rule.
+func TestNormalizeRRuleMultiline(t *testing.T) {
+	cases := map[string]string{
+		"DTSTART:20261219T000000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1":                 "FREQ=MONTHLY;BYMONTHDAY=1",
+		"DTSTART;TZID=Europe/Paris:20261219T090000\r\nRRULE:FREQ=DAILY;INTERVAL=4": "FREQ=DAILY;INTERVAL=4",
+		"rrule:freq=monthly;bymonthday=-1":                                         "FREQ=MONTHLY;BYMONTHDAY=-1",
+		"FREQ=WEEKLY;DTSTART=20261219T000000Z;BYDAY=MO":                            "FREQ=WEEKLY;BYDAY=MO",
+	}
+	for in, want := range cases {
+		if got := normalizeRRule(in); got != want {
+			t.Errorf("%q -> %q, want %q", in, got, want)
+		}
+	}
+}

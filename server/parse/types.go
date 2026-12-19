@@ -122,4 +122,6 @@ type Response struct {
 	// Detail is the underlying provider error, for server logs and
 	// eval-parse only: it may contain provider internals, never sent to clients.
 	Detail string `json:"-"`
+	// Raw is the provider output before validation (eval-parse only).
+	Raw *Result `json:"-"`
 }

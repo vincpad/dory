@@ -228,6 +228,16 @@ func normalizeTime(s string) (string, bool) {
 // the start is the task's due date.
 func normalizeRRule(s string) string {
 	s = strings.ToUpper(strings.TrimSpace(s))
+	// RFC 5545 multi-line form: keep the RRULE line, drop DTSTART lines.
+	if lines := strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == '\r' }); len(lines) > 1 {
+		s = ""
+		for _, line := range lines {
+			if line = strings.TrimSpace(line); strings.HasPrefix(line, "RRULE:") || strings.Contains(line, "FREQ=") {
+				s = line
+				break
+			}
+		}
+	}
 	s = strings.TrimPrefix(s, "RRULE:")
 	parts := strings.Split(s, ";")
 	kept := parts[:0]

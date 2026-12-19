@@ -104,6 +104,7 @@ func (s *Service) Run(ctx context.Context, req Request) Response {
 		return resp
 	}
 	resp.Status = "ok"
+	resp.Raw = res
 	resp.Draft, resp.Warnings = Validate(res, req)
 	return resp
 }

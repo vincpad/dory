@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -103,6 +104,12 @@ func main() {
 			fmt.Printf("      draft: title=%q date=%q time=%q prio=%d rrule=%q mode=%q\n",
 				resp.Draft.Title, resp.Draft.DueDate, resp.Draft.DueTime, resp.Draft.Priority,
 				resp.Draft.RRule, resp.Draft.RecurrenceMode)
+			for _, w := range resp.Warnings {
+				fmt.Printf("      warning: %s\n", w)
+			}
+			if raw, err := json.Marshal(resp.Raw); err == nil {
+				fmt.Printf("      llm output: %s\n", raw)
+			}
 		}
 		if resp.Error == "quota" {
 			fmt.Println("\nquota exceeded: stopping")
