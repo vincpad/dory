@@ -57,10 +57,11 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | `make logs` | logs des conteneurs |
 | `make seed` | `scripts/seed.sh` : données de dev idempotentes (alice@ et bob@example.com, mot de passe `password123`) dans la stack `make dev` |
 | `make smoke` | `scripts/smoke.sh` : crée 2 utilisateurs de test, un projet partagé, des tâches, appelle `/api/parse` (provider `fake`) et vérifie les réponses avec `curl` + `jq` |
+| `make web-dev` | serveur Vite (http://127.0.0.1:5173) avec rechargement à chaud, proxy vers la stack `make dev` |
 | `make test` | tous les tests automatisés (server + web + android unitaires) |
 | `make test-server` | `cd server && go test ./...` |
 | `make test-web` | `cd web && npm run check && npm test` (Vitest) |
-| `make e2e` | Playwright contre la stack `make dev` |
+| `make e2e` | Playwright (image officielle, réseau de la stack) contre `make dev` ; captures dans `web/test-results/` |
 | `make android-test` | `cd android && ./gradlew testDebugUnitTest` |
 | `make android-it` | tests instrumentés sur émulateur (`connectedDebugAndroidTest`) |
 | `make eval-parse` | **manuel uniquement** : rejoue `parse_cases.json` contre Gemini réel (consomme du quota) et affiche le taux de réussite |

@@ -29,11 +29,13 @@ Pendant les phases 0 à 8, un seul utilisateur réel ; le deuxième compte n'exi
 
 ## Phase 2 — Web : CRUD, vues, tri, sous-tâches
 
-- [ ] Connexion, déconnexion
-- [ ] Vues Aujourd'hui, À venir, Projet ; filtre par espace
-- [ ] Création, édition, complétion, suppression ; sous-tâches sur 2 niveaux avec progression « 2/5 »
-- [ ] Tri par défaut de chaque vue (`docs/SPECS.md` § Tri) ; glisser-déposer avec fractional indexing ; options de tri mémorisées par vue
-- [ ] Build statique copié dans `pb_public` par le Dockerfile
+- [x] Connexion, déconnexion
+- [x] Vues Aujourd'hui, À venir, Projet ; filtre par espace
+- [x] Création, édition, complétion, suppression ; sous-tâches sur 2 niveaux avec progression « 2/5 »
+- [x] Tri par défaut de chaque vue (`docs/SPECS.md` § Tri) ; glisser-déposer avec fractional indexing ; options de tri mémorisées par vue
+- [x] Build statique copié dans `pb_public` par le Dockerfile
+
+Choix et limites de la phase : `docs/decisions/0002-web.md`.
 
 **Vérification** : `make test-web` (Vitest sur le tri et le fractional indexing) ; `make e2e` (Playwright : créer, trier, compléter, sous-tâches) ; capture d'écran Playwright de la vue Aujourd'hui relue.
 
