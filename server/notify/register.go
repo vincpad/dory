@@ -59,6 +59,26 @@ func Register(app core.App, clk clock.Clock, d *Dispatcher) {
 // registerSharingHooks notifies the other members of a shared project. The
 // author of the change is never notified.
 func registerSharingHooks(app core.App, d *Dispatcher) {
+	// A project shared with someone (invitation): only the owner invites.
+	app.OnRecordAfterCreateSuccess("project_members").BindFunc(func(e *core.RecordEvent) error {
+		m := e.Record
+		if m.GetString("role") != "member" {
+			return e.Next()
+		}
+		project, err := e.App.FindRecordById("projects", m.GetString("project_id"))
+		if err == nil {
+			owner := project.GetString("owner_id")
+			d.Send(Notification{
+				UserID: m.GetString("user_id"), Kind: KindSharedAdded,
+				Title: fmt.Sprintf("%s a partagé un projet avec vous", displayName(e.App, owner)),
+				Body:  fmt.Sprintf("« %s »", project.GetString("name")),
+				URL:   "/project/" + project.Id,
+				Tag:   "project-" + project.Id,
+			})
+		}
+		return e.Next()
+	})
+
 	// Task created through the API: assignment, or "added to a shared project".
 	app.OnRecordCreateRequest("tasks").BindFunc(func(e *core.RecordRequestEvent) error {
 		if err := e.Next(); err != nil {

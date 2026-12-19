@@ -34,6 +34,7 @@ func Register(app core.App, clk clock.Clock) {
 	app.OnRecordUpdate("tasks").BindFunc(h.inTransaction(propagateProjectToSubtasks))
 
 	registerCompletionRoute(app, clk)
+	registerProjects(app)
 
 	app.OnRecordValidate("project_members").BindFunc(h.validateProjectMember)
 	app.OnRecordValidate("tasks").BindFunc(h.validateTask)
