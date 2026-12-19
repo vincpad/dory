@@ -1,5 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#dc2626"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="36"/>
-  <path d="M190 262l46 46 90-100" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Original "Dory" app icon: an electric-blue fish whose tail is a check mark, on yellow. -->
+  <rect width="512" height="512" rx="112" fill="#ffcc00"/>
+  <circle cx="392" cy="128" r="18" fill="#1f4bff" opacity=".35"/>
+  <circle cx="424" cy="178" r="11" fill="#1f4bff" opacity=".3"/>
+  <circle cx="370" cy="88" r="9" fill="#1f4bff" opacity=".25"/>
+  <!-- body -->
+  <ellipse cx="224" cy="272" rx="122" ry="84" fill="#1f4bff"/>
+  <!-- tail: a check mark -->
+  <path d="M334 272l42 46 72-104" fill="none" stroke="#1f4bff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- eye -->
+  <circle cx="168" cy="252" r="18" fill="#fff"/>
+  <circle cx="164" cy="252" r="8" fill="#0b1f80"/>
+  <!-- gill -->
+  <path d="M206 222q18 50 0 100" fill="none" stroke="#ffcc00" stroke-width="12" stroke-linecap="round"/>
 </svg>

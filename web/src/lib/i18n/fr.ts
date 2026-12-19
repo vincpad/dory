@@ -1,6 +1,6 @@
 // French UI strings. Code stays in English; every user-visible text lives here.
 export const t = {
-	app: { name: 'Tâches' },
+	app: { name: 'Dory' },
 	common: {
 		unknown: 'Inconnu',
 		cancel: 'Annuler',

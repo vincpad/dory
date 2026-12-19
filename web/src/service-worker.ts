@@ -25,7 +25,7 @@ function payload(event: PushEvent): PushPayload {
 sw.addEventListener('push', (event) => {
 	const data = payload(event);
 	event.waitUntil(
-		sw.registration.showNotification(data.title || 'Tâches', {
+		sw.registration.showNotification(data.title || 'Dory', {
 			body: data.body ?? '',
 			tag: data.tag,
 			icon: '/icon-192.png',

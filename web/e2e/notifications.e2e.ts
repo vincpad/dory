@@ -45,7 +45,7 @@ test('enable notifications on this device and choose what to receive', async ({
 
 	// The PWA pieces are served and the service worker is registered.
 	const manifest = await page.request.get('/manifest.webmanifest');
-	expect(((await manifest.json()) as { name: string }).name).toBe('Tâches');
+	expect(((await manifest.json()) as { name: string }).name).toBe('Dory');
 	await expect
 		.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())))
 		.toBe(true);
