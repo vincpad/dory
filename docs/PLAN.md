@@ -17,11 +17,13 @@ Pendant les phases 0 à 8, un seul utilisateur réel ; le deuxième compte n'exi
 
 ## Phase 1 — Modèle de données et accès
 
-- [ ] Migrations Go pour `spaces`, `projects`, `project_members`, `tasks`, `labels`, `task_labels`, `reminders`, `completions`, `devices`, `settings` (champs de `docs/SPECS.md` § Modèle de données)
-- [ ] À l'inscription : création des espaces Pro et Perso, et d'un projet Boîte de réception dans chacun
-- [ ] API rules : espaces privés ; projets et tâches visibles par les membres du projet uniquement ; `completions` unique sur `(task_id, occurrence_date)`
-- [ ] `scripts/seed.sh` (ou commande Go) : 2 utilisateurs, un projet partagé, une dizaine de tâches variées (récurrentes, sous-tâches, en retard)
-- [ ] `scripts/smoke.sh` couvrant la création et la lecture
+- [x] Migrations Go pour `spaces`, `projects`, `project_members`, `tasks`, `labels`, `task_labels`, `reminders`, `completions`, `devices`, `settings` (champs de `docs/SPECS.md` § Modèle de données)
+- [x] À l'inscription : création des espaces Pro et Perso, et d'un projet Boîte de réception dans chacun
+- [x] API rules : espaces privés ; projets et tâches visibles par les membres du projet uniquement ; `completions` unique sur `(task_id, occurrence_date)`
+- [x] `scripts/seed.sh` (ou commande Go) : 2 utilisateurs, un projet partagé, une dizaine de tâches variées (récurrentes, sous-tâches, en retard)
+- [x] `scripts/smoke.sh` couvrant la création et la lecture
+
+Écarts et précisions du modèle : `docs/decisions/0001-modele-de-donnees.md`.
 
 **Vérification** : `make test-server` (un `ApiScenario` par règle, y compris les refus pour l'autre utilisateur) ; `make dev && make smoke`.
 

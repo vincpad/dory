@@ -55,6 +55,7 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | `make dev` | `docker compose -f compose.yml -f compose.dev.yml up -d --build` |
 | `make down` | arrête la stack de dev |
 | `make logs` | logs des conteneurs |
+| `make seed` | `scripts/seed.sh` : données de dev idempotentes (alice@ et bob@example.com, mot de passe `password123`) dans la stack `make dev` |
 | `make smoke` | `scripts/smoke.sh` : crée 2 utilisateurs de test, un projet partagé, des tâches, appelle `/api/parse` (provider `fake`) et vérifie les réponses avec `curl` + `jq` |
 | `make test` | tous les tests automatisés (server + web + android unitaires) |
 | `make test-server` | `cd server && go test ./...` |
