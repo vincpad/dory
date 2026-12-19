@@ -1,0 +1,325 @@
+{
+	"description": "Fractional indexing (npm fractional-indexing 4.0.0, default alphabet). Keys compare by code unit. Entries with \"error\": true must be rejected. Regenerate with web/scripts/gen-fractional-fixtures.mjs.",
+	"between": [
+		{
+			"a": null,
+			"b": null,
+			"expected": "a0"
+		},
+		{
+			"a": "a0",
+			"b": null,
+			"expected": "a1"
+		},
+		{
+			"a": null,
+			"b": "a0",
+			"expected": "Zz"
+		},
+		{
+			"a": "a0",
+			"b": "a1",
+			"expected": "a0V"
+		},
+		{
+			"a": "a1",
+			"b": "a2",
+			"expected": "a1V"
+		},
+		{
+			"a": "a0",
+			"b": "a0V",
+			"expected": "a0G"
+		},
+		{
+			"a": "a0V",
+			"b": "a1",
+			"expected": "a0l"
+		},
+		{
+			"a": "a0",
+			"b": "a00V",
+			"expected": "a00G"
+		},
+		{
+			"a": "Zz",
+			"b": "a0",
+			"expected": "ZzV"
+		},
+		{
+			"a": "Zz",
+			"b": null,
+			"expected": "a0"
+		},
+		{
+			"a": "az",
+			"b": null,
+			"expected": "b00"
+		},
+		{
+			"a": "b00",
+			"b": null,
+			"expected": "b01"
+		},
+		{
+			"a": null,
+			"b": "A00000000000000000000000001",
+			"expected": "A00000000000000000000000000"
+		},
+		{
+			"a": "a1",
+			"b": "a0",
+			"expected": "a0V"
+		},
+		{
+			"a": "a0",
+			"b": "a0",
+			"error": true
+		},
+		{
+			"a": "a10",
+			"b": null,
+			"error": true
+		},
+		{
+			"a": "a0",
+			"b": "a10",
+			"error": true
+		},
+		{
+			"a": "",
+			"b": null,
+			"error": true
+		},
+		{
+			"a": "a",
+			"b": null,
+			"error": true
+		},
+		{
+			"a": "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+			"b": null,
+			"expected": "zzzzzzzzzzzzzzzzzzzzzzzzzzzV"
+		}
+	],
+	"nKeys": [
+		{
+			"a": null,
+			"b": null,
+			"n": 5,
+			"expected": [
+				"a0",
+				"a1",
+				"a2",
+				"a3",
+				"a4"
+			]
+		},
+		{
+			"a": "a0",
+			"b": "a1",
+			"n": 5,
+			"expected": [
+				"a08",
+				"a0G",
+				"a0V",
+				"a0d",
+				"a0l"
+			]
+		},
+		{
+			"a": "a0",
+			"b": null,
+			"n": 3,
+			"expected": [
+				"a1",
+				"a2",
+				"a3"
+			]
+		},
+		{
+			"a": null,
+			"b": "a0",
+			"n": 3,
+			"expected": [
+				"Zx",
+				"Zy",
+				"Zz"
+			]
+		},
+		{
+			"a": "a0",
+			"b": "a1",
+			"n": 0,
+			"expected": []
+		}
+	],
+	"sequences": {
+		"appended": [
+			"a0",
+			"a1",
+			"a2",
+			"a3",
+			"a4",
+			"a5",
+			"a6",
+			"a7",
+			"a8",
+			"a9",
+			"aA",
+			"aB",
+			"aC",
+			"aD",
+			"aE",
+			"aF",
+			"aG",
+			"aH",
+			"aI",
+			"aJ",
+			"aK",
+			"aL",
+			"aM",
+			"aN",
+			"aO",
+			"aP",
+			"aQ",
+			"aR",
+			"aS",
+			"aT",
+			"aU",
+			"aV",
+			"aW",
+			"aX",
+			"aY",
+			"aZ",
+			"aa",
+			"ab",
+			"ac",
+			"ad",
+			"ae",
+			"af",
+			"ag",
+			"ah",
+			"ai",
+			"aj",
+			"ak",
+			"al",
+			"am",
+			"an",
+			"ao",
+			"ap",
+			"aq",
+			"ar",
+			"as",
+			"at",
+			"au",
+			"av",
+			"aw",
+			"ax",
+			"ay",
+			"az",
+			"b00",
+			"b01",
+			"b02",
+			"b03",
+			"b04",
+			"b05",
+			"b06",
+			"b07",
+			"b08",
+			"b09",
+			"b0A",
+			"b0B",
+			"b0C",
+			"b0D",
+			"b0E",
+			"b0F",
+			"b0G",
+			"b0H",
+			"b0I",
+			"b0J",
+			"b0K",
+			"b0L",
+			"b0M",
+			"b0N",
+			"b0O",
+			"b0P",
+			"b0Q",
+			"b0R",
+			"b0S",
+			"b0T",
+			"b0U",
+			"b0V",
+			"b0W",
+			"b0X",
+			"b0Y",
+			"b0Z",
+			"b0a",
+			"b0b"
+		],
+		"prepended": [
+			"a0",
+			"Zz",
+			"Zy",
+			"Zx",
+			"Zw",
+			"Zv",
+			"Zu",
+			"Zt",
+			"Zs",
+			"Zr",
+			"Zq",
+			"Zp",
+			"Zo",
+			"Zn",
+			"Zm",
+			"Zl",
+			"Zk",
+			"Zj",
+			"Zi",
+			"Zh",
+			"Zg",
+			"Zf",
+			"Ze",
+			"Zd",
+			"Zc",
+			"Zb",
+			"Za",
+			"ZZ",
+			"ZY",
+			"ZX"
+		],
+		"narrowing": [
+			"a0V",
+			"a0G",
+			"a08",
+			"a04",
+			"a02",
+			"a01",
+			"a00V",
+			"a00G",
+			"a008",
+			"a004",
+			"a002",
+			"a001",
+			"a000V",
+			"a000G",
+			"a0008",
+			"a0004",
+			"a0002",
+			"a0001",
+			"a0000V",
+			"a0000G",
+			"a00008",
+			"a00004",
+			"a00002",
+			"a00001",
+			"a00000V",
+			"a00000G",
+			"a000008",
+			"a000004",
+			"a000002",
+			"a000001"
+		]
+	}
+}
