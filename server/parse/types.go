@@ -73,6 +73,8 @@ type Result struct {
 	Recurrence Recurrence `json:"recurrence"`
 	Reminders  []Reminder `json:"reminders"`
 	Subtasks   []Subtask  `json:"subtasks"`
+	// Model that produced the answer (not part of the LLM schema).
+	Model string `json:"-"`
 }
 
 type Recurrence struct {

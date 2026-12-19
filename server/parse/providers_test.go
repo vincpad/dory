@@ -73,7 +73,7 @@ func TestGeminiRequestAndResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	g := NewGemini("secret", "test-model").WithBaseURL(srv.URL)
+	g := NewGemini("secret", "test-model", "").WithBaseURL(srv.URL)
 	req := fixtureRequest(t, "appeler le plombier mardi 9h urgent")
 	res, err := g.Parse(context.Background(), req)
 	if err != nil {
@@ -120,7 +120,7 @@ func TestGeminiErrors(t *testing.T) {
 			w.WriteHeader(c.status)
 			_, _ = w.Write([]byte(c.body))
 		}))
-		_, err := NewGemini("k", "m").WithBaseURL(srv.URL).Parse(context.Background(), req)
+		_, err := NewGemini("k", "m", "").WithRetryDelay(0).WithBaseURL(srv.URL).Parse(context.Background(), req)
 		srv.Close()
 		if !errors.Is(err, c.want) {
 			t.Errorf("HTTP %d %s: want %v, got %v", c.status, c.body, c.want, err)
@@ -130,7 +130,7 @@ func TestGeminiErrors(t *testing.T) {
 	// Unreachable server.
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
-	if _, err := NewGemini("k", "m").WithBaseURL(srv.URL).Parse(context.Background(), req); !errors.Is(err, ErrUnavailable) {
+	if _, err := NewGemini("k", "m", "").WithRetryDelay(0).WithBaseURL(srv.URL).Parse(context.Background(), req); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("unreachable: %v", err)
 	}
 }
@@ -148,11 +148,92 @@ func TestNewFromEnv(t *testing.T) {
 	t.Setenv("GEMINI_API_KEY", "k")
 	t.Setenv("GEMINI_MODEL", "")
 	p, err := NewFromEnv()
-	if err != nil || p.(*Gemini).model != DefaultGeminiModel {
+	if err != nil || p.(*Gemini).model != DefaultGeminiModel || p.(*Gemini).fallback != DefaultGeminiFallbackModel {
 		t.Fatalf("gemini default model: %v", err)
 	}
 	t.Setenv("LLM_PROVIDER", "openai")
 	if _, err := NewFromEnv(); err == nil {
 		t.Fatal("unknown provider must fail")
+	}
+}
+
+// fakeGemini answers per model with a scripted list of HTTP statuses
+// (the last one repeats) and counts the calls.
+type fakeGemini struct {
+	script map[string][]int
+	calls  map[string]int
+}
+
+func (f *fakeGemini) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	model := strings.TrimSuffix(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:], ":generateContent")
+	n := f.calls[model]
+	f.calls[model]++
+	statuses := f.script[model]
+	status := statuses[min(n, len(statuses)-1)]
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"error":{"message":"high demand"}}`))
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"candidates": []any{map[string]any{
+		"content": map[string]any{"parts": []any{map[string]any{"text": `{"title":"ok ` + model + `"}`}}}}}})
+}
+
+func TestGeminiRetryAndFallback(t *testing.T) {
+	req := fixtureRequest(t, "x")
+	cases := []struct {
+		name      string
+		main, fb  []int
+		wantModel string
+		wantErr   error
+		wantCalls map[string]int
+	}{
+		{"503 then ok: retried on the same model", []int{503, 200}, []int{200}, "main", nil,
+			map[string]int{"main": 2}},
+		{"503 twice: fallback answers", []int{503}, []int{200}, "fb", nil,
+			map[string]int{"main": 2, "fb": 1}},
+		{"quota: fallback right away (quotas are per model)", []int{429}, []int{200}, "fb", nil,
+			map[string]int{"main": 1, "fb": 1}},
+		{"quota on both", []int{429}, []int{429}, "", ErrQuota,
+			map[string]int{"main": 1, "fb": 1}},
+		{"overloaded everywhere", []int{503}, []int{503}, "", ErrUnavailable,
+			map[string]int{"main": 2, "fb": 1}},
+		{"bad request: no retry, no fallback", []int{400}, []int{200}, "", ErrUnavailable,
+			map[string]int{"main": 1}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeGemini{script: map[string][]int{"main": c.main, "fb": c.fb}, calls: map[string]int{}}
+			srv := httptest.NewServer(f)
+			defer srv.Close()
+			res, err := NewGemini("k", "main", "fb").WithBaseURL(srv.URL).WithRetryDelay(0).Parse(context.Background(), req)
+			if c.wantErr != nil {
+				if !errors.Is(err, c.wantErr) {
+					t.Fatalf("want %v, got %v", c.wantErr, err)
+				}
+			} else if err != nil || res.Model != c.wantModel || res.Title != "ok "+c.wantModel {
+				t.Fatalf("want answer from %s, got %+v %v", c.wantModel, res, err)
+			}
+			for model, n := range c.wantCalls {
+				if f.calls[model] != n {
+					t.Errorf("%s called %d times, want %d (all: %v)", model, f.calls[model], n, f.calls)
+				}
+			}
+			if len(f.calls) != len(c.wantCalls) {
+				t.Errorf("unexpected calls: %v", f.calls)
+			}
+		})
+	}
+}
+
+func TestFallbackModelFromEnv(t *testing.T) {
+	for env, want := range map[string]string{"": DefaultGeminiFallbackModel, "none": "", "NONE": "", "gemini-x": "gemini-x"} {
+		t.Setenv("GEMINI_FALLBACK_MODEL", env)
+		if got := FallbackModelFromEnv(); got != want {
+			t.Errorf("%q -> %q, want %q", env, got, want)
+		}
+	}
+	if NewGemini("k", "same", "same").fallback != "" {
+		t.Error("a fallback equal to the main model is useless")
 	}
 }

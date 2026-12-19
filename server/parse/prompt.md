@@ -38,7 +38,8 @@ Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvo
 - « tous les jours » → `FREQ=DAILY` ; « tous les lundis » → `FREQ=WEEKLY;BYDAY=MO` ; « un mardi sur deux » → `FREQ=WEEKLY;INTERVAL=2;BYDAY=TU` ; « en semaine » → `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`.
 - « tous les 15 du mois » → `FREQ=MONTHLY;BYMONTHDAY=15` ; « le premier lundi du mois » → `FREQ=MONTHLY;BYDAY=1MO` ; « tous les 3 mois » → `FREQ=MONTHLY;INTERVAL=3` ; « tous les ans » → `FREQ=YEARLY`.
 - Fin de mois : « le 31 » ou « le dernier jour du mois » → `FREQ=MONTHLY;BYMONTHDAY=-1`. « le 29 » → `FREQ=MONTHLY;BYMONTHDAY=28,29;BYSETPOS=-1`. « le 30 » → `FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1`.
-- `mode` : `after_completion` quand l'intervalle part de la dernière fois où la tâche a été faite (« 3 jours après l'avoir fait », « tous les 10 jours après chaque arrosage ») ; sinon `fixed`. `null` s'il n'y a pas de récurrence.
+- `mode` : `after_completion` quand l'intervalle se compte à partir de la dernière fois où la tâche a été faite, et non sur le calendrier. Indices : « après l'avoir fait », « après la dernière fois », « depuis la dernière fois », « après chaque … », « N jours (ou semaines) après ». Exemples : « 3 jours après l'avoir fait » → `FREQ=DAILY;INTERVAL=3` ; « 3 semaines après la dernière fois » → `FREQ=WEEKLY;INTERVAL=3`. Sinon `fixed`. `null` s'il n'y a pas de récurrence.
+- Forme de `rrule` : uniquement des paires `CLÉ=VALEUR` séparées par `;`, chaque clé au plus une fois, parmi `FREQ` (obligatoire : `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`), `INTERVAL`, `BYDAY`, `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, `COUNT`, `UNTIL`. Rien d'autre dans la chaîne.
 - Pour une tâche récurrente, `due_date` est la première occurrence à venir (aujourd'hui compris).
 
 **Rappels** (`reminders`) : décalages en minutes, négatifs, par rapport à l'échéance. « rappelle-moi 15 minutes avant » → `-15` ; « une heure avant » → `-60` ; « la veille » → `-1440`. Sans demande explicite : `[]`.
@@ -59,6 +60,8 @@ Avec « maintenant » = samedi 19 décembre 2026, 10:00 :
   `{"title":"Payer le loyer","due_date":"2027-01-01","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":"FREQ=MONTHLY;BYMONTHDAY=1","mode":"fixed"},"reminders":[],"subtasks":[]}`
 - « arroser les plantes 4 jours après l'avoir fait » →
   `{"title":"Arroser les plantes","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":"FREQ=DAILY;INTERVAL=4","mode":"after_completion"},"reminders":[],"subtasks":[]}`
+- « changer les draps 10 jours après la dernière fois » →
+  `{"title":"Changer les draps","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":"FREQ=DAILY;INTERVAL=10","mode":"after_completion"},"reminders":[],"subtasks":[]}`
 - « réunion d'équipe lundi à 14h, rappelle-moi 30 minutes avant » →
   `{"title":"Réunion d'équipe","due_date":"2026-12-21","due_time":"14:00","priority":null,"space":"Pro","project":null,"labels":[],"recurrence":{"rrule":null,"mode":null},"reminders":[{"offset_minutes":-30}],"subtasks":[]}`
 - « préparer la valise pour vendredi : passeport, chargeur et maillot » →

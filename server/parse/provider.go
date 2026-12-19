@@ -17,11 +17,24 @@ func NewFromEnv() (LlmProvider, error) {
 		if key == "" {
 			return nil, fmt.Errorf("LLM_PROVIDER=gemini requires GEMINI_API_KEY")
 		}
-		return NewGemini(key, os.Getenv("GEMINI_MODEL")), nil
+		return NewGemini(key, os.Getenv("GEMINI_MODEL"), FallbackModelFromEnv()), nil
 	default:
 		return nil, fmt.Errorf("unknown LLM_PROVIDER %q (fake, gemini)", name)
 	}
 }
 
-// Timeout bounds a single provider call.
-const Timeout = 20 * time.Second
+// FallbackModelFromEnv reads GEMINI_FALLBACK_MODEL: empty means the default
+// fallback, "none" disables it.
+func FallbackModelFromEnv() string {
+	switch v := strings.TrimSpace(os.Getenv("GEMINI_FALLBACK_MODEL")); strings.ToLower(v) {
+	case "":
+		return DefaultGeminiFallbackModel
+	case "none":
+		return ""
+	default:
+		return v
+	}
+}
+
+// Timeout bounds a whole parse, retries and fallback included.
+const Timeout = 25 * time.Second

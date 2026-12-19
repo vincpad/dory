@@ -10,34 +10,64 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // DefaultGeminiModel is used when GEMINI_MODEL is empty. Checked on
 // ai.google.dev (2026-12-19): stable, free tier, structured outputs.
 const DefaultGeminiModel = "gemini-3.5-flash-lite"
 
-const geminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
+// DefaultGeminiFallbackModel answers when the main model is overloaded or out
+// of quota (free-tier quotas are per model). GEMINI_FALLBACK_MODEL=none
+// disables it.
+const DefaultGeminiFallbackModel = "gemini-3.1-flash-lite"
+
+const (
+	geminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
+	// Each HTTP call; the whole Parse is bounded by the caller's context.
+	attemptTimeout = 8 * time.Second
+	retryDelay     = 1500 * time.Millisecond
+)
 
 // Gemini calls the Gemini API generateContent endpoint with a JSON response
 // schema. Free tier: requests may be used by Google to improve its products.
+//
+// On a transient failure (5xx such as "high demand", timeout, unreadable
+// output) it retries the main model once, then tries the fallback model,
+// which is also tried right away when the main model is out of quota.
 type Gemini struct {
-	apiKey  string
-	model   string
-	baseURL string
-	client  *http.Client
+	apiKey   string
+	model    string
+	fallback string
+	baseURL  string
+	client   *http.Client
+	delay    time.Duration
 }
 
-func NewGemini(apiKey, model string) *Gemini {
+// NewGemini returns a client for model, with an optional fallback model ("" =
+// none).
+func NewGemini(apiKey, model, fallback string) *Gemini {
 	if model == "" {
 		model = DefaultGeminiModel
 	}
-	return &Gemini{apiKey: apiKey, model: model, baseURL: geminiBaseURL, client: &http.Client{Timeout: Timeout}}
+	if fallback == model {
+		fallback = ""
+	}
+	return &Gemini{apiKey: apiKey, model: model, fallback: fallback, baseURL: geminiBaseURL,
+		client: &http.Client{}, delay: retryDelay}
 }
 
 // WithBaseURL points the client at another endpoint (tests).
 func (g *Gemini) WithBaseURL(u string) *Gemini {
 	c := *g
 	c.baseURL = strings.TrimSuffix(u, "/")
+	return &c
+}
+
+// WithRetryDelay changes the pause before the retry (tests).
+func (g *Gemini) WithRetryDelay(d time.Duration) *Gemini {
+	c := *g
+	c.delay = d
 	return &c
 }
 
@@ -121,34 +151,75 @@ func (g *Gemini) Parse(ctx context.Context, req Request) (*Result, error) {
 		return nil, err
 	}
 
-	endpoint := fmt.Sprintf("%s/models/%s:generateContent", g.baseURL, url.PathEscape(g.model))
+	res, kind, err := g.call(ctx, g.model, body)
+	if kind == failTransient {
+		if sleep(ctx, g.delay) {
+			res, kind, err = g.call(ctx, g.model, body)
+		}
+	}
+	if (kind == failTransient || kind == failQuota) && g.fallback != "" && ctx.Err() == nil {
+		var fbErr error
+		res, kind, fbErr = g.call(ctx, g.fallback, body)
+		if fbErr != nil {
+			err = fmt.Errorf("%v; fallback %s: %w", err, g.fallback, fbErr)
+		}
+	}
+	switch kind {
+	case failNone:
+		return res, nil
+	case failQuota:
+		return nil, fmt.Errorf("%w: %v", ErrQuota, err)
+	default:
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+}
+
+type failure int
+
+const (
+	failNone failure = iota
+	// 5xx, timeout, network error, unreadable output: worth retrying.
+	failTransient
+	// 429: this model is out of quota.
+	failQuota
+	// Other 4xx (bad model name, bad request): retrying will not help.
+	failPermanent
+)
+
+// call performs one generateContent request with model.
+func (g *Gemini) call(ctx context.Context, model string, body []byte) (*Result, failure, error) {
+	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
+	defer cancel()
+	endpoint := fmt.Sprintf("%s/models/%s:generateContent", g.baseURL, url.PathEscape(model))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, failPermanent, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("x-goog-api-key", g.apiKey)
 
 	resp, err := g.client.Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return nil, failTransient, fmt.Errorf("%s: %v", model, err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return nil, fmt.Errorf("%w: %s", ErrQuota, snippet(raw))
+		return nil, failQuota, fmt.Errorf("%s: HTTP 429: %s", model, snippet(raw))
+	case resp.StatusCode >= 500:
+		return nil, failTransient, fmt.Errorf("%s: HTTP %d: %s", model, resp.StatusCode, snippet(raw))
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("%w: HTTP %d: %s", ErrUnavailable, resp.StatusCode, snippet(raw))
+		return nil, failPermanent, fmt.Errorf("%s: HTTP %d: %s", model, resp.StatusCode, snippet(raw))
 	}
 
 	var gr geminiResponse
 	if err := json.Unmarshal(raw, &gr); err != nil {
-		return nil, fmt.Errorf("%w: bad response: %v", ErrUnavailable, err)
+		return nil, failTransient, fmt.Errorf("%s: bad response: %v", model, err)
 	}
 	if len(gr.Candidates) == 0 || len(gr.Candidates[0].Content.Parts) == 0 {
-		return nil, fmt.Errorf("%w: empty response", ErrUnavailable)
+		return nil, failTransient, fmt.Errorf("%s: empty response", model)
 	}
 	var text strings.Builder
 	for _, p := range gr.Candidates[0].Content.Parts {
@@ -156,9 +227,22 @@ func (g *Gemini) Parse(ctx context.Context, req Request) (*Result, error) {
 	}
 	var res Result
 	if err := json.Unmarshal([]byte(text.String()), &res); err != nil {
-		return nil, fmt.Errorf("%w: output is not the expected JSON: %v", ErrUnavailable, err)
+		return nil, failTransient, fmt.Errorf("%s: output is not the expected JSON: %v", model, err)
 	}
-	return &res, nil
+	res.Model = model
+	return &res, failNone, nil
+}
+
+// sleep waits d unless ctx ends first; it reports whether the wait completed.
+func sleep(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func snippet(b []byte) string {

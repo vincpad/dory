@@ -213,3 +213,33 @@ func TestNormalizeRRuleMultiline(t *testing.T) {
 		}
 	}
 }
+
+func TestRRuleStrictSyntax(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Paris")
+	start := time.Date(2026, 12, 19, 0, 0, 0, 0, loc)
+	valid := []string{
+		"FREQ=DAILY", "FREQ=DAILY;INTERVAL=4", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+		"FREQ=MONTHLY;BYMONTHDAY=-1", "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1",
+		"FREQ=MONTHLY;BYDAY=1MO", "FREQ=MONTHLY;BYDAY=-1FR", "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=3",
+		"FREQ=WEEKLY;BYDAY=SA;COUNT=5", "FREQ=DAILY;UNTIL=20270131T000000Z", "FREQ=WEEKLY;WKST=MO;BYDAY=TU",
+	}
+	for _, r := range valid {
+		if _, err := parseRRule(r, start); err != nil {
+			t.Errorf("%s rejected: %v", r, err)
+		}
+	}
+	invalid := []string{
+		// Seen in eval-parse (gemini-3.5-flash-lite):
+		`FREQ=MONTHLY;BYMONTHDAY=-1StringUtil.substringAfterLast(rrule, "=")`,
+		"FREQ=DAILY;INTERVAL=14;BYDAY=SA;BYSETPOS=1;FREQ=WEEKLY;INTERVAL=2;BYDAY=SA;FREQ=DAILY;INTERVAL=14",
+		// Other malformed rules.
+		"BYDAY=MO", "FREQ=HOURLY", "FREQ=WEEKLY;BYDAY=XX", "FREQ=MONTHLY;BYMONTHDAY=32",
+		"FREQ=MONTHLY;BYMONTHDAY=0", "FREQ=YEARLY;BYMONTH=13", "FREQ=DAILY;INTERVAL=0",
+		"FREQ=DAILY;COUNT=3;UNTIL=20270101", "FREQ=DAILY;FOO=1", "FREQ=DAILY;", "FREQ=DAILY;BYHOUR=9",
+	}
+	for _, r := range invalid {
+		if _, err := parseRRule(r, start); err == nil {
+			t.Errorf("%q accepted", r)
+		}
+	}
+}

@@ -23,12 +23,17 @@ func main() {
 	minRate := flag.Float64("min", 90, "exit with status 1 below this success rate (%)")
 	retries := flag.Int("retries", 1, "retries after a transient provider error (not quota)")
 	retryPause := flag.Duration("retry-pause", 10*time.Second, "pause before a retry")
+	noFallback := flag.Bool("no-fallback", false, "evaluate the main model alone (no fallback model)")
 	flag.Parse()
 
 	if os.Getenv("GEMINI_API_KEY") == "" {
 		fail("GEMINI_API_KEY is not set (add it to .env)")
 	}
-	provider := parse.NewGemini(os.Getenv("GEMINI_API_KEY"), os.Getenv("GEMINI_MODEL"))
+	fallback := parse.FallbackModelFromEnv()
+	if *noFallback {
+		fallback = ""
+	}
+	provider := parse.NewGemini(os.Getenv("GEMINI_API_KEY"), os.Getenv("GEMINI_MODEL"), fallback)
 	file, err := parse.LoadCases(*cases)
 	if err != nil {
 		fail(err.Error())
@@ -37,7 +42,12 @@ func main() {
 	if model == "" {
 		model = parse.DefaultGeminiModel
 	}
-	fmt.Printf("eval-parse: %d cases, model %s, now %s %s\n\n", len(file.Cases), model, file.Now, file.Timezone)
+	fb := fallback
+	if fb == "" {
+		fb = "none"
+	}
+	fmt.Printf("eval-parse: %d cases, model %s (fallback %s), now %s %s\n\n",
+		len(file.Cases), model, fb, file.Now, file.Timezone)
 
 	filter := map[string]bool{}
 	for _, s := range strings.Split(*only, ",") {
@@ -94,6 +104,9 @@ func main() {
 			status = "PASS*"
 		}
 		fmt.Printf("%s  %-32s %q\n", status, c.ID, c.Text)
+		if resp.Raw != nil && resp.Raw.Model != model {
+			fmt.Printf("      answered by fallback model %s\n", resp.Raw.Model)
+		}
 		for _, n := range notes {
 			fmt.Printf("      retried after transient error (%s)\n", n)
 		}

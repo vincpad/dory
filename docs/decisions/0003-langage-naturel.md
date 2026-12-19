@@ -6,6 +6,12 @@ Date : 2026-12-19 · Phase 3 · Statut : adopté, en attente du passage de `make
 
 `gemini-3.5-flash-lite` par défaut (`GEMINI_MODEL`). Vérifié le 2026-12-19 sur la documentation officielle : modèle stable, présent dans l'offre gratuite, sorties structurées prises en charge. Les limites de débit de l'offre gratuite ne sont pas publiées pour ce modèle : elles se consultent dans le tableau de bord AI Studio. Sur l'offre gratuite, Google peut utiliser les requêtes pour améliorer ses produits (déjà accepté dans `docs/SPECS.md` § Décisions).
 
+## Pannes du modèle
+
+L'offre gratuite renvoie souvent « high demand » (HTTP 503) : environ 1 appel sur 5 lors du premier `eval-parse`. Le provider réessaie une fois le même modèle après 1,5 s, puis passe au modèle de secours (`GEMINI_FALLBACK_MODEL`, `gemini-3.1-flash-lite` par défaut, `none` pour le désactiver). En cas de quota dépassé (429), il passe directement au modèle de secours, car les quotas gratuits sont comptés par modèle. Les autres erreurs 4xx (mauvaise configuration) ne déclenchent ni nouvelle tentative ni secours. Chaque appel est limité à 8 s, le tout à 25 s ; au-delà, le repli `to_parse` s'applique. La disponibilité gratuite de `gemini-3.1-flash-lite` vient d'un résumé de la page de tarifs, pas d'une lecture mot à mot : à vérifier si le secours échoue.
+
+`rrule-go` accepte des règles mal formées (clés répétées, texte parasite collé à une valeur). Le serveur applique donc d'abord sa propre grammaire : clés connues, chacune une seule fois, valeurs dans leurs bornes, `COUNT` et `UNTIL` exclusifs.
+
 ## Qui crée la tâche
 
 `POST /api/parse` ne crée rien : il renvoie un brouillon validé, que le client affiche et enregistre après relecture. En cas d'échec (`status: "to_parse"`), c'est aussi le client qui enregistre la tâche avec le texte brut. Le même parcours servira hors-ligne sur Android, où l'appel à `/api/parse` est impossible.
