@@ -97,32 +97,44 @@ export function deleteUser(id: string) {
 	return call('DELETE', `/api/collections/users/records/${id}`, process.env.SU_TOKEN!);
 }
 
+/** A throw-away account (with its signup defaults), created by the superuser. */
+export async function createUser(name = 'E2E'): Promise<TestUser> {
+	const su = process.env.SU_TOKEN!;
+	const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 10)}@example.test`;
+	const password = `pw-${Math.random().toString(36).slice(2)}-x`;
+	const created = await call<{ id: string }>('POST', '/api/collections/users/records', su, {
+		email,
+		password,
+		passwordConfirm: password,
+		name
+	});
+	const auth = await call<{ token: string }>(
+		'POST',
+		'/api/collections/users/auth-with-password',
+		'',
+		{
+			identity: email,
+			password
+		}
+	);
+	return { id: created.id, email, password, token: auth.token };
+}
+
+/** Removes an account; a test may already have deleted it. */
+export async function dropUser(id: string) {
+	await call('DELETE', `/api/collections/users/records/${id}`, process.env.SU_TOKEN!).catch(
+		(err: Error) => {
+			if (!err.message.includes(': 404 ')) throw err;
+		}
+	);
+}
+
 export const test = base.extend<{ user: TestUser; api: Api; loggedIn: Page }>({
 	// eslint-disable-next-line no-empty-pattern
-	user: async ({}, use, testInfo) => {
-		const su = process.env.SU_TOKEN!;
-		const email = `e2e-${Date.now()}-${testInfo.workerIndex}-${Math.random().toString(36).slice(2, 8)}@example.test`;
-		const password = `pw-${Math.random().toString(36).slice(2)}-x`;
-		const created = await call<{ id: string }>('POST', '/api/collections/users/records', su, {
-			email,
-			password,
-			passwordConfirm: password,
-			name: 'E2E'
-		});
-		const auth = await call<{ token: string }>(
-			'POST',
-			'/api/collections/users/auth-with-password',
-			'',
-			{
-				identity: email,
-				password
-			}
-		);
-		await use({ id: created.id, email, password, token: auth.token });
-		// A test may already have deleted its user.
-		await call('DELETE', `/api/collections/users/records/${created.id}`, su).catch((err: Error) => {
-			if (!err.message.includes(': 404 ')) throw err;
-		});
+	user: async ({}, use) => {
+		const user = await createUser();
+		await use(user);
+		await dropUser(user.id);
 	},
 
 	api: async ({ user }, use) => {

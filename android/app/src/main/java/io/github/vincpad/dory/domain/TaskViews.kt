@@ -85,7 +85,9 @@ object TaskViews {
             ctx.tasks.filter {
                 it.deletedAt.isEmpty() &&
                     it.status != "done" &&
-                    (ctx.spaceFilter.isEmpty() || ctx.projectSpace[it.projectId] == ctx.spaceFilter)
+                    (ctx.spaceFilter.isEmpty() || ctx.projectSpace[it.projectId] == ctx.spaceFilter) &&
+                    // An archived project keeps its tasks out of every view but its own.
+                    (view == View.PROJECT || ctx.projects[it.projectId]?.archived != true)
             }
         val selected =
             when (view) {

@@ -20,6 +20,7 @@ class TaskViewsTest {
         tasks: List<TaskEntity>,
         spaceFilter: String = "",
         projectId: String = "",
+        archived: Set<String> = emptySet(),
     ) = ViewContext(
         today = today,
         tasks = tasks,
@@ -28,7 +29,7 @@ class TaskViewsTest {
                 "inbox" to ProjectEntity(id = "inbox", name = "Boîte de réception", isInbox = true, position = "a0"),
                 "home" to ProjectEntity(id = "home", name = "Maison", position = "a1"),
                 "work" to ProjectEntity(id = "work", name = "Client", position = "a1"),
-            ),
+            ).mapValues { (id, p) -> p.copy(archived = id in archived) },
         projectSpace = mapOf("inbox" to "perso", "home" to "perso", "work" to "pro"),
         spaceNames = mapOf("pro" to "Pro", "perso" to "Perso"),
         spaceOrder = listOf("pro", "perso"),
@@ -58,6 +59,22 @@ class TaskViewsTest {
         assertEquals(listOf("En retard", "Aujourd'hui"), sections.map { it.title })
         assertEquals(listOf("overdue old", "overdue recent"), titles(sections[0]))
         assertEquals(listOf("timed 09:30", "timed 14:00", "untimed P1", "untimed P4 a", "untimed P4 b"), titles(sections[1]))
+    }
+
+    @Test
+    fun archivedProjectOnlyInItsOwnView() {
+        val tasks =
+            listOf(
+                task("archived") { copy(projectId = "home", dueDate = "2026-12-19") },
+                task("live") { copy(projectId = "work", dueDate = "2026-12-19") },
+            )
+        val archived = setOf("home")
+        assertEquals(listOf("live"), titles(TaskViews.build(View.TODAY, ctx(tasks, archived = archived))[0]))
+        assertEquals(listOf("live"), TaskViews.build(View.ALL, ctx(tasks, archived = archived)).flatMap { titles(it) })
+        assertEquals(
+            listOf("archived"),
+            titles(TaskViews.build(View.PROJECT, ctx(tasks, projectId = "home", archived = archived))[0]),
+        )
     }
 
     @Test

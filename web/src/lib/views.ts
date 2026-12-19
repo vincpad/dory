@@ -140,7 +140,13 @@ export function progressByParent(tasks: Task[]): Map<string, Progress> {
 }
 
 function select(view: ViewName, ctx: ViewContext): Task[] {
-	const visible = ctx.tasks.filter((task) => isActive(task) && inSpace(task, ctx));
+	// An archived project keeps its tasks out of every view but its own.
+	const visible = ctx.tasks.filter(
+		(task) =>
+			isActive(task) &&
+			inSpace(task, ctx) &&
+			(view === 'project' || !ctx.projects.get(task.project_id)?.archived)
+	);
 	switch (view) {
 		case 'today':
 			return visible.filter((task) => task.due_date !== '' && task.due_date <= ctx.today);

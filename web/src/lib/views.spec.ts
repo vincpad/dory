@@ -189,6 +189,23 @@ describe('Project view', () => {
 		expect(second.progress).toEqual({ done: 1, total: 3 });
 	});
 
+	it('archived project: its tasks leave the other views but stay in its own', () => {
+		const tasks = [
+			task({ title: 'archived', project_id: 'home', due_date: TODAY }),
+			task({ title: 'live', project_id: 'work', due_date: TODAY })
+		];
+		const projects = new Map([
+			['home', project('home', 'Maison', { archived: true })],
+			['work', project('work', 'Client')]
+		]);
+		const [today] = buildView('today', ctx(tasks, { projects }));
+		expect(titles(today.rows)).toEqual(['live']);
+		const all = buildView('all', ctx(tasks, { projects })).flatMap((s) => titles(s.rows));
+		expect(all).toEqual(['live']);
+		const [own] = buildView('project', ctx(tasks, { projects, projectId: 'home' }));
+		expect(titles(own.rows)).toEqual(['archived']);
+	});
+
 	it('hides completed top-level tasks', () => {
 		const tasks = [
 			task({ title: 'open', project_id: 'home' }),

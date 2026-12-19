@@ -25,6 +25,33 @@ export const t = {
 		allSpaces: 'Tous',
 		spaceFilter: 'Espace'
 	},
+	projects: {
+		add: 'Nouveau projet',
+		create: 'Créer le projet',
+		edit: 'Modifier le projet',
+		name: 'Nom',
+		space: 'Espace',
+		color: 'Couleur',
+		menu: (name: string) => `Actions du projet ${name}`,
+		share: 'Partager…',
+		archive: 'Archiver',
+		unarchive: 'Restaurer',
+		archived: 'Archivés',
+		delete: 'Supprimer',
+		leave: 'Quitter le projet',
+		confirmDelete: (name: string) =>
+			`Supprimer « ${name} » et toutes ses tâches, pour tous ses membres ?`,
+		confirmLeave: (name: string) => `Quitter « ${name} » ? Vous n'en verrez plus les tâches.`,
+		shareTitle: (name: string) => `Partager « ${name} »`,
+		members: 'Membres',
+		owner: 'propriétaire',
+		you: 'vous',
+		inviteEmail: "E-mail de l'invité",
+		invite: 'Inviter',
+		invited: 'Invitation envoyée.',
+		remove: 'Retirer',
+		onlyOwnerShares: 'Seul le propriétaire du projet peut inviter ou retirer des membres.'
+	},
 	views: {
 		today: "Aujourd'hui",
 		overdue: 'En retard',

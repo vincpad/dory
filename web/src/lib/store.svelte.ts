@@ -399,6 +399,95 @@ class AppStore {
 		await this.updateTask(task.id, { position });
 	}
 
+	// --- Projects --------------------------------------------------------------
+
+	/** Archived projects of the current user (sidebar « Archivés »). */
+	get archivedProjects(): Project[] {
+		return this.projects
+			.filter((p) => p.archived && this.projectSpace.has(p.id))
+			.sort((a, b) => a.name.localeCompare(b.name));
+	}
+
+	isOwner(project: Project): boolean {
+		return project.owner_id === this.user?.id;
+	}
+
+	myMembership(projectId: string): ProjectMember | undefined {
+		return this.members.find((m) => m.project_id === projectId && m.user_id === this.user?.id);
+	}
+
+	/** Members of a project with their user, owner first. */
+	projectMembers(projectId: string): { member: ProjectMember; user: User | undefined }[] {
+		return this.members
+			.filter((m) => m.project_id === projectId)
+			.sort((a, b) => (a.role === b.role ? 0 : a.role === 'owner' ? -1 : 1))
+			.map((member) => ({ member, user: this.users.find((u) => u.id === member.user_id) }));
+	}
+
+	async #reloadMembers(projectId: string) {
+		const rows = await pb
+			.collection('project_members')
+			.getFullList<ProjectMember>({ filter: pb.filter('project_id = {:p}', { p: projectId }) });
+		this.members = [...this.members.filter((m) => m.project_id !== projectId), ...rows];
+	}
+
+	/** Creates a project filed in spaceId (server: owner membership in that space). */
+	async createProject(input: { name: string; color: string; spaceId: string }): Promise<Project> {
+		const inSpace = this.myProjects.filter((p) => this.projectSpace.get(p.id) === input.spaceId);
+		const project = await pb.collection('projects').create<Project>({
+			owner_id: this.user?.id,
+			name: input.name.trim(),
+			color: input.color,
+			position: keyAfterLast(inSpace),
+			space_id: input.spaceId
+		});
+		this.projects = upsert(this.projects, project);
+		await this.#reloadMembers(project.id);
+		return project;
+	}
+
+	async updateProject(id: string, patch: Partial<Project>): Promise<Project> {
+		const project = await pb.collection('projects').update<Project>(id, patch);
+		this.projects = upsert(this.projects, project);
+		return project;
+	}
+
+	/** Files the project in another of my spaces (my membership only). */
+	async moveProjectToSpace(projectId: string, spaceId: string) {
+		const mine = this.myMembership(projectId);
+		if (!mine || mine.space_id === spaceId) return;
+		const row = await pb
+			.collection('project_members')
+			.update<ProjectMember>(mine.id, { space_id: spaceId });
+		this.members = upsert(this.members, row);
+	}
+
+	/** Owner only: soft delete; the server deletes its tasks the same way. */
+	async deleteProject(project: Project) {
+		await this.updateProject(project.id, { deleted_at: new Date().toISOString() });
+		this.#forgetProject(project.id);
+	}
+
+	#forgetProject(projectId: string) {
+		this.projects = this.projects.filter((p) => p.id !== projectId);
+		this.tasks = this.tasks.filter((t) => t.project_id !== projectId);
+		this.members = this.members.filter((m) => m.project_id !== projectId);
+	}
+
+	/** Owner: shares the project with the account behind email. */
+	async inviteMember(projectId: string, email: string) {
+		await pb.send(`/api/projects/${projectId}/members`, { method: 'POST', body: { email } });
+		await this.#reloadMembers(projectId);
+		this.users = await pb.collection('users').getFullList<User>();
+	}
+
+	/** The owner removes a member, or a member leaves (then loses the project). */
+	async removeMember(member: ProjectMember) {
+		await pb.collection('project_members').delete(member.id);
+		if (member.user_id === this.user?.id) this.#forgetProject(member.project_id);
+		else this.members = this.members.filter((m) => m.id !== member.id);
+	}
+
 	async updateSettings(patch: Partial<Settings>) {
 		if (!this.settings) return;
 		this.settings = await pb.collection('settings').update<Settings>(this.settings.id, patch);
