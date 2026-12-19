@@ -1,23 +1,159 @@
 #!/usr/bin/env bash
 # Smoke checks against the running dev stack (make dev).
-# Phase 0: service health. Later phases add users, projects, tasks, /api/parse.
+# Creates two throw-away users through a temporary superuser, exercises the
+# data model and access rules with curl + jq, then deletes everything it made.
+# Does not depend on .env.
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
 PB_URL="${PB_URL:-http://127.0.0.1:8090}"
 NTFY_URL="${NTFY_URL:-http://127.0.0.1:8091}"
+PB_EXEC=(docker compose -f compose.yml -f compose.dev.yml exec -T pocketbase /pb/todo-server --dir=/pb/pb_data)
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok   $*"; }
 
-code=$(curl -fsS "$PB_URL/api/health" | jq -r '.code') || fail "pocketbase unreachable at $PB_URL"
-[[ "$code" == "200" ]] || fail "pocketbase health code=$code"
-ok "pocketbase /api/health"
+uuid() {
+  if command -v uuidgen >/dev/null; then uuidgen | tr 'A-Z' 'a-z'; else cat /proc/sys/kernel/random/uuid; fi
+}
 
+BODY_FILE=$(mktemp)
+STATUS="" BODY=""
+# req METHOD PATH TOKEN [JSON]: sets STATUS and BODY.
+req() {
+  local args=(-sS -X "$1" -o "$BODY_FILE" -w '%{http_code}' -H "Content-Type: application/json")
+  [[ -n "$3" ]] && args+=(-H "Authorization: $3")
+  [[ -n "${4:-}" ]] && args+=(--data "$4")
+  STATUS=$(curl "${args[@]}" "$PB_URL$2")
+  BODY=$(cat "$BODY_FILE")
+}
+expect() { # expect STATUS LABEL
+  [[ "$STATUS" == "$1" ]] || fail "$2: expected HTTP $1, got $STATUS: $BODY"
+  ok "$2"
+}
+field() { jq -r "$1" <<<"$BODY"; }
+
+# --- Services -------------------------------------------------------------
+
+req GET /api/health ""
+expect 200 "pocketbase /api/health"
 curl -fsS "$PB_URL/" | grep -q '<html' || fail "pocketbase does not serve pb_public"
 ok "pocketbase serves pb_public"
-
-healthy=$(curl -fsS "$NTFY_URL/v1/health" | jq -r '.healthy') || fail "ntfy unreachable at $NTFY_URL"
-[[ "$healthy" == "true" ]] || fail "ntfy unhealthy"
+[[ "$(curl -fsS "$NTFY_URL/v1/health" | jq -r '.healthy')" == "true" ]] || fail "ntfy unhealthy"
 ok "ntfy /v1/health"
+
+# --- Setup: temporary superuser and two users -----------------------------
+
+RUN_ID="$(date +%s)$RANDOM"
+SU_EMAIL="smoke-$RUN_ID@example.test"
+SU_PASS="$(uuid)"
+USER_PASS="smoke-$(uuid)"
+SU_TOKEN="" A_ID="" B_ID=""
+
+cleanup() {
+  set +e
+  if [[ -n "$SU_TOKEN" ]]; then
+    for id in "$A_ID" "$B_ID"; do
+      [[ -n "$id" ]] && req DELETE "/api/collections/users/records/$id" "$SU_TOKEN" \
+        && [[ "$STATUS" != "204" ]] && echo "warn: could not delete user $id: $STATUS $BODY" >&2
+    done
+  fi
+  "${PB_EXEC[@]}" superuser delete "$SU_EMAIL" >/dev/null 2>&1
+  rm -f "$BODY_FILE"
+}
+trap cleanup EXIT
+
+"${PB_EXEC[@]}" superuser upsert "$SU_EMAIL" "$SU_PASS" >/dev/null
+req POST /api/collections/_superusers/auth-with-password "" "{\"identity\":\"$SU_EMAIL\",\"password\":\"$SU_PASS\"}"
+expect 200 "temporary superuser authenticated"
+SU_TOKEN=$(field .token)
+
+req POST /api/collections/users/records "" \
+  "{\"email\":\"anon-$RUN_ID@example.test\",\"password\":\"$USER_PASS\",\"passwordConfirm\":\"$USER_PASS\"}"
+expect 403 "public signup is closed"
+
+create_user() { # create_user NAME -> sets USER_ID
+  req POST /api/collections/users/records "$SU_TOKEN" \
+    "{\"email\":\"$1-$RUN_ID@example.test\",\"password\":\"$USER_PASS\",\"passwordConfirm\":\"$USER_PASS\",\"name\":\"$1\"}"
+  expect 200 "superuser creates user $1"
+  USER_ID=$(field .id)
+}
+login() { # login NAME -> sets TOKEN
+  req POST /api/collections/users/auth-with-password "" "{\"identity\":\"$1-$RUN_ID@example.test\",\"password\":\"$USER_PASS\"}"
+  expect 200 "$1 logs in"
+  TOKEN=$(field .token)
+}
+create_user a; A_ID=$USER_ID
+create_user b; B_ID=$USER_ID
+login a; A=$TOKEN
+login b; B=$TOKEN
+
+# --- Signup defaults --------------------------------------------------------
+
+req GET "/api/collections/spaces/records?sort=position" "$A"
+expect 200 "a lists spaces"
+[[ "$(field '[.items[].name] | join(",")')" == "Pro,Perso" ]] || fail "spaces: $BODY"
+ok "signup created Pro and Perso"
+A_SPACE=$(field '.items[0].id')
+
+req GET "/api/collections/projects/records?filter=(is_inbox=true)" "$A"
+[[ "$(field .totalItems)" == "2" ]] || fail "inboxes: $BODY"
+ok "signup created one inbox per space"
+A_INBOX=$(field '.items[0].id')
+
+# --- Sharing -----------------------------------------------------------------
+
+P=$(uuid)
+req POST /api/collections/projects/records "$A" "{\"id\":\"$P\",\"owner_id\":\"$A_ID\",\"name\":\"Smoke partagé\"}"
+expect 200 "a creates a project with a client-generated UUID"
+[[ "$(field .id)" == "$P" ]] || fail "project id not kept"
+
+req GET "/api/collections/projects/records/$P" "$B"
+expect 404 "b cannot see the project before sharing"
+
+req POST /api/collections/project_members/records "$A" "{\"project_id\":\"$P\",\"user_id\":\"$B_ID\",\"role\":\"member\"}"
+expect 200 "a shares the project with b"
+
+req GET "/api/collections/projects/records/$P" "$B"
+expect 200 "b sees the shared project"
+
+# --- Tasks -------------------------------------------------------------------
+
+T=$(uuid)
+req POST /api/collections/tasks/records "$A" \
+  "{\"id\":\"$T\",\"project_id\":\"$P\",\"title\":\"Acheter du pain\",\"due_date\":\"2026-12-20\",\"due_time\":\"09:00\",\"assignee_id\":\"$B_ID\"}"
+expect 200 "a creates a shared task assigned to b"
+[[ "$(field .priority)/$(field .status)/$(field .timezone)" == "4/open/Europe/Paris" ]] || fail "defaults: $BODY"
+ok "task defaults applied (P4, open, Europe/Paris)"
+
+req POST /api/collections/tasks/records "$A" "{\"project_id\":\"$P\",\"parent_id\":\"$T\",\"title\":\"Baguette\"}"
+expect 200 "a adds a subtask"
+S=$(field .id)
+
+req POST /api/collections/tasks/records "$A" "{\"project_id\":\"$P\",\"parent_id\":\"$S\",\"title\":\"x\"}"
+expect 400 "third level is rejected"
+
+req GET "/api/collections/tasks/records?filter=(project_id='$P')" "$B"
+[[ "$(field .totalItems)" == "2" ]] || fail "b shared tasks: $BODY"
+ok "b reads both shared tasks"
+
+req POST /api/collections/tasks/records "$A" "{\"project_id\":\"$A_INBOX\",\"title\":\"Privé\"}"
+expect 200 "a creates a private task"
+PRIVATE=$(field .id)
+
+req GET "/api/collections/tasks/records/$PRIVATE" "$B"
+expect 404 "b cannot read a's private task"
+req POST /api/collections/tasks/records "$B" "{\"project_id\":\"$A_INBOX\",\"title\":\"intrus\"}"
+expect 400 "b cannot create a task in a's inbox"
+req GET "/api/collections/spaces/records/$A_SPACE" "$B"
+expect 404 "b cannot read a's space"
+
+# --- Completions ---------------------------------------------------------------
+
+C='{"task_id":"'$T'","occurrence_date":"2026-12-20","completed_by":"'$B_ID'"}'
+req POST /api/collections/completions/records "$B" "$C"
+expect 200 "b completes the occurrence"
+req POST /api/collections/completions/records "$B" "$C"
+expect 400 "completing the same occurrence twice is rejected"
 
 echo "smoke: all checks passed"
