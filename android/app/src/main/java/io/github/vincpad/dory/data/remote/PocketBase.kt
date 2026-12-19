@@ -181,6 +181,7 @@ class PocketBase(
         text: String,
         now: String,
         timezone: String,
+        multiple: Boolean = false,
     ): JsonObject =
         call({
             http.post(url("/api/parse")) {
@@ -191,6 +192,7 @@ class PocketBase(
                         put("text", text)
                         put("now", now)
                         put("timezone", timezone)
+                        if (multiple) put("multiple", true)
                     }.toString(),
                 )
             }

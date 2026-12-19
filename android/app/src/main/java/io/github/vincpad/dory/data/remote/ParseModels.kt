@@ -44,3 +44,18 @@ data class DraftSubtask(
     val title: String,
     @SerialName("due_date") val dueDate: String = "",
 )
+
+/** One task of a dictated passage (POST /api/parse with "multiple": true). */
+@Serializable
+data class ParseItem(
+    val draft: Draft,
+    val warnings: List<String> = emptyList(),
+)
+
+@Serializable
+data class ParseManyResponse(
+    val status: String,
+    val provider: String = "",
+    val items: List<ParseItem> = emptyList(),
+    val error: String = "",
+)

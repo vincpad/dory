@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -43,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,7 @@ import io.github.vincpad.dory.data.local.TaskEntity
 import io.github.vincpad.dory.domain.Section
 import io.github.vincpad.dory.domain.TaskViews
 import io.github.vincpad.dory.domain.View
+import io.github.vincpad.dory.quickadd.QuickAddActivity
 import kotlinx.coroutines.launch
 
 enum class Tab(
@@ -144,8 +148,15 @@ fun HomeScreen(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { quickAdd = true }, modifier = Modifier.testTag("quick-add")) {
-                Icon(Icons.Default.Add, stringResource(R.string.quick_add))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val context = LocalContext.current
+                SmallFloatingActionButton(
+                    onClick = { context.startActivity(QuickAddActivity.intent(context, QuickAddActivity.MODE_VOICE)) },
+                    modifier = Modifier.testTag("voice-add"),
+                ) { Icon(Icons.Default.Mic, stringResource(R.string.shortcut_voice)) }
+                FloatingActionButton(onClick = { quickAdd = true }, modifier = Modifier.testTag("quick-add")) {
+                    Icon(Icons.Default.Add, stringResource(R.string.quick_add))
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },

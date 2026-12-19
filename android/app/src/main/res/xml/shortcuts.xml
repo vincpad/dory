@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_voice">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.vincpad.dory"
+            android:targetClass="io.github.vincpad.dory.quickadd.QuickAddActivity">
+            <extra android:name="mode" android:value="voice" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="text"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_text">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.vincpad.dory"
+            android:targetClass="io.github.vincpad.dory.quickadd.QuickAddActivity">
+            <extra android:name="mode" android:value="text" />
+        </intent>
+    </shortcut>
+</shortcuts>

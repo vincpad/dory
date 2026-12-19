@@ -66,4 +66,25 @@
     <string name="exact_alarm_banner">Autorisez les alarmes exactes pour que les rappels sonnent à l\'heure.</string>
     <string name="exact_alarm_button">Autoriser</string>
     <string name="notifications_banner">Autorisez les notifications pour recevoir les rappels.</string>
+    <!-- Voice / quick-add dialog -->
+    <string name="voice_listening">Je vous écoute…</string>
+    <string name="voice_paused">En pause</string>
+    <string name="voice_pause">Mettre en pause</string>
+    <string name="voice_resume">Reprendre la dictée</string>
+    <string name="voice_remove">Retirer</string>
+    <string name="voice_to_parse">Analyse impossible : sera enregistrée telle quelle, à analyser plus tard</string>
+    <string name="parse_simulated">Analyse simulée (serveur de développement, provider « fake »).</string>
+    <string name="quick_add_login_first">Connectez-vous d\'abord à Dory.</string>
+    <string name="shortcut_voice">Dicter des tâches</string>
+    <string name="shortcut_text">Écrire une tâche</string>
+    <plurals name="voice_save">
+        <item quantity="one">Enregistrer %d tâche</item>
+        <item quantity="many">Enregistrer %d tâches</item>
+        <item quantity="other">Enregistrer %d tâches</item>
+    </plurals>
+    <plurals name="quick_add_saved">
+        <item quantity="one">%d tâche ajoutée</item>
+        <item quantity="many">%d tâches ajoutées</item>
+        <item quantity="other">%d tâches ajoutées</item>
+    </plurals>
 </resources>

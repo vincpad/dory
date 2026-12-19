@@ -78,7 +78,7 @@ fun QuickAddSheet(
                     for (sub in d.subtasks) Text("☐ ${sub.title}", style = MaterialTheme.typography.bodyMedium)
                     if (s.simulated) {
                         Text(
-                            "Analyse simulée (serveur de développement, provider « fake »).",
+                            stringResource(R.string.parse_simulated),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
