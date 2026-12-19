@@ -106,6 +106,7 @@ class HomeViewModel
         private val scheduler: SyncScheduler,
         workManager: WorkManager,
         clock: Clock,
+        val reminders: io.github.vincpad.dory.notify.ReminderScheduler,
     ) : ViewModel() {
         private val refs = db.refs()
 

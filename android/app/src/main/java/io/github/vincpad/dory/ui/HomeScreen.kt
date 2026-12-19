@@ -107,6 +107,7 @@ fun HomeScreen(
                         }
                     },
                 )
+                PermissionBanners(vm.reminders)
                 Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = state.spaceFilter.isEmpty(),

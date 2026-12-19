@@ -39,6 +39,7 @@ class SessionStore
             val userName = stringPreferencesKey("user_name")
             val deviceId = stringPreferencesKey("device_id")
             val spaceFilter = stringPreferencesKey("space_filter")
+            val deviceUser = stringPreferencesKey("device_registered_for")
         }
 
         /** Last known session, for the HTTP client (read on every request). */
@@ -79,6 +80,12 @@ class SessionStore
 
         suspend fun setSpaceFilter(spaceId: String) {
             context.sessionStore.edit { it[Keys.spaceFilter] = spaceId }
+        }
+
+        suspend fun deviceRegistered(userId: String) = context.sessionStore.data.first()[Keys.deviceUser] == userId
+
+        suspend fun setDeviceRegistered(userId: String) {
+            context.sessionStore.edit { it[Keys.deviceUser] = userId }
         }
 
         /** Stable id of this installation, sent with completions. */

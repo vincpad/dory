@@ -21,6 +21,7 @@ class AuthRepository
         private val db: AppDatabase,
         private val scheduler: SyncScheduler,
         private val workManager: dagger.Lazy<WorkManager>,
+        private val devices: DeviceRepository,
     ) {
         val sessions = session.session
 
@@ -35,6 +36,7 @@ class AuthRepository
             val previous = session.load()
             if (previous.userId.isNotEmpty() && previous.userId != auth.record.id) clearLocalData()
             session.save(Session(url, auth.token, auth.record.id, auth.record.name.ifEmpty { auth.record.email }))
+            devices.register()
             scheduler.schedulePeriodic()
             scheduler.syncNow()
         }
@@ -52,6 +54,7 @@ class AuthRepository
             } catch (e: ApiException) {
                 if (e.unauthorized || e.notFound) session.clearToken()
             }
+            devices.register()
             scheduler.schedulePeriodic()
             scheduler.syncNow()
         }

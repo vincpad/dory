@@ -12,6 +12,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deleted_at = ''")
     fun observeAll(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks WHERE deleted_at = ''")
+    suspend fun all(): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: String): TaskEntity?
 
@@ -71,6 +74,15 @@ interface ReferenceDao {
     @Upsert suspend fun upsertReminders(items: List<ReminderEntity>)
 
     @Upsert suspend fun upsertReminder(item: ReminderEntity)
+
+    @Query("SELECT * FROM reminders WHERE deleted_at = ''")
+    fun observeReminders(): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE deleted_at = ''")
+    suspend fun reminders(): List<ReminderEntity>
+
+    @Query("SELECT * FROM spaces WHERE deleted_at = '' ORDER BY position")
+    suspend fun spaces(): List<SpaceEntity>
 
     @Upsert suspend fun upsertCompletions(items: List<CompletionEntity>)
 

@@ -55,4 +55,15 @@
     <string name="analyzing">Analyse…</string>
     <string name="saved_offline">Hors connexion : tâche enregistrée, elle sera analysée plus tard.</string>
     <string name="saved">« %1$s » ajoutée.</string>
+
+    <!-- Notifications -->
+    <string name="channel_reminders">Rappels · %1$s</string>
+    <string name="channel_reminders_default">Rappels</string>
+    <string name="channel_sharing">Partage</string>
+    <string name="action_done">Fait</string>
+    <string name="action_snooze">+1 h</string>
+    <string name="action_tomorrow">Demain</string>
+    <string name="exact_alarm_banner">Autorisez les alarmes exactes pour que les rappels sonnent à l\'heure.</string>
+    <string name="exact_alarm_button">Autoriser</string>
+    <string name="notifications_banner">Autorisez les notifications pour recevoir les rappels.</string>
 </resources>
