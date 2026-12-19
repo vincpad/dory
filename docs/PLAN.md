@@ -48,7 +48,7 @@ Choix et limites de la phase : `docs/decisions/0002-web.md`.
 - [x] Web : champ d'ajout rapide, bouton micro (Web Speech API, `fr-FR`), aperçu en chips modifiables avant enregistrement
 - [x] `make eval-parse` (manuel)
 
-Décisions : `docs/decisions/0003-langage-naturel.md`. Reste à faire : ton passage de `make eval-parse` (objectif ≥ 90 %) avant la phase 4.
+Décisions : `docs/decisions/0003-langage-naturel.md`. `make eval-parse` (2026-12-19, `gemini-3.5-flash-lite`, récurrence structurée) : 47/48 (97,9 %) ; après correction de la première occurrence, 14/14 sur les cas de récurrence.
 
 **Vérification** : `make test-server` (validation, repli, provider fake) ; `make e2e` (ajout rapide avec provider fake) ; je lance moi-même `make eval-parse` et on vise ≥ 90 % de cas corrects avant de passer à la suite.
 
