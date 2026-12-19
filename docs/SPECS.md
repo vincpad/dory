@@ -89,10 +89,14 @@ Schéma de sortie attendu :
   "space": "perso",
   "project": "Maison",
   "labels": ["téléphone"],
-  "recurrence": { "rrule": null, "mode": null },
+  "recurrence": { "freq": "WEEKLY", "interval": null, "by_day": ["TU"], "nth": null,
+                  "by_month_day": [], "by_set_pos": null, "by_month": [],
+                  "count": null, "until": null, "mode": "fixed" },
   "reminders": [{ "offset_minutes": -15 }]
 }
 ```
+
+La récurrence est décrite par des champs (fréquence, intervalle, jours, rang, jours du mois…) et non par une chaîne RRULE : les valeurs énumérées et les entiers du schéma empêchent le modèle d'écrire une règle mal formée. Le serveur construit la RRULE à partir de ces champs, la valide, puis la renvoie aux clients dans le brouillon (`rrule`, `recurrence_mode`). Voir `docs/decisions/0003-langage-naturel.md`.
 
 Pour une phrase qui énumère des éléments (« préparer la valise : passeport, chargeur, maillot »), le JSON contient en plus un tableau `subtasks` de titres, avec une échéance facultative pour chacun.
 

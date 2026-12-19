@@ -77,11 +77,6 @@ type Result struct {
 	Model string `json:"-"`
 }
 
-type Recurrence struct {
-	RRule *string `json:"rrule"`
-	Mode  *string `json:"mode"`
-}
-
 type Reminder struct {
 	OffsetMinutes int `json:"offset_minutes"`
 }

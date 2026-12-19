@@ -118,24 +118,77 @@ func TestValidateLabelsPriorityTitle(t *testing.T) {
 
 func TestValidateRecurrence(t *testing.T) {
 	req := fixtureRequest(t, "x")
-	d, _ := Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("RRULE:freq=weekly;byday=MO")}}, req)
+	d, _ := Validate(&Result{Title: "x", Recurrence: Recurrence{Freq: ptr("weekly"), ByDay: []string{"mo"}}}, req)
 	if d.RRule != "FREQ=WEEKLY;BYDAY=MO" || d.RecurrenceMode != "fixed" {
-		t.Fatalf("normalized rrule: %+v", d)
+		t.Fatalf("rrule built from fields: %+v", d)
 	}
 	if d.DueDate != "2026-12-21" {
 		t.Fatalf("missing due date = first occurrence, got %q", d.DueDate)
 	}
-	d, w := Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("FREQ=SOMETIMES"), Mode: ptr("fixed")}}, req)
+	d, w := Validate(&Result{Title: "x", Recurrence: Recurrence{Freq: ptr("SOMETIMES"), Mode: ptr("fixed")}}, req)
 	if d.RRule != "" || d.RecurrenceMode != "" || len(w) != 1 {
-		t.Fatalf("invalid rrule must be dropped: %+v %v", d, w)
+		t.Fatalf("invalid recurrence must be dropped: %+v %v", d, w)
 	}
-	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("FREQ=DAILY;INTERVAL=3"), Mode: ptr("after_completion")}}, req)
-	if d.RecurrenceMode != "after_completion" || d.DueDate != "2026-12-19" {
+	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{Freq: ptr("DAILY"), Interval: ptr(3), Mode: ptr("after_completion")}}, req)
+	if d.RRule != "FREQ=DAILY;INTERVAL=3" || d.RecurrenceMode != "after_completion" || d.DueDate != "2026-12-19" {
 		t.Fatalf("after completion: %+v", d)
 	}
-	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{RRule: ptr("DTSTART:20200101T000000Z;FREQ=YEARLY")}}, req)
-	if d.RRule != "FREQ=YEARLY" {
-		t.Fatalf("DTSTART must be stripped: %q", d.RRule)
+	// A mode without frequency is not a recurrence.
+	d, _ = Validate(&Result{Title: "x", Recurrence: Recurrence{Mode: ptr("fixed")}}, req)
+	if d.RRule != "" || d.RecurrenceMode != "" {
+		t.Fatalf("mode alone: %+v", d)
+	}
+}
+
+func TestRecurrenceRRule(t *testing.T) {
+	cases := []struct {
+		rec  Recurrence
+		want string
+	}{
+		{Recurrence{Freq: ptr("DAILY")}, "FREQ=DAILY"},
+		{Recurrence{Freq: ptr("DAILY"), Interval: ptr(1)}, "FREQ=DAILY"},
+		{Recurrence{Freq: ptr("WEEKLY"), Interval: ptr(2), ByDay: []string{"TU"}}, "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"},
+		{Recurrence{Freq: ptr("MONTHLY"), ByDay: []string{"MO"}, Nth: ptr(1)}, "FREQ=MONTHLY;BYDAY=1MO"},
+		{Recurrence{Freq: ptr("MONTHLY"), ByDay: []string{"FR"}, Nth: ptr(-1)}, "FREQ=MONTHLY;BYDAY=-1FR"},
+		{Recurrence{Freq: ptr("MONTHLY"), ByMonthDay: []int{-1}}, "FREQ=MONTHLY;BYMONTHDAY=-1"},
+		{Recurrence{Freq: ptr("MONTHLY"), ByMonthDay: []int{28, 29, 30}, BySetPos: ptr(-1)}, "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1"},
+		{Recurrence{Freq: ptr("YEARLY"), ByMonth: []int{3}, ByMonthDay: []int{3}}, "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=3"},
+		{Recurrence{Freq: ptr("WEEKLY"), ByDay: []string{"SA"}, Count: ptr(5)}, "FREQ=WEEKLY;BYDAY=SA;COUNT=5"},
+		{Recurrence{Freq: ptr("DAILY"), Until: ptr("2027-01-31")}, "FREQ=DAILY;UNTIL=20270131"},
+		{Recurrence{}, ""},
+	}
+	for _, c := range cases {
+		got, err := c.rec.RRule()
+		if err != nil || got != c.want {
+			t.Errorf("%+v -> %q %v, want %q", c.rec, got, err, c.want)
+		}
+		// Round trip.
+		if c.want != "" {
+			back, err := RecurrenceFromRRule(c.want, "")
+			if err != nil {
+				t.Errorf("parse %q: %v", c.want, err)
+			} else if again, _ := back.RRule(); again != c.want {
+				t.Errorf("round trip %q -> %q", c.want, again)
+			}
+		}
+	}
+
+	invalid := []Recurrence{
+		// The value the LLM produced with the string format.
+		{Freq: ptr("MONTHLY"), ByMonthDay: []int{-1000}},
+		{Freq: ptr("HOURLY")},
+		{Freq: ptr("WEEKLY"), ByDay: []string{"XX"}},
+		{Freq: ptr("WEEKLY"), ByDay: []string{"MO"}, Nth: ptr(1)}, // rank needs MONTHLY/YEARLY
+		{Freq: ptr("MONTHLY"), ByDay: []string{"MO"}, Nth: ptr(9)},
+		{Freq: ptr("DAILY"), Interval: ptr(0)},
+		{Freq: ptr("YEARLY"), ByMonth: []int{13}},
+		{Freq: ptr("DAILY"), Count: ptr(3), Until: ptr("2027-01-01")},
+		{Freq: ptr("DAILY"), Until: ptr("demain")},
+	}
+	for _, r := range invalid {
+		if got, err := r.RRule(); err == nil {
+			t.Errorf("%+v accepted as %q", r, got)
+		}
 	}
 }
 

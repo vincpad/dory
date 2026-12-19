@@ -85,12 +85,26 @@ var responseSchema = map[string]any{
 		"space":    map[string]any{"type": "STRING", "nullable": true},
 		"project":  map[string]any{"type": "STRING", "nullable": true},
 		"labels":   map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+		// Structured instead of a free RRULE string: enums and integers stop
+		// the model from appending text to the rule.
 		"recurrence": map[string]any{
 			"type": "OBJECT",
 			"properties": map[string]any{
-				"rrule": map[string]any{"type": "STRING", "nullable": true},
-				"mode":  map[string]any{"type": "STRING", "nullable": true, "enum": []string{modeFixed, modeAfter}},
+				"freq":     map[string]any{"type": "STRING", "nullable": true, "enum": freqs},
+				"interval": map[string]any{"type": "INTEGER", "nullable": true},
+				"by_day": map[string]any{
+					"type": "ARRAY", "items": map[string]any{"type": "STRING", "enum": weekdays},
+				},
+				"nth":          map[string]any{"type": "INTEGER", "nullable": true, "description": "1 = first, -1 = last weekday of the month"},
+				"by_month_day": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "INTEGER"}},
+				"by_set_pos":   map[string]any{"type": "INTEGER", "nullable": true},
+				"by_month":     map[string]any{"type": "ARRAY", "items": map[string]any{"type": "INTEGER"}},
+				"count":        map[string]any{"type": "INTEGER", "nullable": true},
+				"until":        map[string]any{"type": "STRING", "nullable": true, "description": "YYYY-MM-DD"},
+				"mode":         map[string]any{"type": "STRING", "nullable": true, "enum": []string{modeFixed, modeAfter}},
 			},
+			"propertyOrdering": []string{"freq", "interval", "by_day", "nth", "by_month_day", "by_set_pos",
+				"by_month", "count", "until", "mode"},
 		},
 		"reminders": map[string]any{
 			"type": "ARRAY",

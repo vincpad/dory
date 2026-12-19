@@ -88,11 +88,15 @@ func Validate(res *Result, req Request) (*Draft, []string) {
 		}
 	}
 
-	// Recurrence.
-	if res.Recurrence.RRule != nil && strings.TrimSpace(*res.Recurrence.RRule) != "" {
-		rule := normalizeRRule(*res.Recurrence.RRule)
-		if r, err := parseRRule(rule, today); err != nil {
-			warn("récurrence invalide ignorée : %q", *res.Recurrence.RRule)
+	// Recurrence: built from structured fields, then checked by rrule-go.
+	if res.Recurrence.IsSet() {
+		rule, err := res.Recurrence.RRule()
+		var r *rrule.RRule
+		if err == nil {
+			r, err = parseRRule(rule, today)
+		}
+		if err != nil {
+			warn("récurrence invalide ignorée : %v", err)
 		} else {
 			d.RRule = rule
 			d.RecurrenceMode = modeFixed

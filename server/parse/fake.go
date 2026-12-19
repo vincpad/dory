@@ -71,16 +71,17 @@ func (Fake) Parse(ctx context.Context, req Request) (*Result, error) {
 	// Recurrence.
 	switch {
 	case strings.Contains(lower, "tous les jours"):
-		rule := "FREQ=DAILY"
-		res.Recurrence.RRule = &rule
+		freq := "DAILY"
+		res.Recurrence.Freq = &freq
 		setDate(today)
 		remove("tous les jours")
 	default:
 		for i, day := range frenchDays {
 			phrase := "tous les " + day + "s"
 			if strings.Contains(lower, phrase) {
-				rule := "FREQ=WEEKLY;BYDAY=" + rruleByDays[i]
-				res.Recurrence.RRule = &rule
+				freq := "WEEKLY"
+				res.Recurrence.Freq = &freq
+				res.Recurrence.ByDay = []string{rruleByDays[i]}
 				setDate(nextWeekday(today, time.Weekday(i), true))
 				remove(phrase)
 			}

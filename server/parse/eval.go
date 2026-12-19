@@ -208,12 +208,21 @@ func PerfectResult(e Expected) *Result {
 		r.Project = e.Project
 	}
 	r.Labels = e.Labels
+	rule := ""
 	if e.RRule != nil {
-		r.Recurrence.RRule = e.RRule
+		rule = *e.RRule
 	} else if len(e.RRuleAny) > 0 {
-		r.Recurrence.RRule = &e.RRuleAny[0]
+		rule = e.RRuleAny[0]
 	}
-	r.Recurrence.Mode = e.RecurrenceMode
+	mode := ""
+	if e.RecurrenceMode != nil {
+		mode = *e.RecurrenceMode
+	}
+	rec, err := RecurrenceFromRRule(rule, mode)
+	if err != nil {
+		panic(fmt.Sprintf("fixture rrule %q: %v", rule, err))
+	}
+	r.Recurrence = rec
 	for _, m := range e.Reminders {
 		r.Reminders = append(r.Reminders, Reminder{OffsetMinutes: m})
 	}

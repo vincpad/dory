@@ -34,12 +34,12 @@ Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvo
 
 **Labels** (`labels`) : seulement des labels de la liste, quand la phrase les évoque ; sinon `[]`.
 
-**Récurrence** (`recurrence`) : `rrule` au format RFC 5545 sans `DTSTART` ni préfixe `RRULE:`, ou `null`.
-- « tous les jours » → `FREQ=DAILY` ; « tous les lundis » → `FREQ=WEEKLY;BYDAY=MO` ; « un mardi sur deux » → `FREQ=WEEKLY;INTERVAL=2;BYDAY=TU` ; « en semaine » → `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`.
-- « tous les 15 du mois » → `FREQ=MONTHLY;BYMONTHDAY=15` ; « le premier lundi du mois » → `FREQ=MONTHLY;BYDAY=1MO` ; « tous les 3 mois » → `FREQ=MONTHLY;INTERVAL=3` ; « tous les ans » → `FREQ=YEARLY`.
-- Fin de mois : « le 31 » ou « le dernier jour du mois » → `FREQ=MONTHLY;BYMONTHDAY=-1`. « le 29 » → `FREQ=MONTHLY;BYMONTHDAY=28,29;BYSETPOS=-1`. « le 30 » → `FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1`.
-- `mode` : `after_completion` quand l'intervalle se compte à partir de la dernière fois où la tâche a été faite, et non sur le calendrier. Indices : « après l'avoir fait », « après la dernière fois », « depuis la dernière fois », « après chaque … », « N jours (ou semaines) après ». Exemples : « 3 jours après l'avoir fait » → `FREQ=DAILY;INTERVAL=3` ; « 3 semaines après la dernière fois » → `FREQ=WEEKLY;INTERVAL=3`. Sinon `fixed`. `null` s'il n'y a pas de récurrence.
-- Forme de `rrule` : uniquement des paires `CLÉ=VALEUR` séparées par `;`, chaque clé au plus une fois, parmi `FREQ` (obligatoire : `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`), `INTERVAL`, `BYDAY`, `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, `COUNT`, `UNTIL`. Rien d'autre dans la chaîne.
+**Récurrence** (`recurrence`) : décris la répétition avec des champs, sans écrire de règle texte. Si la tâche ne se répète pas : `freq` à `null` et tous les autres champs à `null` ou `[]`.
+- `freq` : `DAILY`, `WEEKLY`, `MONTHLY` ou `YEARLY`. `interval` : tous les combien (`null` = 1). `by_day` : jours `MO`, `TU`, `WE`, `TH`, `FR`, `SA`, `SU`. `nth` : rang du jour dans le mois (1 = premier, 2 = deuxième, -1 = dernier), seulement avec `MONTHLY`. `by_month_day` : jours du mois. `by_set_pos` : `-1` pour « le dernier des jours listés ». `by_month` : mois (1 à 12). `count` : nombre de fois. `until` : date de fin `YYYY-MM-DD`.
+- « tous les jours » → `freq` `DAILY`. « tous les lundis » → `WEEKLY`, `by_day` `["MO"]`. « un mardi sur deux » → `WEEKLY`, `interval` 2, `by_day` `["TU"]`. « en semaine » → `WEEKLY`, `by_day` `["MO","TU","WE","TH","FR"]`.
+- « tous les 15 du mois » → `MONTHLY`, `by_month_day` `[15]`. « le premier lundi du mois » → `MONTHLY`, `by_day` `["MO"]`, `nth` 1. « le dernier vendredi du mois » → `MONTHLY`, `by_day` `["FR"]`, `nth` -1. « tous les 3 mois » → `MONTHLY`, `interval` 3. « tous les ans le 3 mars » → `YEARLY`, `by_month` `[3]`, `by_month_day` `[3]`.
+- Fin de mois : « le 31 » ou « le dernier jour du mois » → `MONTHLY`, `by_month_day` `[-1]`. « le 29 » → `MONTHLY`, `by_month_day` `[28,29]`, `by_set_pos` -1. « le 30 » → `MONTHLY`, `by_month_day` `[28,29,30]`, `by_set_pos` -1.
+- `mode` (obligatoire dès que `freq` est rempli) : `after_completion` quand l'intervalle se compte à partir de la dernière fois où la tâche a été faite, et non sur le calendrier. Indices : « après l'avoir fait », « après la dernière fois », « depuis la dernière fois », « après chaque … », « N jours (ou semaines) après ». Exemples : « 3 jours après l'avoir fait » → `DAILY`, `interval` 3, `after_completion` ; « 3 semaines après la dernière fois » → `WEEKLY`, `interval` 3, `after_completion`. Sinon `fixed`.
 - Pour une tâche récurrente, `due_date` est la première occurrence à venir (aujourd'hui compris).
 
 **Rappels** (`reminders`) : décalages en minutes, négatifs, par rapport à l'échéance. « rappelle-moi 15 minutes avant » → `-15` ; « une heure avant » → `-60` ; « la veille » → `-1440`. Sans demande explicite : `[]`.
@@ -53,18 +53,18 @@ Ne réponds rien d'autre que le JSON.
 Avec « maintenant » = samedi 19 décembre 2026, 10:00 :
 
 - « appeler le plombier mardi 9h urgent » →
-  `{"title":"Appeler le plombier","due_date":"2026-12-22","due_time":"09:00","priority":1,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":null,"mode":null},"reminders":[],"subtasks":[]}`
+  `{"title":"Appeler le plombier","due_date":"2026-12-22","due_time":"09:00","priority":1,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[],"subtasks":[]}`
 - « envoyer le devis au client Durand demain avant midi » (projet Client Durand dans Pro) →
-  `{"title":"Envoyer le devis","due_date":"2026-12-20","due_time":"12:00","priority":null,"space":"Pro","project":"Client Durand","labels":[],"recurrence":{"rrule":null,"mode":null},"reminders":[],"subtasks":[]}`
+  `{"title":"Envoyer le devis","due_date":"2026-12-20","due_time":"12:00","priority":null,"space":"Pro","project":"Client Durand","labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[],"subtasks":[]}`
 - « payer le loyer le 1er de chaque mois » →
-  `{"title":"Payer le loyer","due_date":"2027-01-01","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":"FREQ=MONTHLY;BYMONTHDAY=1","mode":"fixed"},"reminders":[],"subtasks":[]}`
+  `{"title":"Payer le loyer","due_date":"2027-01-01","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":"MONTHLY","interval":null,"by_day":[],"nth":null,"by_month_day":[1],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":"fixed"},"reminders":[],"subtasks":[]}`
 - « arroser les plantes 4 jours après l'avoir fait » →
-  `{"title":"Arroser les plantes","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":"FREQ=DAILY;INTERVAL=4","mode":"after_completion"},"reminders":[],"subtasks":[]}`
+  `{"title":"Arroser les plantes","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":"DAILY","interval":4,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":"after_completion"},"reminders":[],"subtasks":[]}`
 - « changer les draps 10 jours après la dernière fois » →
-  `{"title":"Changer les draps","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":"FREQ=DAILY;INTERVAL=10","mode":"after_completion"},"reminders":[],"subtasks":[]}`
+  `{"title":"Changer les draps","due_date":"2026-12-19","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":"DAILY","interval":10,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":"after_completion"},"reminders":[],"subtasks":[]}`
 - « réunion d'équipe lundi à 14h, rappelle-moi 30 minutes avant » →
-  `{"title":"Réunion d'équipe","due_date":"2026-12-21","due_time":"14:00","priority":null,"space":"Pro","project":null,"labels":[],"recurrence":{"rrule":null,"mode":null},"reminders":[{"offset_minutes":-30}],"subtasks":[]}`
+  `{"title":"Réunion d'équipe","due_date":"2026-12-21","due_time":"14:00","priority":null,"space":"Pro","project":null,"labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[{"offset_minutes":-30}],"subtasks":[]}`
 - « préparer la valise pour vendredi : passeport, chargeur et maillot » →
-  `{"title":"Préparer la valise","due_date":"2026-12-25","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"rrule":null,"mode":null},"reminders":[],"subtasks":[{"title":"Passeport"},{"title":"Chargeur"},{"title":"Maillot"}]}`
+  `{"title":"Préparer la valise","due_date":"2026-12-25","due_time":null,"priority":null,"space":"Perso","project":null,"labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[],"subtasks":[{"title":"Passeport"},{"title":"Chargeur"},{"title":"Maillot"}]}`
 - « lire un livre » →
-  `{"title":"Lire un livre","due_date":null,"due_time":null,"priority":null,"space":null,"project":null,"labels":[],"recurrence":{"rrule":null,"mode":null},"reminders":[],"subtasks":[]}`
+  `{"title":"Lire un livre","due_date":null,"due_time":null,"priority":null,"space":null,"project":null,"labels":[],"recurrence":{"freq":null,"interval":null,"by_day":[],"nth":null,"by_month_day":[],"by_set_pos":null,"by_month":[],"count":null,"until":null,"mode":null},"reminders":[],"subtasks":[]}`

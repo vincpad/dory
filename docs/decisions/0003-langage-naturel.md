@@ -6,6 +6,10 @@ Date : 2026-12-19 · Phase 3 · Statut : adopté, en attente du passage de `make
 
 `gemini-3.5-flash-lite` par défaut (`GEMINI_MODEL`). Vérifié le 2026-12-19 sur la documentation officielle : modèle stable, présent dans l'offre gratuite, sorties structurées prises en charge. Les limites de débit de l'offre gratuite ne sont pas publiées pour ce modèle : elles se consultent dans le tableau de bord AI Studio. Sur l'offre gratuite, Google peut utiliser les requêtes pour améliorer ses produits (déjà accepté dans `docs/SPECS.md` § Décisions).
 
+## Récurrence structurée (écart avec le schéma initial des specs)
+
+Avec une chaîne `rrule` libre, `gemini-3.5-flash-lite` produisait environ 1 récurrence sur 3 mal formée lors de `eval-parse` : son raisonnement écrit dans la chaîne (`BYDAY=1MO_OR_SIMILAR_…_WAIT_LET_ME_CHECK…`), `BYMONTHDAY=-1000`, `MODE=FIXED` glissé dans la règle. Le LLM remplit donc maintenant des champs typés (`freq`, `interval`, `by_day`, `nth`, `by_month_day`, `by_set_pos`, `by_month`, `count`, `until`, `mode`), dont les énumérations et les entiers sont imposés par le schéma de réponse. Le serveur construit la RRULE (`server/parse/recurrence.go`), applique sa grammaire stricte, puis `rrule-go`. Les clients reçoivent toujours une RRULE dans le brouillon : rien ne change pour le web ni pour Android. `docs/SPECS.md` est mis à jour.
+
 ## Pannes du modèle
 
 L'offre gratuite renvoie souvent « high demand » (HTTP 503) : environ 1 appel sur 5 lors du premier `eval-parse`. Le provider réessaie une fois le même modèle après 1,5 s, puis passe au modèle de secours (`GEMINI_FALLBACK_MODEL`, `gemini-3.1-flash-lite` par défaut, `none` pour le désactiver). En cas de quota dépassé (429), il passe directement au modèle de secours, car les quotas gratuits sont comptés par modèle. Les autres erreurs 4xx (mauvaise configuration) ne déclenchent ni nouvelle tentative ni secours. Chaque appel est limité à 8 s, le tout à 25 s ; au-delà, le repli `to_parse` s'applique. La disponibilité gratuite de `gemini-3.1-flash-lite` vient d'un résumé de la page de tarifs, pas d'une lecture mot à mot : à vérifier si le secours échoue.
