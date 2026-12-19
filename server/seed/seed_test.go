@@ -51,6 +51,16 @@ func TestSeedIsCompleteAndIdempotent(t *testing.T) {
 		t.Error("expected subtasks")
 	}
 
+	// Positions must be valid fractional index keys: "a" + one base-62 digit
+	// (shared/fixtures/fractional_index.json rejects e.g. "a10").
+	tasks, _ := app.FindRecordsByFilter("tasks", "", "", 0, 0)
+	for _, task := range tasks {
+		p := task.GetString("position")
+		if len(p) != 2 || p[0] != 'a' {
+			t.Errorf("invalid position key %q", p)
+		}
+	}
+
 	out.Reset()
 	if err := seed.Run(app, now, seed.DefaultPassword, &out); err != nil {
 		t.Fatal(err)

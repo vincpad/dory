@@ -225,7 +225,7 @@ func (s *seeder) task(project *core.Record, t task) *core.Record {
 		"rrule":      t.rrule,
 		"catch_up":   t.catchUp,
 		"raw_input":  t.raw,
-		"position":   fmt.Sprintf("a%d", s.pos),
+		"position":   positionKey(s.pos),
 		"status":     t.status,
 	}
 	if t.mode != "" {
@@ -242,6 +242,16 @@ func (s *seeder) task(project *core.Record, t task) *core.Record {
 		data["completed_at"] = s.today
 	}
 	return s.save("tasks", data)
+}
+
+// positionKey returns the i-th fractional index key of a list ("a0".."a9",
+// "aA".."az"): valid keys for the web and Android ordering (base-62 digits).
+func positionKey(i int) string {
+	const digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	if i < 0 || i >= len(digits) {
+		panic("seed: too many positions")
+	}
+	return "a" + string(digits[i])
 }
 
 // Date helpers, in local calendar days.
