@@ -42,6 +42,7 @@
 	},
 	"dependencies": {
 		"fractional-indexing": "^4.0.0",
-		"pocketbase": "0.29.0"
+		"pocketbase": "0.29.0",
+		"rrule": "^2.8.1"
 	}
 }

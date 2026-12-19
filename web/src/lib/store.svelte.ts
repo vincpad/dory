@@ -21,6 +21,24 @@ import type { Draft } from './parse';
 import { DEFAULT_PREFS, type ViewContext } from './views';
 
 const SPACE_FILTER_KEY = 'todo.spaceFilter';
+const DEVICE_KEY = 'todo.deviceId';
+
+/** Stable id of this browser, recorded with completions. */
+function deviceId(): string {
+	let id = localStorage.getItem(DEVICE_KEY);
+	if (!id) {
+		id = `web-${uuid()}`;
+		localStorage.setItem(DEVICE_KEY, id);
+	}
+	return id;
+}
+
+export interface CompleteResponse {
+	task: Task;
+	duplicate: boolean;
+	advanced: boolean;
+	done: boolean;
+}
 const live = 'deleted_at = ""';
 
 type WithId = { id: string; deleted_at?: string };
@@ -350,14 +368,30 @@ class AppStore {
 			await this.updateTask(task.id, { status: 'open', completed_at: '' });
 			return;
 		}
-		const completedAt = new Date().toISOString();
 		if (withSubtasks) {
 			const open = this.children(task.id).filter((c) => c.status !== 'done');
-			await Promise.all(
-				open.map((c) => this.updateTask(c.id, { status: 'done', completed_at: completedAt }))
-			);
+			await Promise.all(open.map((c) => this.completeTask(c)));
 		}
-		await this.updateTask(task.id, { status: 'done', completed_at: completedAt });
+		await this.completeTask(task);
+	}
+
+	/**
+	 * Server-side completion (POST /api/tasks/{id}/complete): records the
+	 * occurrence, moves a recurring task to its next occurrence and unchecks
+	 * its subtasks, or marks a one-off task done. Idempotent.
+	 */
+	async completeTask(task: Task): Promise<CompleteResponse> {
+		const res = await pb.send<CompleteResponse>(`/api/tasks/${task.id}/complete`, {
+			method: 'POST',
+			body: { occurrence_date: task.due_date, device_id: deviceId() }
+		});
+		this.#apply(res.task);
+		if (res.advanced) {
+			for (const child of this.children(task.id)) {
+				if (child.status === 'done') this.#apply({ ...child, status: 'open', completed_at: '' });
+			}
+		}
+		return res;
 	}
 
 	/** Soft delete (sync-friendly), subtasks included. */

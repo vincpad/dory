@@ -5,6 +5,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 	"time"
 	// Embed the IANA database so timezone validation works on any image.
 	_ "time/tzdata"
@@ -14,6 +15,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"github.com/todo-kickoff/server/clock"
+	"github.com/todo-kickoff/server/recurrence"
 )
 
 // Default data created for every new user.
@@ -200,6 +202,18 @@ func (h *hooks) validateTask(e *core.RecordEvent) error {
 			errs["due_time"] = validation.NewError("invalid_time", "Heure invalide.")
 		} else if dueDate == "" {
 			errs["due_time"] = validation.NewError("time_without_date", "Une heure demande une date.")
+		}
+	}
+	if rule := strings.ToUpper(strings.TrimSpace(r.GetString("rrule"))); rule != "" {
+		r.Set("rrule", rule)
+		if err := recurrence.CheckSyntax(rule); err != nil {
+			errs["rrule"] = validation.NewError("invalid_rrule", "Règle de récurrence invalide.")
+		} else if r.GetString("due_date") == "" {
+			// A series needs an anchor: its first occurrence from today.
+			if loc, err := time.LoadLocation(r.GetString("timezone")); err == nil {
+				first, _ := recurrence.FirstOccurrence(rule, h.clock.Now().In(loc).Format(time.DateOnly))
+				r.Set("due_date", first)
+			}
 		}
 	}
 	if err := validateParent(e.App, r); err != nil {

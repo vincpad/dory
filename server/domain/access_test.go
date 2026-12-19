@@ -176,6 +176,11 @@ func TestTasksAccess(t *testing.T) {
 			`{"project_id":"`+aliceInbox+`","title":"x","due_time":"09:00"}`, http.StatusBadRequest, "time_without_date"),
 		sc("impossible date", http.MethodPost, api+"tasks/records", fx.aliceToken,
 			`{"project_id":"`+aliceInbox+`","title":"x","due_date":"2026-02-30"}`, http.StatusBadRequest, "invalid_date"),
+		sc("invalid rrule", http.MethodPost, api+"tasks/records", fx.aliceToken,
+			`{"project_id":"`+aliceInbox+`","title":"x","rrule":"FREQ=WEEKLY;FREQ=DAILY"}`, http.StatusBadRequest, "invalid_rrule"),
+		sc("recurring task without date starts at its first occurrence", http.MethodPost, api+"tasks/records", fx.aliceToken,
+			`{"project_id":"`+aliceInbox+`","title":"x","rrule":"freq=monthly;bymonthday=-1"}`, http.StatusOK,
+			`"rrule":"FREQ=MONTHLY;BYMONTHDAY=-1"`, `"due_date":"2026-12-31"`),
 		sc("priority out of range", http.MethodPost, api+"tasks/records", fx.aliceToken,
 			`{"project_id":"`+aliceInbox+`","title":"x","priority":5}`, http.StatusBadRequest),
 	})

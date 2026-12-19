@@ -57,8 +57,12 @@
 
 	async function toggle() {
 		const open = store.children(task.id).filter((c) => c.status !== 'done' && !c.deleted_at);
+		// A recurring parent unchecks its subtasks at each occurrence: no question.
 		const withSubtasks =
-			!done && open.length > 0 && confirm(t.task.confirmCompleteSubtasks(open.length));
+			!done &&
+			!task.rrule &&
+			open.length > 0 &&
+			confirm(t.task.confirmCompleteSubtasks(open.length));
 		await store.toggleComplete(task, withSubtasks);
 	}
 

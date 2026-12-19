@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/todo-kickoff/server/recurrence"
 )
 
 // Recurrence is the structured recurrence the LLM fills in. Enums and integers
@@ -99,7 +101,7 @@ func (r Recurrence) RRule() (string, error) {
 	}
 	rule := strings.Join(parts, ";")
 	// Same grammar as any stored rule (ranges, COUNT xor UNTIL…).
-	if err := checkRRuleSyntax(rule); err != nil {
+	if err := recurrence.CheckSyntax(rule); err != nil {
 		return "", err
 	}
 	return rule, nil
@@ -112,7 +114,7 @@ func RecurrenceFromRRule(rule, mode string) (Recurrence, error) {
 	if rule == "" {
 		return r, nil
 	}
-	if err := checkRRuleSyntax(rule); err != nil {
+	if err := recurrence.CheckSyntax(rule); err != nil {
 		return r, err
 	}
 	for _, part := range strings.Split(rule, ";") {

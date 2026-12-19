@@ -1,5 +1,8 @@
 <script lang="ts">
 	import AddTask from './AddTask.svelte';
+	import { formatDue } from '#lib/dates.ts';
+	import { nextOccurrence } from '#lib/occurrence.ts';
+	import { describeRRule } from '#lib/recurrence.ts';
 	import { t } from '#lib/i18n/fr.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import type { Priority, Task } from '#lib/types.ts';
@@ -25,6 +28,35 @@
 	let priority = $state<Priority>(initial?.priority ?? 4);
 	let projectId = $state(initial?.project_id ?? '');
 	let assigneeId = $state(initial?.assignee_id ?? '');
+	let rrule = $state(initial?.rrule ?? '');
+	let recurrenceMode = $state(initial?.recurrence_mode ?? 'fixed');
+	let catchUp = $state(initial?.catch_up ?? false);
+
+	// Preview of the occurrence that follows the current one (shared logic
+	// with the server: web/src/lib/occurrence.ts).
+	const recurrencePreview = $derived.by(() => {
+		if (!rrule.trim() || !dueDate) return { label: '', next: '', error: false };
+		try {
+			const label = describeRRule(rrule.trim().toUpperCase(), recurrenceMode);
+			const next = nextOccurrence({
+				rrule: rrule.trim().toUpperCase(),
+				mode: recurrenceMode,
+				catchUp,
+				dueDate,
+				completedOn: dueDate,
+				today: store.today
+			});
+			return {
+				label,
+				next: next.ended
+					? t.task.seriesEnds
+					: t.task.nextAfter(formatDue(next.nextDueDate, store.today)),
+				error: false
+			};
+		} catch {
+			return { label: '', next: '', error: true };
+		}
+	});
 
 	const task = $derived(store.task(taskId));
 	const subtasks = $derived(store.children(taskId).filter((c) => !c.deleted_at));
@@ -46,7 +78,10 @@
 				due_date: dueDate,
 				due_time: dueDate ? dueTime : '',
 				priority,
-				assignee_id: members.some((m) => m.id === assigneeId) ? assigneeId : ''
+				assignee_id: members.some((m) => m.id === assigneeId) ? assigneeId : '',
+				rrule: rrule.trim().toUpperCase(),
+				recurrence_mode: recurrenceMode,
+				catch_up: catchUp
 			};
 			if (!isSubtask) patch.project_id = projectId;
 			await store.updateTask(task.id, patch);
@@ -112,6 +147,17 @@
 						</select>
 					</label>
 				{/if}
+				{#if !isSubtask}
+					<label class="wide">
+						<span>{t.task.recurrence}</span>
+						<input
+							bind:value={rrule}
+							placeholder={t.task.noRecurrence}
+							aria-label={t.task.rrule}
+							class="mono"
+						/>
+					</label>
+				{/if}
 				{#if members.length > 1}
 					<label>
 						<span>{t.task.assignee}</span>
@@ -122,6 +168,25 @@
 					</label>
 				{/if}
 			</div>
+
+			{#if rrule.trim()}
+				<div class="recurrence" data-testid="recurrence-details">
+					{#if recurrencePreview.error}
+						<span class="error">{t.task.invalidRule}</span>
+					{:else}
+						<span>↻ {recurrencePreview.label}</span>
+						{#if recurrencePreview.next}<span class="muted">{recurrencePreview.next}</span>{/if}
+					{/if}
+					<select bind:value={recurrenceMode} aria-label={t.task.recurrence}>
+						<option value="fixed">{t.task.modeFixed}</option>
+						<option value="after_completion">{t.task.modeAfter}</option>
+					</select>
+					<label class="inline">
+						<input type="checkbox" bind:checked={catchUp} />
+						{t.task.catchUp}
+					</label>
+				</div>
+			{/if}
 
 			{#if !isSubtask}
 				<section aria-label={t.task.subtasks}>
@@ -223,6 +288,38 @@
 	.actions {
 		display: flex;
 		gap: 8px;
+	}
+
+	.wide {
+		grid-column: 1 / -1;
+	}
+
+	.mono {
+		font-family: ui-monospace, monospace;
+		font-size: 0.85rem;
+	}
+
+	.recurrence {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 12px;
+		font-size: 0.9rem;
+	}
+
+	.recurrence .muted {
+		color: var(--text-muted);
+	}
+
+	.recurrence .error {
+		color: var(--danger);
+	}
+
+	.inline {
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		color: var(--text);
 	}
 
 	.spacer {

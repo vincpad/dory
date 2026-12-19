@@ -54,9 +54,11 @@ Décisions : `docs/decisions/0003-langage-naturel.md`. `make eval-parse` (2026-1
 
 ## Phase 4 — Récurrence
 
-- [ ] `shared/fixtures/recurrence.json` (au moins 25 cas : hebdo, mensuel le 15, le 31 → `BYMONTHDAY=-1`, le 30 → `BYSETPOS=-1`, premier lundi, tous les 3 mois, changement d'heure, retard avec et sans `catch_up`, `after_completion`, `UNTIL` et `COUNT`)
-- [ ] Complétion côté serveur : avance de l'échéance, ligne dans `completions`, sous-tâches décochées, rappels recalculés
-- [ ] Même logique en TS (aperçu web « prochaine occurrence ») couverte par les fixtures
+- [x] `shared/fixtures/recurrence.json` (au moins 25 cas : hebdo, mensuel le 15, le 31 → `BYMONTHDAY=-1`, le 30 → `BYSETPOS=-1`, premier lundi, tous les 3 mois, changement d'heure, retard avec et sans `catch_up`, `after_completion`, `UNTIL` et `COUNT`)
+- [x] Complétion côté serveur : avance de l'échéance, ligne dans `completions`, sous-tâches décochées, rappels recalculés
+- [x] Même logique en TS (aperçu web « prochaine occurrence ») couverte par les fixtures
+
+Sémantique retenue : `docs/decisions/0004-recurrence.md` (45 cas partagés).
 
 **Vérification** : `make test-server` et `make test-web` exécutent les mêmes fixtures ; `make smoke` complète une tâche mensuelle deux fois et vérifie les dates.
 
