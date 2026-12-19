@@ -1,6 +1,7 @@
 package io.github.vincpad.dory.ui
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,9 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
@@ -35,6 +38,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -54,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vincpad.dory.R
+import io.github.vincpad.dory.data.local.ProjectEntity
 import io.github.vincpad.dory.data.local.TaskEntity
 import io.github.vincpad.dory.domain.Section
 import io.github.vincpad.dory.domain.TaskViews
@@ -83,6 +88,11 @@ fun HomeScreen(
     val pending by vm.pending.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var quickAdd by rememberSaveable { mutableStateOf(false) }
+
+    /** Project being edited; NEW_PROJECT for a creation. */
+    var projectDialog by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<ProjectEntity?>(null) }
+    var confirmLeave by remember { mutableStateOf<ProjectEntity?>(null) }
     var menu by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -172,6 +182,13 @@ fun HomeScreen(
                 Tab.ALL -> TaskSections(state.all, View.ALL, state, onOpenTask, vm::toggle)
                 Tab.PROJECTS ->
                     LazyColumn(Modifier.fillMaxSize()) {
+                        item(key = "new-project") {
+                            ListItem(
+                                headlineContent = { Text(stringResource(R.string.project_new)) },
+                                leadingContent = { Icon(Icons.Default.Add, null) },
+                                modifier = Modifier.fillMaxWidth().testTag("new-project").clickableNoRipple { projectDialog = NEW_PROJECT },
+                            )
+                        }
                         for ((space, projects) in state.projectsBySpace) {
                             item(key = "space-${space.id}") {
                                 Text(
@@ -183,6 +200,19 @@ fun HomeScreen(
                             items(projects, key = { it.id }) { p ->
                                 ListItem(
                                     headlineContent = { Text(p.name) },
+                                    leadingContent = { ProjectDot(p.color.ifEmpty { space.color }) },
+                                    trailingContent = {
+                                        if (!p.isInbox) {
+                                            ProjectMenu(
+                                                project = p,
+                                                isOwner = p.ownerId == state.userId,
+                                                onEdit = { projectDialog = p.id },
+                                                onArchive = { vm.archiveProject(p.id, true) },
+                                                onDelete = { confirmDelete = p },
+                                                onLeave = { confirmLeave = p },
+                                            )
+                                        }
+                                    },
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -192,9 +222,63 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        if (state.archivedProjects.isNotEmpty()) {
+                            item(key = "archived") {
+                                Text(
+                                    stringResource(R.string.project_archived),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 4.dp),
+                                )
+                            }
+                            items(state.archivedProjects, key = { "archived-${it.id}" }) { p ->
+                                ListItem(
+                                    headlineContent = { Text(p.name, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    leadingContent = { ProjectDot(p.color) },
+                                    trailingContent = {
+                                        if (p.ownerId == state.userId) {
+                                            TextButton(onClick = { vm.archiveProject(p.id, false) }) {
+                                                Text(stringResource(R.string.project_unarchive))
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickableNoRipple { onOpenProject(p.id) },
+                                )
+                            }
+                        }
                     }
             }
         }
+    }
+
+    projectDialog?.let { id ->
+        val ctx = state.context
+        val project = ctx?.projects?.get(id)
+        ProjectEditDialog(
+            project = project,
+            currentSpaceId = ctx?.projectSpace?.get(id) ?: state.spaceFilter,
+            spaces = state.spaces,
+            onDismiss = { projectDialog = null },
+            onSave = { name, color, spaceId ->
+                if (project == null) vm.createProject(name, color, spaceId) else vm.editProject(id, name, color, spaceId)
+            },
+        )
+    }
+    confirmDelete?.let { p ->
+        ConfirmDialog(
+            message = stringResource(R.string.project_confirm_delete, p.name),
+            confirm = stringResource(R.string.project_delete),
+            onDismiss = { confirmDelete = null },
+            onConfirm = { vm.deleteProject(p.id) },
+        )
+    }
+    confirmLeave?.let { p ->
+        ConfirmDialog(
+            message = stringResource(R.string.project_confirm_leave, p.name),
+            confirm = stringResource(R.string.project_leave),
+            onDismiss = { confirmLeave = null },
+            onConfirm = { vm.leaveProject(p.id) },
+        )
     }
 
     if (quickAdd) {
@@ -308,4 +392,16 @@ fun ProjectScreen(
     if (quickAdd) {
         QuickAddSheet(projectId = projectId, onDismiss = { quickAdd = false }, onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     }
+}
+
+/** Value of projectDialog for a creation. */
+private const val NEW_PROJECT = ""
+
+@Composable
+private fun ProjectDot(color: String) {
+    Box(
+        Modifier
+            .size(10.dp)
+            .background(parseColor(color) ?: MaterialTheme.colorScheme.outline, CircleShape),
+    )
 }

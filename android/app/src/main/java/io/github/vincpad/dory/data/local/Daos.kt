@@ -18,6 +18,12 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: String): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE project_id = :projectId AND deleted_at = ''")
+    suspend fun inProject(projectId: String): List<TaskEntity>
+
+    @Query("DELETE FROM tasks WHERE project_id = :projectId")
+    suspend fun forgetProject(projectId: String)
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun observe(id: String): Flow<TaskEntity?>
 
@@ -66,6 +72,30 @@ interface ReferenceDao {
     @Upsert suspend fun upsertProjects(items: List<ProjectEntity>)
 
     @Upsert suspend fun upsertMembers(items: List<ProjectMemberEntity>)
+
+    /** The server's row for (project, user) replaces a local placeholder with another id. */
+    @Query("DELETE FROM project_members WHERE project_id = :projectId AND user_id = :userId AND id != :keepId")
+    suspend fun deleteOtherMemberships(
+        projectId: String,
+        userId: String,
+        keepId: String,
+    )
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    suspend fun project(id: String): ProjectEntity?
+
+    @Query("SELECT * FROM project_members WHERE project_id = :projectId AND user_id = :userId AND deleted_at = '' LIMIT 1")
+    suspend fun membership(
+        projectId: String,
+        userId: String,
+    ): ProjectMemberEntity?
+
+    /** Leaving a project: nothing of it stays on this device. */
+    @Query("DELETE FROM projects WHERE id = :projectId")
+    suspend fun forgetProject(projectId: String)
+
+    @Query("DELETE FROM project_members WHERE project_id = :projectId")
+    suspend fun forgetMembers(projectId: String)
 
     @Upsert suspend fun upsertLabels(items: List<LabelEntity>)
 

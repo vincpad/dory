@@ -11,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.vincpad.dory.data.local.AppDatabase
 import io.github.vincpad.dory.data.remote.PocketBase
 import io.github.vincpad.dory.data.remote.SessionStore
+import io.github.vincpad.dory.data.repo.ProjectRepository
 import io.github.vincpad.dory.data.repo.TaskRepository
 import io.github.vincpad.dory.data.sync.SyncEngine
 import io.github.vincpad.dory.data.sync.SyncScheduler
@@ -65,4 +66,13 @@ object AppModule {
         clock: Clock,
         scheduler: SyncScheduler,
     ): TaskRepository = TaskRepository(db, session, clock) { scheduler.syncNow() }
+
+    @Provides
+    @Singleton
+    fun projectRepository(
+        db: AppDatabase,
+        session: SessionStore,
+        clock: Clock,
+        scheduler: SyncScheduler,
+    ): ProjectRepository = ProjectRepository(db, session, clock) { scheduler.syncNow() }
 }

@@ -3,6 +3,7 @@ package io.github.vincpad.dory.data.remote
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -169,6 +170,13 @@ class PocketBase(
                 setBody(body.toString())
             }
         }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
+
+    suspend fun delete(
+        collection: String,
+        id: String,
+    ) {
+        call({ http.delete(url("/api/collections/$collection/records/$id")) { auth() } }) { }
+    }
 
     suspend fun complete(
         taskId: String,

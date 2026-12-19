@@ -51,7 +51,11 @@ class SyncEngine(
         listOf(
             Spec("spaces", SpaceEntity.serializer(), { it.id }, { it.updatedAt }) { refs.upsertSpaces(it) },
             Spec("projects", ProjectEntity.serializer(), { it.id }, { it.updatedAt }) { refs.upsertProjects(it) },
-            Spec("project_members", ProjectMemberEntity.serializer(), { it.id }, { it.updatedAt }) { refs.upsertMembers(it) },
+            Spec("project_members", ProjectMemberEntity.serializer(), { it.id }, { it.updatedAt }) { members ->
+                // A project created here had a local owner row until the server's arrived.
+                for (m in members) refs.deleteOtherMemberships(m.projectId, m.userId, m.id)
+                refs.upsertMembers(members)
+            },
             Spec("tasks", TaskEntity.serializer(), { it.id }, { it.updatedAt }) { db.tasks().upsertAll(it) },
             Spec("labels", LabelEntity.serializer(), { it.id }, { it.updatedAt }) { refs.upsertLabels(it) },
             Spec("task_labels", TaskLabelEntity.serializer(), { it.id }, { it.updatedAt }) { refs.upsertTaskLabels(it) },
@@ -110,6 +114,12 @@ class SyncEngine(
                     api.update(change.collection, change.recordId, payload)
                 } catch (e: ApiException) {
                     if (!e.notFound) throw e // deleted or no longer shared
+                }
+            "delete" ->
+                try {
+                    api.delete(change.collection, change.recordId)
+                } catch (e: ApiException) {
+                    if (!e.notFound) throw e // already gone
                 }
             "complete" ->
                 api.complete(

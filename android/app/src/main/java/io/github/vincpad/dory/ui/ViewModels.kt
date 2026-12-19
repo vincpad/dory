@@ -90,6 +90,8 @@ data class HomeState(
     val all: List<Section> = emptyList(),
     val spaces: List<SpaceEntity> = emptyList(),
     val projectsBySpace: List<Pair<SpaceEntity, List<ProjectEntity>>> = emptyList(),
+    val archivedProjects: List<ProjectEntity> = emptyList(),
+    val userId: String = "",
     val spaceFilter: String = "",
     val todayDate: LocalDate = LocalDate.now(),
     val projectTitles: Map<String, String> = emptyMap(),
@@ -108,6 +110,7 @@ class HomeViewModel
         clock: Clock,
         val reminders: io.github.vincpad.dory.notify.ReminderScheduler,
         val push: io.github.vincpad.dory.push.PushRegistrar,
+        private val projects: io.github.vincpad.dory.data.repo.ProjectRepository,
     ) : ViewModel() {
         private val refs = db.refs()
 
@@ -135,11 +138,12 @@ class HomeViewModel
                     projectSpace = members.filter { it.userId == s.userId }.associate { it.projectId to it.spaceId },
                     spaceNames = spaces.associate { it.id to it.name },
                     spaceOrder = spaces.map { it.id },
-                ) to spaces
+                ) to (spaces to s.userId)
             }
 
         val state: StateFlow<HomeState> =
-            combine(contextFlow, session.spaceFilter, today) { (base, spaces), filter, day ->
+            combine(contextFlow, session.spaceFilter, today) { (base, spacesAndUser), filter, day ->
+                val (spaces, userId) = spacesAndUser
                 val ctx = base.copy(today = day, spaceFilter = filter)
                 val myProjects =
                     ctx.projects.values
@@ -158,12 +162,42 @@ class HomeViewModel
                                         .filter { ctx.projectSpace[it.id] == space.id }
                                         .sortedWith(compareBy({ !it.isInbox }, { it.position }, { it.name }))
                             }.filter { it.second.isNotEmpty() },
+                    archivedProjects =
+                        ctx.projects.values
+                            .filter { it.archived && it.id in ctx.projectSpace }
+                            .sortedBy { it.name },
+                    userId = userId,
                     spaceFilter = filter,
                     todayDate = day,
                     projectTitles = ctx.projects.keys.associateWith { TaskViews.projectTitle(ctx, it) },
                     context = ctx,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+
+        fun createProject(
+            name: String,
+            color: String,
+            spaceId: String,
+        ) = viewModelScope.launch { projects.create(name, color, spaceId) }
+
+        fun editProject(
+            id: String,
+            name: String,
+            color: String,
+            spaceId: String,
+        ) = viewModelScope.launch {
+            projects.update(id, name = name, color = color)
+            projects.moveToSpace(id, spaceId)
+        }
+
+        fun archiveProject(
+            id: String,
+            archived: Boolean,
+        ) = viewModelScope.launch { projects.update(id, archived = archived) }
+
+        fun deleteProject(id: String) = viewModelScope.launch { projects.delete(id) }
+
+        fun leaveProject(id: String) = viewModelScope.launch { projects.leave(id) }
 
         val syncing: StateFlow<Boolean> =
             workManager

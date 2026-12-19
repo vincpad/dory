@@ -87,4 +87,20 @@
         <item quantity="many">%d tâches ajoutées</item>
         <item quantity="other">%d tâches ajoutées</item>
     </plurals>
+    <!-- Projects -->
+    <string name="project_new">Nouveau projet</string>
+    <string name="project_edit">Modifier le projet</string>
+    <string name="project_create">Créer</string>
+    <string name="project_name">Nom</string>
+    <string name="project_space">Espace</string>
+    <string name="project_color">Couleur</string>
+    <string name="project_actions">Actions du projet %1$s</string>
+    <string name="project_archive">Archiver</string>
+    <string name="project_unarchive">Restaurer</string>
+    <string name="project_archived">Archivés</string>
+    <string name="project_delete">Supprimer</string>
+    <string name="project_leave">Quitter le projet</string>
+    <string name="project_share_on_web">Partage : depuis la version web</string>
+    <string name="project_confirm_delete">Supprimer « %1$s » et toutes ses tâches, pour tous ses membres ?</string>
+    <string name="project_confirm_leave">Quitter « %1$s » ? Vous n\'en verrez plus les tâches.</string>
 </resources>

@@ -89,6 +89,10 @@ class FakePocketBase {
                 val existing = store[id] ?: return json("{}", HttpStatusCode.NotFound)
                 json(put(collection, JsonObject(existing + body!!)))
             }
+            request.method == HttpMethod.Delete -> {
+                store.remove(parts[4]) ?: return json("{}", HttpStatusCode.NotFound)
+                respond("", HttpStatusCode.NoContent)
+            }
             else -> json("{}", HttpStatusCode.MethodNotAllowed)
         }
     }
