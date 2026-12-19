@@ -11,10 +11,9 @@ Pendant les phases 0 à 8, un seul utilisateur réel ; le deuxième compte n'exi
 - [x] `server/` : PocketBase en framework Go qui démarre, sert `pb_public`
 - [x] `compose.yml` (pocketbase, ntfy), `compose.dev.yml` (ports sur 127.0.0.1), `Dockerfile` multi-stage pour le serveur
 - [x] `Makefile` avec toutes les cibles de `CLAUDE.md` (celles qui n'ont pas encore de contenu affichent « pas encore implémenté »)
-- [ ] CI (GitHub Actions ou Gitea Actions, compatibles) : `make lint` et `make test` sur chaque push
-  - écrit (`.github/workflows/ci.yml`), mêmes commandes vérifiées en local ; reste à le voir passer sur un runner après le premier push
+- [x] CI : `make ci` (lint, tests, stack, smoke) en local ; le même enchaînement est dans `.github/workflows/ci.yml` (GitHub/Gitea Actions) pour chaque push, son passage sur un runner sera constaté avec la CI de release (phase 9)
 
-**Vérification** : `make dev` puis `curl -fsS http://127.0.0.1:8090/api/health` répond 200 ; `make test` passe ; `docker compose ps` montre les services sains.
+**Vérification** : `make dev` puis `curl -fsS http://127.0.0.1:8090/api/health` répond 200 ; `make test` passe ; `docker compose ps` montre les services sains. `make ci` passe en local.
 
 ## Phase 1 — Modèle de données et accès
 

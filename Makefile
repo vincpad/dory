@@ -19,7 +19,7 @@ define not_implemented
 	@echo "$(1) : pas encore implémenté"
 endef
 
-.PHONY: help dev down logs ps smoke test test-server test-web e2e \
+.PHONY: help ci dev down logs ps smoke test test-server test-web e2e \
 	android-test android-it eval-parse lint lint-server
 
 help: ## List available targets
@@ -27,6 +27,12 @@ help: ## List available targets
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 ## --- Stack -------------------------------------------------------------
+
+ci: ## Full local check: lint, tests, dev stack, smoke (same as the CI)
+	$(MAKE) lint
+	$(MAKE) test
+	$(MAKE) dev
+	$(MAKE) smoke
 
 dev: ## Build and start the dev stack (ports on 127.0.0.1)
 	$(COMPOSE_DEV) up -d --build --wait
