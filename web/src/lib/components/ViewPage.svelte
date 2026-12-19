@@ -1,0 +1,72 @@
+<script lang="ts">
+	import AddTask from './AddTask.svelte';
+	import TaskEditor from './TaskEditor.svelte';
+	import TaskList from './TaskList.svelte';
+	import ViewOptions from './ViewOptions.svelte';
+	import { formatLongDate } from '#lib/dates.ts';
+	import { t } from '#lib/i18n/fr.ts';
+	import { store } from '#lib/store.svelte.ts';
+	import type { Task, ViewName } from '#lib/types.ts';
+	import { buildView } from '#lib/views.ts';
+
+	let { view, projectId = '' }: { view: ViewName; projectId?: string } = $props();
+
+	let editing = $state('');
+
+	const prefs = $derived(store.viewPrefs(view));
+	const sections = $derived(buildView(view, { ...store.context, projectId }, prefs));
+	const project = $derived(projectId ? store.project(projectId) : undefined);
+	const title = $derived(
+		view === 'today'
+			? t.views.today
+			: view === 'upcoming'
+				? t.views.upcoming
+				: (project?.name ?? '')
+	);
+	// Manual reordering only makes sense when the list shows the manual order.
+	const sortable = $derived(
+		view === 'project' && prefs.sort === 'manual' && prefs.group === 'none'
+	);
+</script>
+
+<header>
+	<div>
+		<h1>{title}</h1>
+		{#if view === 'today'}<p class="subtitle">{formatLongDate(store.today)}</p>{/if}
+	</div>
+	<ViewOptions {view} />
+</header>
+
+<AddTask
+	projectId={view === 'project' ? projectId : ''}
+	defaultDate={view === 'today' ? store.today : ''}
+/>
+
+<TaskList {sections} {view} {sortable} onopen={(task: Task) => (editing = task.id)} />
+
+{#if editing}
+	{#key editing}
+		<TaskEditor taskId={editing} onclose={() => (editing = '')} />
+	{/key}
+{/if}
+
+<style>
+	header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 12px;
+	}
+
+	h1 {
+		margin: 0;
+		font-size: 1.6rem;
+	}
+
+	.subtitle {
+		margin: 2px 0 0;
+		color: var(--text-muted);
+		font-size: 0.9rem;
+	}
+</style>

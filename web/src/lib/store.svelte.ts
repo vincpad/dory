@@ -1,0 +1,309 @@
+// Application state: everything the user can see is loaded once, then kept up
+// to date by PocketBase realtime events. Writes go to the API and the returned
+// record replaces the local copy.
+import type { RecordModel, RecordSubscription } from 'pocketbase';
+import { DEFAULT_TIMEZONE, todayIn } from './dates';
+import { keyAfterLast } from './order';
+import { pb, uuid } from './pb';
+import type {
+	Label,
+	Project,
+	ProjectMember,
+	Settings,
+	Space,
+	Task,
+	TaskLabel,
+	User,
+	ViewName,
+	ViewPrefs
+} from './types';
+import { DEFAULT_PREFS, type ViewContext } from './views';
+
+const SPACE_FILTER_KEY = 'todo.spaceFilter';
+const live = 'deleted_at = ""';
+
+type WithId = { id: string; deleted_at?: string };
+
+function upsert<T extends WithId>(list: T[], record: T): T[] {
+	if (record.deleted_at) return list.filter((r) => r.id !== record.id);
+	const i = list.findIndex((r) => r.id === record.id);
+	if (i < 0) return [...list, record];
+	const copy = list.slice();
+	copy[i] = record;
+	return copy;
+}
+
+export type TaskInput = Partial<
+	Pick<
+		Task,
+		| 'title'
+		| 'description'
+		| 'priority'
+		| 'due_date'
+		| 'due_time'
+		| 'project_id'
+		| 'parent_id'
+		| 'assignee_id'
+	>
+>;
+
+class AppStore {
+	user = $state<User | null>(null);
+	spaces = $state<Space[]>([]);
+	projects = $state<Project[]>([]);
+	members = $state<ProjectMember[]>([]);
+	tasks = $state<Task[]>([]);
+	labels = $state<Label[]>([]);
+	taskLabels = $state<TaskLabel[]>([]);
+	users = $state<User[]>([]);
+	settings = $state<Settings | null>(null);
+	loaded = $state(false);
+	error = $state('');
+	now = $state(new Date());
+	spaceFilter = $state('');
+
+	#unsubscribers: (() => Promise<void>)[] = [];
+	#timer: ReturnType<typeof setInterval> | undefined;
+
+	today = $derived(todayIn(this.now, DEFAULT_TIMEZONE));
+
+	/** project id -> space id where the current user files it. */
+	projectSpace = $derived(
+		new Map(
+			this.members.filter((m) => m.user_id === this.user?.id).map((m) => [m.project_id, m.space_id])
+		)
+	);
+
+	sortedSpaces = $derived([...this.spaces].sort((a, b) => (a.position < b.position ? -1 : 1)));
+
+	/** Projects of the current user, by space then inbox first then position. */
+	myProjects = $derived(
+		this.projects
+			.filter((p) => !p.archived && this.projectSpace.has(p.id))
+			.sort((a, b) => {
+				const sa = this.sortedSpaces.findIndex((s) => s.id === this.projectSpace.get(a.id));
+				const sb = this.sortedSpaces.findIndex((s) => s.id === this.projectSpace.get(b.id));
+				if (sa !== sb) return sa - sb;
+				if (a.is_inbox !== b.is_inbox) return a.is_inbox ? -1 : 1;
+				return a.position < b.position
+					? -1
+					: a.position > b.position
+						? 1
+						: a.name.localeCompare(b.name);
+			})
+	);
+
+	context = $derived<ViewContext>({
+		today: this.today,
+		tasks: this.tasks,
+		projects: new Map(this.projects.map((p) => [p.id, p])),
+		projectSpace: this.projectSpace,
+		spaceNames: new Map(this.spaces.map((s) => [s.id, s.name])),
+		spaceOrder: this.sortedSpaces.map((s) => s.id),
+		users: new Map(this.users.map((u) => [u.id, u])),
+		labels: new Map(this.labels.map((l) => [l.id, l])),
+		taskLabels: this.taskLabels,
+		spaceFilter: this.spaceFilter
+	});
+
+	async init() {
+		const model = pb.authStore.record;
+		if (!model) return;
+		this.user = { id: model.id, name: model.name as string, email: model.email as string };
+		this.spaceFilter = localStorage.getItem(SPACE_FILTER_KEY) ?? '';
+		try {
+			await this.load();
+			await this.subscribe();
+			this.loaded = true;
+			this.error = '';
+		} catch (err) {
+			console.error(err);
+			this.error = 'load';
+		}
+		clearInterval(this.#timer);
+		// Keeps "today" correct across midnight.
+		this.#timer = setInterval(() => (this.now = new Date()), 60_000);
+	}
+
+	async load() {
+		const [spaces, projects, members, tasks, labels, taskLabels, users, settings] =
+			await Promise.all([
+				pb.collection('spaces').getFullList<Space>({ filter: live }),
+				pb.collection('projects').getFullList<Project>({ filter: live }),
+				pb.collection('project_members').getFullList<ProjectMember>({ filter: live }),
+				pb.collection('tasks').getFullList<Task>({ filter: live }),
+				pb.collection('labels').getFullList<Label>({ filter: live }),
+				pb.collection('task_labels').getFullList<TaskLabel>({ filter: live }),
+				pb.collection('users').getFullList<User>(),
+				pb.collection('settings').getFullList<Settings>()
+			]);
+		this.spaces = spaces;
+		this.projects = projects;
+		this.members = members;
+		this.tasks = tasks;
+		this.labels = labels;
+		this.taskLabels = taskLabels;
+		this.users = users;
+		this.settings = settings[0] ?? null;
+		if (this.spaceFilter && !spaces.some((s) => s.id === this.spaceFilter)) this.setSpaceFilter('');
+	}
+
+	async subscribe() {
+		await this.unsubscribe();
+		const bind = <T extends WithId>(collection: string, apply: (fn: (list: T[]) => T[]) => void) =>
+			pb
+				.collection(collection)
+				.subscribe<T & RecordModel>('*', (e: RecordSubscription<T & RecordModel>) => {
+					apply((list) =>
+						e.action === 'delete'
+							? list.filter((r) => r.id !== e.record.id)
+							: upsert(list, e.record)
+					);
+				});
+		this.#unsubscribers = await Promise.all([
+			bind<Task>('tasks', (fn) => (this.tasks = fn(this.tasks))),
+			bind<Project>('projects', (fn) => (this.projects = fn(this.projects))),
+			bind<ProjectMember>('project_members', (fn) => (this.members = fn(this.members))),
+			bind<Space>('spaces', (fn) => (this.spaces = fn(this.spaces)))
+		]);
+	}
+
+	async unsubscribe() {
+		await Promise.all(this.#unsubscribers.map((u) => u().catch(() => {})));
+		this.#unsubscribers = [];
+	}
+
+	async login(email: string, password: string) {
+		await pb.collection('users').authWithPassword(email, password);
+		await this.init();
+	}
+
+	async logout() {
+		clearInterval(this.#timer);
+		await this.unsubscribe();
+		pb.authStore.clear();
+		this.user = null;
+		this.loaded = false;
+		this.tasks = [];
+		this.projects = [];
+		this.members = [];
+		this.spaces = [];
+	}
+
+	setSpaceFilter(spaceId: string) {
+		this.spaceFilter = spaceId;
+		localStorage.setItem(SPACE_FILTER_KEY, spaceId);
+	}
+
+	// --- Queries ---------------------------------------------------------------
+
+	task(id: string): Task | undefined {
+		return this.tasks.find((t) => t.id === id);
+	}
+
+	project(id: string): Project | undefined {
+		return this.projects.find((p) => p.id === id);
+	}
+
+	children(taskId: string): Task[] {
+		return this.tasks
+			.filter((t) => t.parent_id === taskId)
+			.sort((a, b) => (a.position < b.position ? -1 : 1));
+	}
+
+	/** Inbox where new tasks go: the filtered space's, else the default space's. */
+	defaultProjectId(): string {
+		const spaceId = this.spaceFilter || this.settings?.default_space_id || this.sortedSpaces[0]?.id;
+		const inbox = this.myProjects.find(
+			(p) => p.is_inbox && this.projectSpace.get(p.id) === spaceId
+		);
+		return inbox?.id ?? this.myProjects[0]?.id ?? '';
+	}
+
+	membersOf(projectId: string): User[] {
+		const ids = this.members.filter((m) => m.project_id === projectId).map((m) => m.user_id);
+		return this.users.filter((u) => ids.includes(u.id));
+	}
+
+	viewPrefs(view: ViewName): ViewPrefs {
+		return { ...DEFAULT_PREFS[view], ...(this.settings?.view_prefs?.[view] ?? {}) };
+	}
+
+	// --- Mutations ---------------------------------------------------------------
+
+	#apply(record: Task) {
+		this.tasks = upsert(this.tasks, record);
+	}
+
+	async createTask(input: TaskInput): Promise<Task> {
+		const projectId = input.project_id || this.defaultProjectId();
+		const parentId = input.parent_id ?? '';
+		const siblings = this.tasks.filter(
+			(t) => t.project_id === projectId && t.parent_id === parentId
+		);
+		const record = await pb.collection('tasks').create<Task>({
+			id: uuid(),
+			title: input.title,
+			description: input.description ?? '',
+			priority: input.priority ?? 4,
+			due_date: input.due_date ?? '',
+			due_time: input.due_date ? (input.due_time ?? '') : '',
+			project_id: projectId,
+			parent_id: parentId,
+			assignee_id: input.assignee_id ?? '',
+			timezone: DEFAULT_TIMEZONE,
+			position: keyAfterLast(siblings)
+		});
+		this.#apply(record);
+		return record;
+	}
+
+	async updateTask(id: string, patch: Partial<Task>): Promise<Task> {
+		const record = await pb.collection('tasks').update<Task>(id, patch);
+		this.#apply(record);
+		return record;
+	}
+
+	/** Completes or reopens a task; optionally completes its open subtasks too. */
+	async toggleComplete(task: Task, withSubtasks = false) {
+		if (task.status === 'done') {
+			await this.updateTask(task.id, { status: 'open', completed_at: '' });
+			return;
+		}
+		const completedAt = new Date().toISOString();
+		if (withSubtasks) {
+			const open = this.children(task.id).filter((c) => c.status !== 'done');
+			await Promise.all(
+				open.map((c) => this.updateTask(c.id, { status: 'done', completed_at: completedAt }))
+			);
+		}
+		await this.updateTask(task.id, { status: 'done', completed_at: completedAt });
+	}
+
+	/** Soft delete (sync-friendly), subtasks included. */
+	async deleteTask(task: Task) {
+		const deletedAt = new Date().toISOString();
+		const ids = [...this.children(task.id).map((c) => c.id), task.id];
+		for (const id of ids) {
+			const record = await pb.collection('tasks').update<Task>(id, { deleted_at: deletedAt });
+			this.#apply(record);
+		}
+	}
+
+	async moveTask(task: Task, position: string) {
+		// Optimistic: reorder immediately, the server confirms.
+		this.#apply({ ...task, position });
+		await this.updateTask(task.id, { position });
+	}
+
+	async setViewPrefs(view: ViewName, prefs: ViewPrefs) {
+		if (!this.settings) return;
+		const viewPrefs = { ...(this.settings.view_prefs ?? {}), [view]: prefs };
+		this.settings = { ...this.settings, view_prefs: viewPrefs };
+		this.settings = await pb
+			.collection('settings')
+			.update<Settings>(this.settings.id, { view_prefs: viewPrefs });
+	}
+}
+
+export const store = new AppStore();

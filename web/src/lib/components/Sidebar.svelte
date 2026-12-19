@@ -1,0 +1,206 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { t } from '#lib/i18n/fr.ts';
+	import { store } from '#lib/store.svelte.ts';
+	import { buildView } from '#lib/views.ts';
+
+	const todayCount = $derived(
+		buildView('today', store.context).reduce((n, section) => n + section.rows.length, 0)
+	);
+
+	const visibleProjects = $derived(
+		store.myProjects.filter(
+			(p) => !store.spaceFilter || store.projectSpace.get(p.id) === store.spaceFilter
+		)
+	);
+
+	const spacesWithProjects = $derived(
+		store.sortedSpaces
+			.map((space) => ({
+				space,
+				projects: visibleProjects.filter((p) => store.projectSpace.get(p.id) === space.id)
+			}))
+			.filter((g) => g.projects.length > 0)
+	);
+
+	const isActive = (path: string) => page.url.pathname === path;
+
+	async function logout() {
+		await store.logout();
+		await goto(resolve('/login'));
+	}
+</script>
+
+<nav aria-label="Navigation">
+	<div class="spaces" role="radiogroup" aria-label={t.nav.spaceFilter}>
+		<button
+			role="radio"
+			aria-checked={store.spaceFilter === ''}
+			class:selected={store.spaceFilter === ''}
+			onclick={() => store.setSpaceFilter('')}
+		>
+			{t.nav.allSpaces}
+		</button>
+		{#each store.sortedSpaces as space (space.id)}
+			<button
+				role="radio"
+				aria-checked={store.spaceFilter === space.id}
+				class:selected={store.spaceFilter === space.id}
+				style:--space-color={space.color}
+				onclick={() => store.setSpaceFilter(space.id)}
+			>
+				{space.name}
+			</button>
+		{/each}
+	</div>
+
+	<ul class="views">
+		<li>
+			<a href={resolve('/today')} class:active={isActive(resolve('/today'))}>
+				<span>{t.nav.today}</span>
+				{#if todayCount > 0}<span class="count" data-testid="today-count">{todayCount}</span>{/if}
+			</a>
+		</li>
+		<li>
+			<a href={resolve('/upcoming')} class:active={isActive(resolve('/upcoming'))}>
+				<span>{t.nav.upcoming}</span>
+			</a>
+		</li>
+	</ul>
+
+	<h2>{t.nav.projects}</h2>
+	{#each spacesWithProjects as group (group.space.id)}
+		<section>
+			{#if !store.spaceFilter}
+				<h3 style:color={group.space.color}>{group.space.name}</h3>
+			{/if}
+			<ul>
+				{#each group.projects as project (project.id)}
+					{@const href = resolve('/project/[id]', { id: project.id })}
+					<li>
+						<a {href} class:active={isActive(href)}>
+							<span class="dot" style:background={project.color || group.space.color}></span>
+							<span>{project.name}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+
+	<footer>
+		<span class="user">{store.user?.name || store.user?.email}</span>
+		<button class="btn" onclick={logout}>{t.auth.logout}</button>
+	</footer>
+</nav>
+
+<style>
+	nav {
+		background: var(--bg-sidebar);
+		border-right: 1px solid var(--border);
+		padding: 20px 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-height: 100vh;
+		position: sticky;
+		top: 0;
+	}
+
+	.spaces {
+		display: flex;
+		gap: 4px;
+		padding: 0 4px 12px;
+	}
+
+	.spaces button {
+		flex: 1;
+		border: 1px solid var(--border);
+		background: var(--bg);
+		border-radius: 999px;
+		padding: 3px 8px;
+		font-size: 0.85rem;
+	}
+
+	.spaces button.selected {
+		background: var(--space-color, var(--accent));
+		border-color: var(--space-color, var(--accent));
+		color: white;
+	}
+
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	a {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 10px;
+		border-radius: 6px;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	a:hover {
+		background: var(--bg-hover);
+	}
+
+	a.active {
+		background: var(--bg-selected);
+		font-weight: 600;
+	}
+
+	.count {
+		margin-left: auto;
+		color: var(--text-muted);
+		font-size: 0.85rem;
+	}
+
+	h2 {
+		font-size: 0.8rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--text-muted);
+		margin: 20px 10px 4px;
+	}
+
+	h3 {
+		font-size: 0.8rem;
+		margin: 10px 10px 2px;
+	}
+
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	footer {
+		margin-top: auto;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 12px 6px 0;
+		font-size: 0.85rem;
+	}
+
+	.user {
+		color: var(--text-muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	@media (max-width: 720px) {
+		nav {
+			min-height: auto;
+			position: static;
+		}
+	}
+</style>
