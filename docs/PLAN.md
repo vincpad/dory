@@ -111,4 +111,6 @@ Sémantique retenue : `docs/decisions/0004-recurrence.md` (45 cas partagés).
 
 ## Plus tard (hors MVP)
 
+Pistes d'amélioration repérées en cours de route (non planifiées) : `docs/AMELIORATIONS.md`.
+
 Heures calmes par espace · raccourcis d'app et tuile de réglages rapides · historique et statistiques · commentaires et pièces jointes · provider Ollama · Web Push « tâche terminée » configurable finement.
