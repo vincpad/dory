@@ -21,10 +21,18 @@ make ci                   # lint, tests, smoke, e2e
 
 La stack de développement utilise un analyseur simulé (`fake`) ; `DEV_LLM_PROVIDER=gemini make dev` pour utiliser Gemini.
 
+## App Android
+
+APK de debug : `cd android && ./gradlew installDebug` (serveur de dev : `http://10.0.2.2:8090` depuis l'émulateur).
+
+- **Ajout vocal** : bouton micro de l'écran d'accueil ou appui long sur l'icône (« Dicter des tâches »). Chaque phrase devient une carte, puis ✓ enregistre tout.
+- **Rappels** : alarmes locales. Autorisez les notifications et les « alarmes et rappels » (bandeau dans l'app).
+- **Notifications de partage** : installez l'appli [ntfy](https://ntfy.sh) et indiquez le ntfy du NAS (`NTFY_BASE_URL`) comme serveur par défaut dans ses réglages, puis rouvrez Dory, qui s'y abonne seul ([ADR 0007](docs/decisions/0007-unifiedpush.md)).
+
 ## Documentation
 
 - `docs/SPECS.md` : spécifications fonctionnelles.
 - `docs/PLAN.md` : plan de développement par phases et état d'avancement.
-- `docs/decisions/` : décisions d'architecture (modèle de données, web, langage naturel, récurrence, notifications).
+- `docs/decisions/` : décisions d'architecture (modèle de données, web, langage naturel, récurrence, notifications, Android, UnifiedPush).
 - `docs/AMELIORATIONS.md` : pistes d'amélioration repérées en cours de route.
 - `CLAUDE.md` : conventions et commandes du dépôt.

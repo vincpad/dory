@@ -87,10 +87,10 @@ Décisions : `docs/decisions/0006-android.md` (Android 17 : permission `ACCESS_L
 
 ## Phase 7 — Android : voix, rappels, notifications
 
-- [ ] Ajout vocal (`SpeechRecognizer`, `EXTRA_PREFER_OFFLINE`, `fr-FR`) avec repli `debug_text` en debug
-- [ ] Rappels locaux `AlarmManager.setExactAndAllowWhileIdle`, reprogrammés après sync, au démarrage, au changement d'heure ou de fuseau ; parcours de demande de `POST_NOTIFICATIONS` et `SCHEDULE_EXACT_ALARM`
-- [ ] Actions de notification : Fait, +1 h, Demain ; un canal par espace
-- [ ] Réception ntfy via UnifiedPush pour les notifications de partage
+- [x] Ajout vocal (`SpeechRecognizer`, `EXTRA_PREFER_OFFLINE`, `fr-FR`) avec repli `debug_text` en debug
+- [x] Rappels locaux `AlarmManager.setExactAndAllowWhileIdle`, reprogrammés après sync, au démarrage, au changement d'heure ou de fuseau ; parcours de demande de `POST_NOTIFICATIONS` et `SCHEDULE_EXACT_ALARM`
+- [x] Actions de notification : Fait, +1 h, Demain ; un canal par espace
+- [x] Réception ntfy via UnifiedPush pour les notifications de partage
 
 **Vérification** : tests unitaires du calcul des alarmes (horloge figée) ; sur émulateur, `dumpsys alarm` montre l'alarme attendue après création d'une tâche à +2 min, puis la notification apparaît (capture d'écran).
 
