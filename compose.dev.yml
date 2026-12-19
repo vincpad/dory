@@ -1,0 +1,9 @@
+# Dev overlay: publishes ports on the loopback interface only.
+services:
+  pocketbase:
+    ports:
+      - "127.0.0.1:8090:8090"
+
+  ntfy:
+    ports:
+      - "127.0.0.1:8091:80"

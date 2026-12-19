@@ -1,0 +1,48 @@
+# Base services. NO port is published here: see compose.dev.yml (local)
+# and compose.prod.yml (Cloudflare Tunnel).
+name: todo
+
+services:
+  pocketbase:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: todo-server:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: Europe/Paris
+    volumes:
+      - pb_data:/pb/pb_data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8090/api/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.4
+    command: serve
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-http://localhost:8091}
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_BEHIND_PROXY: "true"
+    volumes:
+      - ntfy_data:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://127.0.0.1:80/v1/health -O - | grep -Eq '\"healthy\"\\s*:\\s*true' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+volumes:
+  pb_data:
+  ntfy_data:

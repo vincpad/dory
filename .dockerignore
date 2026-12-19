@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+**/pb_data
+**/node_modules
+web/.svelte-kit
+web/build
+android
+docs
