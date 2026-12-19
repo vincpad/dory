@@ -7,11 +7,18 @@ import (
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/hook"
+
+	"github.com/todo-kickoff/server/clock"
+	"github.com/todo-kickoff/server/domain"
+	// Register the application migrations.
+	_ "github.com/todo-kickoff/server/migrations"
 )
 
 // configure registers every hook and route of the application.
 // publicDir is a pointer because flags are parsed after registration.
-func configure(app core.App, publicDir *string) {
+func configure(app core.App, publicDir *string, clk clock.Clock) {
+	domain.Register(app, clk)
+
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		if err := ensureSuperuser(e.App, os.Getenv("PB_SUPERUSER_EMAIL"), os.Getenv("PB_SUPERUSER_PASSWORD")); err != nil {
 			return err

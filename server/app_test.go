@@ -8,15 +8,17 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/todo-kickoff/server/clock"
 )
 
 func newTestAppFactory(publicDir string) func(t testing.TB) *tests.TestApp {
 	return func(t testing.TB) *tests.TestApp {
-		app, err := tests.NewTestApp()
+		app, err := tests.NewTestApp(t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
-		configure(app, &publicDir)
+		configure(app, &publicDir, clock.System)
 		return app
 	}
 }
@@ -61,7 +63,7 @@ func TestRoutes(t *testing.T) {
 }
 
 func TestEnsureSuperuser(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := tests.NewTestApp(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
