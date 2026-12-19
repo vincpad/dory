@@ -99,7 +99,7 @@ Ports de dev : PocketBase `8090` (API, admin `/_/`, web buildé), Vite `5173`, n
 **Sécurité**
 - `compose.yml` ne publie aucun port ; seul `compose.dev.yml` le fait, et seulement sur `127.0.0.1`.
 - Secrets uniquement dans `.env` (non commité) ; maintiens `.env.example` à jour avec des valeurs factices.
-- En debug Android, le trafic HTTP en clair n'est autorisé que vers `10.0.2.2` (network security config) ; la release n'accepte que HTTPS.
+- En debug Android, le trafic HTTP en clair n'est autorisé que vers `10.0.2.2` (émulateur) et `localhost`/`127.0.0.1` (téléphone réel via `adb reverse tcp:8090 tcp:8090`) ; la release n'accepte que HTTPS.
 
 **Langue**
 - Interface utilisateur en français (ressources `strings.xml`, fichiers i18n côté web). Code, identifiants, commentaires et commits en anglais.
