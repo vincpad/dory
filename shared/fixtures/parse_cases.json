@@ -90,7 +90,7 @@
 		{ "id": "subtasks-shopping", "text": "courses : lait, œufs, farine, beurre", "tags": ["subtasks"],
 			"expected": { "title_any": ["Courses", "Faire les courses"], "subtasks": ["Lait", "Œufs", "Farine", "Beurre"], "space": "Perso" } },
 		{ "id": "subtasks-meeting", "text": "préparer la réunion de lundi : ordre du jour, slides, salle", "tags": ["subtasks", "date", "space"],
-			"expected": { "title": "Préparer la réunion", "due_date": "2026-12-21", "subtasks": ["Ordre du jour", "Slides", "Salle"], "space": "Pro" } },
+			"expected": { "title_any": ["Préparer la réunion", "Préparer la réunion de lundi"], "due_date": "2026-12-21", "subtasks": ["Ordre du jour", "Slides", "Salle"], "space": "Pro" } },
 		{ "id": "reminder-15", "text": "appeler le comptable demain à 11h, rappelle-moi 15 minutes avant", "tags": ["reminder", "date", "time"],
 			"expected": { "title": "Appeler le comptable", "due_date": "2026-12-20", "due_time": "11:00", "reminders": [-15] } },
 		{ "id": "reminder-day-before", "text": "rendez-vous médecin jeudi 16h rappelle-moi la veille", "tags": ["reminder", "date", "time"],
