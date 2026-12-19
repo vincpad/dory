@@ -114,6 +114,29 @@ export const t = {
 		simulated:
 			'Analyse simulée (serveur de développement, provider « fake ») : seules quelques tournures simples sont comprises. Pour utiliser Gemini : DEV_LLM_PROVIDER=gemini make dev.'
 	},
+	voice: {
+		open: 'Dicter plusieurs tâches',
+		title: 'Ajout vocal',
+		listening: 'Je vous écoute…',
+		paused: 'En pause',
+		hint: 'Dites tout ce que vous avez à faire, une tâche après l’autre.',
+		unsupported:
+			'La dictée n’est pas disponible dans ce navigateur (Chrome, Edge ou Safari) : tapez vos tâches ci-dessous.',
+		micDenied: 'Micro refusé : autorisez-le dans le navigateur ou tapez vos tâches.',
+		typePlaceholder: 'Ou tapez une ou plusieurs tâches, puis Entrée',
+		typeLabel: 'Saisie au clavier',
+		pause: 'Mettre en pause',
+		resume: 'Reprendre',
+		cancel: 'Abandonner',
+		confirmCancel: (n: number) => `Abandonner ${n > 1 ? `les ${n} tâches` : 'la tâche'} ?`,
+		save: (n: number) => `Enregistrer ${n > 1 ? `les ${n} tâches` : 'la tâche'}`,
+		saved: (n: number) => `${n} tâche${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''}.`,
+		analyzing: 'Analyse…',
+		remove: (title: string) => `Retirer « ${title} »`,
+		editTitle: 'Titre de la tâche',
+		empty: 'Les tâches apparaîtront ici au fur et à mesure.',
+		subtasks: (n: number) => `${n} sous-tâche${n > 1 ? 's' : ''}`
+	},
 	errors: {
 		generic: 'Une erreur est survenue.',
 		offline: 'Serveur injoignable.'

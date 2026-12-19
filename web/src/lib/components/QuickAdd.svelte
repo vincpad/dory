@@ -2,7 +2,7 @@
 	import { t } from '#lib/i18n/fr.ts';
 	import { parseText, type Draft } from '#lib/parse.ts';
 	import { describeReminder, describeRRule } from '#lib/recurrence.ts';
-	import { createRecognizer, speechSupported, type Recognizer } from '#lib/speech.ts';
+	import VoiceSession from './VoiceSession.svelte';
 	import { store } from '#lib/store.svelte.ts';
 
 	interface Props {
@@ -20,9 +20,7 @@
 	let simulated = $state(false);
 	let message = $state('');
 	let editingRule = $state(false);
-	let listening = $state(false);
-	let recognizer: Recognizer | null = null;
-	const canDictate = speechSupported();
+	let voiceOpen = $state(false);
 
 	async function analyze(event?: SubmitEvent) {
 		event?.preventDefault();
@@ -77,38 +75,6 @@
 		warnings = [];
 	}
 
-	function toggleDictation() {
-		if (listening) {
-			recognizer?.stop();
-			return;
-		}
-		recognizer = createRecognizer();
-		if (!recognizer) return;
-		let finalText = '';
-		recognizer.onresult = (e) => {
-			let interim = '';
-			for (let i = e.resultIndex; i < e.results.length; i++) {
-				const r = e.results[i];
-				if (r.isFinal) finalText += r[0].transcript;
-				else interim += r[0].transcript;
-			}
-			text = (finalText + interim).trim();
-		};
-		recognizer.onerror = () => {
-			message = t.quick.micError;
-		};
-		recognizer.onend = () => {
-			listening = false;
-			if (finalText.trim()) {
-				text = finalText.trim();
-				void analyze();
-			}
-		};
-		message = '';
-		listening = true;
-		recognizer.start();
-	}
-
 	const projectLabel = (id: string) => {
 		const p = store.project(id);
 		if (!p) return '';
@@ -120,30 +86,39 @@
 <form class="quick" onsubmit={analyze} aria-label={t.quick.label}>
 	<input
 		bind:value={text}
-		placeholder={listening ? t.quick.listening : t.quick.placeholder}
+		placeholder={t.quick.placeholder}
 		aria-label={t.quick.label}
 		maxlength="2000"
 		disabled={busy}
 	/>
-	{#if canDictate}
-		<button
-			type="button"
-			class="mic"
-			class:listening
-			aria-pressed={listening}
-			aria-label={listening ? t.quick.stopDictation : t.quick.dictate}
-			title={listening ? t.quick.stopDictation : t.quick.dictate}
-			onclick={toggleDictation}
-		>
-			🎤
-		</button>
-	{/if}
+	<button
+		type="button"
+		class="mic"
+		aria-label={t.voice.open}
+		title={t.voice.open}
+		onclick={() => {
+			message = '';
+			voiceOpen = true;
+		}}
+	>
+		🎤
+	</button>
 	<button type="submit" class="btn primary" disabled={busy || !text.trim()}>
 		{busy && !draft ? t.quick.analyzing : t.quick.analyze}
 	</button>
 </form>
 
 {#if message}<p class="message" role="status">{message}</p>{/if}
+
+{#if voiceOpen}
+	<VoiceSession
+		{projectId}
+		onclose={(m: string) => {
+			voiceOpen = false;
+			message = m;
+		}}
+	/>
+{/if}
 
 {#if draft}
 	<section class="preview" aria-label={t.quick.preview}>
@@ -293,18 +268,6 @@
 		background: var(--bg);
 		border-radius: 6px;
 		padding: 0 10px;
-	}
-
-	.mic.listening {
-		background: var(--danger);
-		border-color: var(--danger);
-		animation: pulse 1.2s infinite;
-	}
-
-	@keyframes pulse {
-		50% {
-			opacity: 0.6;
-		}
 	}
 
 	.message {

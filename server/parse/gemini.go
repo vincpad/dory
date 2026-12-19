@@ -131,6 +131,15 @@ var responseSchema = map[string]any{
 		"labels", "recurrence", "reminders", "subtasks"},
 }
 
+// multiResponseSchema wraps the task schema for a multi-task dictation.
+var multiResponseSchema = map[string]any{
+	"type": "OBJECT",
+	"properties": map[string]any{
+		"tasks": map[string]any{"type": "ARRAY", "items": responseSchema},
+	},
+	"required": []string{"tasks"},
+}
+
 type geminiPart struct {
 	Text string `json:"text"`
 }
@@ -148,9 +157,42 @@ type geminiResponse struct {
 }
 
 func (g *Gemini) Parse(ctx context.Context, req Request) (*Result, error) {
-	system, err := SystemPrompt(req)
+	var res Result
+	model, err := g.generate(ctx, req, responseSchema, func(text string) error {
+		return json.Unmarshal([]byte(text), &res)
+	})
 	if err != nil {
 		return nil, err
+	}
+	res.Model = model
+	return &res, nil
+}
+
+// ParseMany extracts every task of a dictation ({"tasks": [...]}).
+func (g *Gemini) ParseMany(ctx context.Context, req Request) ([]*Result, error) {
+	req.Multiple = true
+	var out struct {
+		Tasks []*Result `json:"tasks"`
+	}
+	model, err := g.generate(ctx, req, multiResponseSchema, func(text string) error {
+		out.Tasks = nil
+		return json.Unmarshal([]byte(text), &out)
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range out.Tasks {
+		r.Model = model
+	}
+	return out.Tasks, nil
+}
+
+// generate runs the request with retry and fallback; decode validates the
+// model output (an unreadable answer counts as a transient failure).
+func (g *Gemini) generate(ctx context.Context, req Request, schema any, decode func(string) error) (string, error) {
+	system, err := SystemPrompt(req)
+	if err != nil {
+		return "", err
 	}
 	body, err := json.Marshal(map[string]any{
 		"systemInstruction": geminiContent{Parts: []geminiPart{{Text: system}}},
@@ -158,33 +200,35 @@ func (g *Gemini) Parse(ctx context.Context, req Request) (*Result, error) {
 		"generationConfig": map[string]any{
 			"temperature":      0,
 			"responseMimeType": "application/json",
-			"responseSchema":   responseSchema,
+			"responseSchema":   schema,
 		},
 	})
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 
-	res, kind, err := g.call(ctx, g.model, body)
+	model := g.model
+	kind, err := g.call(ctx, model, body, decode)
 	if kind == failTransient {
 		if sleep(ctx, g.delay) {
-			res, kind, err = g.call(ctx, g.model, body)
+			kind, err = g.call(ctx, model, body, decode)
 		}
 	}
 	if (kind == failTransient || kind == failQuota) && g.fallback != "" && ctx.Err() == nil {
 		var fbErr error
-		res, kind, fbErr = g.call(ctx, g.fallback, body)
+		model = g.fallback
+		kind, fbErr = g.call(ctx, model, body, decode)
 		if fbErr != nil {
 			err = fmt.Errorf("%v; fallback %s: %w", err, g.fallback, fbErr)
 		}
 	}
 	switch kind {
 	case failNone:
-		return res, nil
+		return model, nil
 	case failQuota:
-		return nil, fmt.Errorf("%w: %v", ErrQuota, err)
+		return "", fmt.Errorf("%w: %v", ErrQuota, err)
 	default:
-		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return "", fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 }
 
@@ -200,51 +244,49 @@ const (
 	failPermanent
 )
 
-// call performs one generateContent request with model.
-func (g *Gemini) call(ctx context.Context, model string, body []byte) (*Result, failure, error) {
+// call performs one generateContent request with model and decodes its text.
+func (g *Gemini) call(ctx context.Context, model string, body []byte, decode func(string) error) (failure, error) {
 	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
 	endpoint := fmt.Sprintf("%s/models/%s:generateContent", g.baseURL, url.PathEscape(model))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, failPermanent, err
+		return failPermanent, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("x-goog-api-key", g.apiKey)
 
 	resp, err := g.client.Do(httpReq)
 	if err != nil {
-		return nil, failTransient, fmt.Errorf("%s: %v", model, err)
+		return failTransient, fmt.Errorf("%s: %v", model, err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return nil, failQuota, fmt.Errorf("%s: HTTP 429: %s", model, snippet(raw))
+		return failQuota, fmt.Errorf("%s: HTTP 429: %s", model, snippet(raw))
 	case resp.StatusCode >= 500:
-		return nil, failTransient, fmt.Errorf("%s: HTTP %d: %s", model, resp.StatusCode, snippet(raw))
+		return failTransient, fmt.Errorf("%s: HTTP %d: %s", model, resp.StatusCode, snippet(raw))
 	case resp.StatusCode != http.StatusOK:
-		return nil, failPermanent, fmt.Errorf("%s: HTTP %d: %s", model, resp.StatusCode, snippet(raw))
+		return failPermanent, fmt.Errorf("%s: HTTP %d: %s", model, resp.StatusCode, snippet(raw))
 	}
 
 	var gr geminiResponse
 	if err := json.Unmarshal(raw, &gr); err != nil {
-		return nil, failTransient, fmt.Errorf("%s: bad response: %v", model, err)
+		return failTransient, fmt.Errorf("%s: bad response: %v", model, err)
 	}
 	if len(gr.Candidates) == 0 || len(gr.Candidates[0].Content.Parts) == 0 {
-		return nil, failTransient, fmt.Errorf("%s: empty response", model)
+		return failTransient, fmt.Errorf("%s: empty response", model)
 	}
 	var text strings.Builder
 	for _, p := range gr.Candidates[0].Content.Parts {
 		text.WriteString(p.Text)
 	}
-	var res Result
-	if err := json.Unmarshal([]byte(text.String()), &res); err != nil {
-		return nil, failTransient, fmt.Errorf("%s: output is not the expected JSON: %v", model, err)
+	if err := decode(text.String()); err != nil {
+		return failTransient, fmt.Errorf("%s: output is not the expected JSON: %v", model, err)
 	}
-	res.Model = model
-	return &res, failNone, nil
+	return failNone, nil
 }
 
 // sleep waits d unless ctx ends first; it reports whether the wait completed.

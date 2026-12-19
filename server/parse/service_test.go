@@ -136,6 +136,14 @@ func TestParseEndpoint(t *testing.T) {
 		}(),
 		scenario("quota exceeded -> to_parse", fx.token, `{"text":"__quota__ x"}`, http.StatusOK,
 			`"status":"to_parse"`, `"error":"quota"`),
+		scenario("multiple tasks from one dictation", fx.token,
+			`{"text":"acheter du pain demain. ranger #maison puis appeler maman à 18h","multiple":true}`, http.StatusOK,
+			`"status":"ok"`, `"items":[{"draft":{"title":"Acheter du pain"`, `"due_date":"2026-12-20"`,
+			`"title":"Ranger"`, `"project_id":"`+fx.maisonID+`"`, `"title":"Appeler maman"`, `"due_time":"18:00"`),
+		scenario("dictation without any task", fx.token, `{"text":"euh non rien","multiple":true}`, http.StatusOK,
+			`"status":"ok"`, `"items":[]`),
+		scenario("multiple: provider failure -> to_parse", fx.token, `{"text":"__fail__ x. y","multiple":true}`,
+			http.StatusOK, `"status":"to_parse"`, `"items":[]`, `"error":"unavailable"`),
 	} {
 		s.Test(t)
 	}

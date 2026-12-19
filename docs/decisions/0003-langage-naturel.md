@@ -48,6 +48,14 @@ Une tâche cron (`PARSE_RETRY_SCHEDULE`, toutes les 5 minutes par défaut) trait
 
 `make eval-parse` rejoue ces phrases contre Gemini (4 s entre deux appels, option `ARGS="-only=recurrence"` pour un sous-ensemble) et affiche le taux de réussite par tag. Objectif : au moins 90 %. Toute modification de `server/parse/prompt.md` doit être suivie d'un nouveau passage.
 
+## Dictée continue (plusieurs tâches)
+
+Ajoutée à la demande, sur le modèle de l'ajout vocal de Todoist. `POST /api/parse` avec `"multiple": true` renvoie `{status, provider, items: [{draft, warnings}]}`. Le prompt n'ajoute sa section « Découpage » qu'en mode multiple : le mode une tâche reçoit le même prompt qu'avant. Le schéma de réponse est `{"tasks": [<schéma d'une tâche>]}`, avec au plus 20 tâches par passage. Le provider `fake` découpe sur la ponctuation et sur « puis », « ensuite », « et aussi », « ah et ».
+
+Côté web, la reconnaissance tourne en continu (`continuous: true`) et redémarre après chaque `onend`, sauf en pause, si le micro est refusé ou après une erreur réseau, pour ne pas boucler. Chaque résultat final est analysé dès qu'il arrive. Les cartes gardent l'ordre de la dictée, même quand les analyses reviennent dans le désordre. Le bouton micro de l'ajout rapide ouvre ce panneau, qui remplace la dictée d'une seule tâche.
+
+Les cas `multi_cases` de `parse_cases.json` (7 dictées) sont rejoués par `eval-parse` en mode multiple. Ils vérifient le nombre de tâches, puis chaque tâche dans l'ordre.
+
 ## Web
 
 Champ d'ajout rapide sur toutes les vues, bouton micro (Web Speech API en `fr-FR`, visible seulement si le navigateur la propose), puis aperçu en chips modifiables : titre, date, heure, projet, priorité, récurrence (libellé en français, règle modifiable), labels, rappels et sous-tâches. Dans une vue Projet, un brouillon sans projet explicite va dans ce projet plutôt que dans la boîte de réception.

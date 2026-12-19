@@ -173,3 +173,30 @@ func capitalize(s string) string {
 	}
 	return string(unicode.ToUpper(r)) + s[size:]
 }
+
+var (
+	// Task boundaries in a dictation: end of sentence, ";" and a few
+	// connectors. "x : a, b et c" (subtasks) is never split.
+	reSegment = regexp.MustCompile(`(?i)\s*(?:[.;!?\n]+|\bpuis\b|\bensuite\b|\bet aussi\b|\bah et\b)\s*`)
+	reFiller  = regexp.MustCompile(`(?i)^(?:(?:euh+|alors|bon|donc|ah|et|aussi|non|il faut que je)[\s,]+)+`)
+)
+
+// ParseMany splits the dictation on simple boundaries and parses each part.
+func (f Fake) ParseMany(ctx context.Context, req Request) ([]*Result, error) {
+	var out []*Result
+	for _, part := range reSegment.Split(req.Text, -1) {
+		part = strings.TrimSpace(reFiller.ReplaceAllString(strings.TrimSpace(part), ""))
+		part = strings.TrimSpace(strings.TrimSuffix(part, " en fait"))
+		if part == "" || strings.EqualFold(part, "rien") {
+			continue
+		}
+		sub := req
+		sub.Text = part
+		res, err := f.Parse(ctx, sub)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, res)
+	}
+	return out, nil
+}

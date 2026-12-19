@@ -16,11 +16,14 @@ var (
 	ErrQuota       = errors.New("llm quota exceeded")
 )
 
-// LlmProvider extracts a task from a sentence. Implementations must honour ctx
+// LlmProvider extracts tasks from a sentence. Implementations must honour ctx
 // cancellation and map transport failures to ErrUnavailable / ErrQuota.
 type LlmProvider interface {
 	Name() string
+	// Parse extracts one task.
 	Parse(ctx context.Context, req Request) (*Result, error)
+	// ParseMany extracts every task of a dictation, in order (possibly none).
+	ParseMany(ctx context.Context, req Request) ([]*Result, error)
 }
 
 // Request is what a provider receives.
@@ -30,6 +33,8 @@ type Request struct {
 	Now      time.Time
 	Location *time.Location
 	Context  UserContext
+	// Multiple asks for every task of the text (voice session).
+	Multiple bool
 }
 
 // UserContext lists what the user can file a task into.
@@ -121,4 +126,20 @@ type Response struct {
 	Detail string `json:"-"`
 	// Raw is the provider output before validation (eval-parse only).
 	Raw *Result `json:"-"`
+}
+
+// Item is one task of a multi-task response.
+type Item struct {
+	Draft    *Draft   `json:"draft"`
+	Warnings []string `json:"warnings"`
+	Raw      *Result  `json:"-"`
+}
+
+// ManyResponse of POST /api/parse with "multiple": true.
+type ManyResponse struct {
+	Status   string `json:"status"`
+	Provider string `json:"provider"`
+	Items    []Item `json:"items"`
+	Error    string `json:"error,omitempty"`
+	Detail   string `json:"-"`
 }

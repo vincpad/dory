@@ -127,5 +127,37 @@
 			"expected": { "title": "Relancer la sauvegarde", "due_date": "2026-12-20", "due_time": "01:00" } },
 		{ "id": "weekly-friday-work", "text": "tous les vendredis à 18h faire le bilan de la semaine pour le travail", "tags": ["recurrence", "time", "space"],
 			"expected": { "title_any": ["Faire le bilan de la semaine"], "rrule": "FREQ=WEEKLY;BYDAY=FR", "due_time": "18:00", "due_date": "2026-12-25", "space": "Pro" } }
+	],
+	"multi_cases": [
+		{ "id": "multi-three-tasks", "text": "acheter du pain, appeler maman demain et réserver le restaurant pour samedi", "tags": ["multi"],
+			"expected": [
+				{ "title": "Acheter du pain", "due_date": "" },
+				{ "title": "Appeler maman", "due_date": "2026-12-20" },
+				{ "title": "Réserver le restaurant", "due_date": "2026-12-26" }
+			] },
+		{ "id": "multi-fillers-and-recurrence", "text": "euh alors demain à 9h appeler le plombier c'est urgent, ah et aussi il faut que je pense à sortir les poubelles tous les lundis", "tags": ["multi", "recurrence"],
+			"expected": [
+				{ "title": "Appeler le plombier", "due_date": "2026-12-20", "due_time": "09:00", "priority": 1 },
+				{ "title": "Sortir les poubelles", "rrule": "FREQ=WEEKLY;BYDAY=MO", "priority": 4 }
+			] },
+		{ "id": "multi-with-subtasks", "text": "préparer la valise pour vendredi : passeport, chargeur et maillot. Puis réserver le taxi jeudi soir", "tags": ["multi", "subtasks"],
+			"expected": [
+				{ "title": "Préparer la valise", "due_date": "2026-12-25", "subtasks": ["Passeport", "Chargeur", "Maillot"] },
+				{ "title_any": ["Réserver le taxi"], "due_date": "2026-12-24", "due_time": "19:00", "subtasks": [] }
+			] },
+		{ "id": "multi-single-task", "text": "lire un livre", "tags": ["multi"],
+			"expected": [ { "title": "Lire un livre", "due_date": "" } ] },
+		{ "id": "multi-projects", "text": "envoyer le devis au client Durand avant lundi midi puis corriger le bug du site web", "tags": ["multi", "project"],
+			"expected": [
+				{ "title_any": ["Envoyer le devis", "Envoyer le devis au client Durand"], "project": "Client Durand", "due_date": "2026-12-21", "due_time": "12:00" },
+				{ "title_any": ["Corriger le bug", "Corriger le bug du site web"], "project": "Site web", "due_date": "" }
+			] },
+		{ "id": "multi-nothing", "text": "euh non rien en fait", "tags": ["multi", "ambiguous"],
+			"expected": [] },
+		{ "id": "multi-reminder-and-monthly", "text": "réunion d'équipe lundi à 14h rappelle-moi 30 minutes avant et payer le loyer le 1er de chaque mois", "tags": ["multi", "reminder", "recurrence"],
+			"expected": [
+				{ "title": "Réunion d'équipe", "due_date": "2026-12-21", "due_time": "14:00", "reminders": [-30] },
+				{ "title": "Payer le loyer", "rrule": "FREQ=MONTHLY;BYMONTHDAY=1", "due_date": "2027-01-01" }
+			] }
 	]
 }

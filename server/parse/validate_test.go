@@ -56,6 +56,31 @@ func TestFixturesAreConsistent(t *testing.T) {
 	}
 }
 
+// Multi-task cases are reachable too: perfect answers, validated, match.
+func TestMultiFixturesAreConsistent(t *testing.T) {
+	f := loadFixture(t)
+	if len(f.MultiCases) < 5 {
+		t.Fatalf("want multi-task cases, got %d", len(f.MultiCases))
+	}
+	for _, c := range f.MultiCases {
+		req, err := f.Request(Case{Text: c.Text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var items []Item
+		for _, e := range c.Expected {
+			d, w := Validate(PerfectResult(e), req)
+			if len(w) > 0 {
+				t.Errorf("%s: perfect answer raised warnings %v", c.ID, w)
+			}
+			items = append(items, Item{Draft: d})
+		}
+		if diffs := CompareMany(c.Expected, items, f.Context); len(diffs) > 0 {
+			t.Errorf("%s: %v", c.ID, diffs)
+		}
+	}
+}
+
 func TestValidateDatesAndTimes(t *testing.T) {
 	req := fixtureRequest(t, "x")
 	d, w := Validate(&Result{Title: "x", DueDate: ptr("2026-02-30"), DueTime: ptr("25:00")}, req)

@@ -31,12 +31,12 @@ export function speechSupported(): boolean {
 	return ctor() !== undefined;
 }
 
-export function createRecognizer(): Recognizer | null {
+export function createRecognizer(continuous = false): Recognizer | null {
 	const C = ctor();
 	if (!C) return null;
 	const r = new C();
 	r.lang = 'fr-FR';
 	r.interimResults = true;
-	r.continuous = false;
+	r.continuous = continuous;
 	return r;
 }

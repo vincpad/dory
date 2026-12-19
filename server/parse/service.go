@@ -51,7 +51,12 @@ type parseInput struct {
 	Text     string `json:"text"`
 	Now      string `json:"now"`
 	Timezone string `json:"timezone"`
+	// Every task of a dictation (voice session) instead of one.
+	Multiple bool `json:"multiple"`
 }
+
+// maxTasks bounds a multi-task answer.
+const maxTasks = 20
 
 func (s *Service) handle(e *core.RequestEvent) error {
 	var in parseInput
@@ -80,7 +85,15 @@ func (s *Service) handle(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("", err)
 	}
-	resp := s.Run(e.Request.Context(), Request{Text: in.Text, Now: now, Location: loc, Context: userCtx})
+	req := Request{Text: in.Text, Now: now, Location: loc, Context: userCtx}
+	if in.Multiple {
+		many := s.RunMany(e.Request.Context(), req)
+		if many.Error != "" {
+			e.App.Logger().Warn("parse fallback", "provider", many.Provider, "error", many.Error, "detail", many.Detail)
+		}
+		return e.JSON(http.StatusOK, many)
+	}
+	resp := s.Run(e.Request.Context(), req)
 	if resp.Error != "" {
 		e.App.Logger().Warn("parse fallback", "provider", resp.Provider, "error", resp.Error, "detail", resp.Detail)
 	}
@@ -106,6 +119,34 @@ func (s *Service) Run(ctx context.Context, req Request) Response {
 	resp.Status = "ok"
 	resp.Raw = res
 	resp.Draft, resp.Warnings = Validate(res, req)
+	return resp
+}
+
+// RunMany extracts every task of a dictation. On provider failure the client
+// saves the raw text as one to_parse task.
+func (s *Service) RunMany(ctx context.Context, req Request) ManyResponse {
+	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	defer cancel()
+	req.Multiple = true
+	resp := ManyResponse{Provider: s.Provider.Name(), Items: []Item{}}
+	results, err := s.Provider.ParseMany(ctx, req)
+	if err != nil {
+		resp.Status = "to_parse"
+		resp.Error = "unavailable"
+		resp.Detail = err.Error()
+		if errors.Is(err, ErrQuota) {
+			resp.Error = "quota"
+		}
+		return resp
+	}
+	resp.Status = "ok"
+	for i, res := range results {
+		if i >= maxTasks || res == nil {
+			break
+		}
+		draft, warnings := Validate(res, req)
+		resp.Items = append(resp.Items, Item{Draft: draft, Warnings: warnings, Raw: res})
+	}
 	return resp
 }
 

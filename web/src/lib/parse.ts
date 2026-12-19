@@ -43,3 +43,28 @@ export async function parseText(text: string, now = new Date()): Promise<ParseRe
 		return { status: 'to_parse', provider: '', warnings: [], error: 'unavailable' };
 	}
 }
+
+export interface ParseItem {
+	draft: Draft;
+	warnings: string[];
+}
+
+export interface ManyResponse {
+	status: 'ok' | 'to_parse';
+	provider: string;
+	items: ParseItem[];
+	error?: 'unavailable' | 'quota';
+}
+
+/** Every task of a dictated passage (voice session). */
+export async function parseMany(text: string, now = new Date()): Promise<ManyResponse> {
+	try {
+		return await pb.send<ManyResponse>('/api/parse', {
+			method: 'POST',
+			body: { text, now: now.toISOString(), timezone: DEFAULT_TIMEZONE, multiple: true }
+		});
+	} catch (err) {
+		console.error(err);
+		return { status: 'to_parse', provider: '', items: [], error: 'unavailable' };
+	}
+}

@@ -237,3 +237,63 @@ func TestFallbackModelFromEnv(t *testing.T) {
 		t.Error("a fallback equal to the main model is useless")
 	}
 }
+
+func TestFakeParseMany(t *testing.T) {
+	req := fixtureRequest(t, "euh alors acheter du pain demain. Appeler maman puis préparer la valise : passeport, chargeur et maillot ; ah et réserver le taxi samedi")
+	results, err := Fake{}.ParseMany(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titles []string
+	for _, r := range results {
+		titles = append(titles, r.Title)
+	}
+	want := []string{"Acheter du pain", "Appeler maman", "Préparer la valise", "Réserver le taxi"}
+	if strings.Join(titles, "|") != strings.Join(want, "|") {
+		t.Fatalf("titles %q, want %q", titles, want)
+	}
+	if len(results[2].Subtasks) != 3 || *results[0].DueDate != "2026-12-20" || *results[3].DueDate != "2026-12-26" {
+		t.Fatalf("details lost: %+v", results)
+	}
+	req.Text = "euh non rien"
+	if results, _ := (Fake{}).ParseMany(context.Background(), req); len(results) != 0 {
+		t.Fatalf("no task expected, got %d", len(results))
+	}
+	req.Text = "lire. __fail__"
+	if _, err := (Fake{}).ParseMany(context.Background(), req); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("failure marker: %v", err)
+	}
+}
+
+func TestGeminiParseMany(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &got)
+		answer := `{"tasks":[{"title":"Acheter du pain"},{"title":"Appeler maman","due_date":"2026-12-20"}]}`
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]any{"text": answer}}}}},
+		})
+	}))
+	defer srv.Close()
+
+	req := fixtureRequest(t, "acheter du pain et appeler maman demain")
+	results, err := NewGemini("k", "m", "").WithBaseURL(srv.URL).ParseMany(context.Background(), req)
+	if err != nil || len(results) != 2 || results[1].Title != "Appeler maman" || results[0].Model != "m" {
+		t.Fatalf("results %+v %v", results, err)
+	}
+	system := got["systemInstruction"].(map[string]any)["parts"].([]any)[0].(map[string]any)["text"].(string)
+	if !strings.Contains(system, "plusieurs") || !strings.Contains(system, `{"tasks": [...]}`) {
+		t.Error("multi-task instructions missing from the prompt")
+	}
+	schema := got["generationConfig"].(map[string]any)["responseSchema"].(map[string]any)
+	if _, ok := schema["properties"].(map[string]any)["tasks"]; !ok {
+		t.Errorf("multi-task schema not used: %v", schema)
+	}
+
+	// Single-task prompts do not mention the multi-task mode.
+	single, _ := SystemPrompt(req)
+	if strings.Contains(single, "Découpage") {
+		t.Error("single-task prompt contains the multi-task section")
+	}
+}

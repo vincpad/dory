@@ -16,6 +16,33 @@ type CaseFile struct {
 	Timezone string      `json:"timezone"`
 	Context  UserContext `json:"context"`
 	Cases    []Case      `json:"cases"`
+	// Dictations with several tasks (voice session, "multiple": true).
+	MultiCases []MultiCase `json:"multi_cases"`
+}
+
+type MultiCase struct {
+	ID       string     `json:"id"`
+	Text     string     `json:"text"`
+	Tags     []string   `json:"tags"`
+	Expected []Expected `json:"expected"`
+}
+
+// CompareMany checks the number of tasks, then each task in order.
+func CompareMany(expected []Expected, items []Item, ctx UserContext) []string {
+	if len(items) != len(expected) {
+		titles := make([]string, len(items))
+		for i, it := range items {
+			titles[i] = it.Draft.Title
+		}
+		return []string{fmt.Sprintf("tasks: want %d, got %d %q", len(expected), len(items), titles)}
+	}
+	var diffs []string
+	for i, e := range expected {
+		for _, d := range Compare(e, items[i].Draft, ctx) {
+			diffs = append(diffs, fmt.Sprintf("task %d %s", i+1, d))
+		}
+	}
+	return diffs
 }
 
 type Case struct {

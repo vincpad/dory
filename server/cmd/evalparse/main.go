@@ -46,8 +46,8 @@ func main() {
 	if fb == "" {
 		fb = "none"
 	}
-	fmt.Printf("eval-parse: %d cases, model %s (fallback %s), now %s %s\n\n",
-		len(file.Cases), model, fb, file.Now, file.Timezone)
+	fmt.Printf("eval-parse: %d cases + %d multi-task dictations, model %s (fallback %s), now %s %s\n\n",
+		len(file.Cases), len(file.MultiCases), model, fb, file.Now, file.Timezone)
 
 	filter := map[string]bool{}
 	for _, s := range strings.Split(*only, ",") {
@@ -122,6 +122,62 @@ func main() {
 			}
 			if raw, err := json.Marshal(resp.Raw); err == nil {
 				fmt.Printf("      llm output: %s\n", raw)
+			}
+		}
+		if resp.Error == "quota" {
+			fmt.Println("\nquota exceeded: stopping")
+			break
+		}
+	}
+
+	for _, c := range file.MultiCases {
+		if len(filter) > 0 && !filter[c.ID] && !anyTag(c.Tags, filter) {
+			continue
+		}
+		if run > 0 {
+			time.Sleep(*delay)
+		}
+		run++
+		req, err := file.Request(parse.Case{Text: c.Text})
+		if err != nil {
+			fail(err.Error())
+		}
+		resp := svc.RunMany(context.Background(), req)
+		for attempt := 1; attempt <= *retries && resp.Status != "ok" && resp.Error != "quota"; attempt++ {
+			fmt.Printf("      retried after transient error (attempt %d: %s)\n", attempt, resp.Detail)
+			time.Sleep(*retryPause)
+			resp = svc.RunMany(context.Background(), req)
+		}
+		var diffs []string
+		if resp.Status != "ok" {
+			diffs = []string{fmt.Sprintf("provider error: %s: %s", resp.Error, resp.Detail)}
+		} else {
+			diffs = parse.CompareMany(c.Expected, resp.Items, file.Context)
+		}
+		ok := len(diffs) == 0
+		if ok {
+			passed++
+		}
+		for _, tag := range c.Tags {
+			counts := byTag[tag]
+			counts[1]++
+			if ok {
+				counts[0]++
+			}
+			byTag[tag] = counts
+		}
+		status := "PASS"
+		if !ok {
+			status = "FAIL"
+		}
+		fmt.Printf("%s  %-32s %q\n", status, c.ID, c.Text)
+		for _, d := range diffs {
+			fmt.Printf("      %s\n", d)
+		}
+		if !ok && resp.Status == "ok" {
+			for i, it := range resp.Items {
+				raw, _ := json.Marshal(it.Raw)
+				fmt.Printf("      task %d llm output: %s\n", i+1, raw)
 			}
 		}
 		if resp.Error == "quota" {

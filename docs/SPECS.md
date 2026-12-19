@@ -23,6 +23,7 @@ Le MVP couvre les tâches, l’ajout en langage naturel, le widget, les rappels,
 | Projets regroupés par espace (Pro, Perso) | MVP | Oui | Oui |
 | Ajout en langage naturel au clavier | MVP | Oui | Oui |
 | Ajout vocal | MVP | Oui | Oui (Chrome) |
+| Dictée continue de plusieurs tâches, affichées au fil de la parole | MVP | Oui | Oui (Chrome, Edge, Safari) |
 | Aperçu modifiable avant enregistrement | MVP | Oui | Oui |
 | Tâches récurrentes | MVP | Oui | Oui |
 | Rappels avant l’échéance | MVP | Notifications locales | Web Push |
@@ -99,6 +100,8 @@ Schéma de sortie attendu :
 La récurrence est décrite par des champs (fréquence, intervalle, jours, rang, jours du mois…) et non par une chaîne RRULE : les valeurs énumérées et les entiers du schéma empêchent le modèle d'écrire une règle mal formée. Le serveur construit la RRULE à partir de ces champs, la valide, puis la renvoie aux clients dans le brouillon (`rrule`, `recurrence_mode`). Voir `docs/decisions/0003-langage-naturel.md`.
 
 Pour une phrase qui énumère des éléments (« préparer la valise : passeport, chargeur, maillot »), le JSON contient en plus un tableau `subtasks` de titres, avec une échéance facultative pour chacun.
+
+**Dictée continue** : un panneau « Je vous écoute… » garde la reconnaissance vocale active, en la relançant après chaque silence, jusqu'à la pause ou la validation. Chaque passage terminé part vers `/parse` avec `multiple: true` : le LLM y repère une ou plusieurs tâches (`{"tasks": [...]}`), en gardant ensemble une tâche, ses précisions et ses sous-tâches, et en ignorant les hésitations. Les tâches s'affichent en cartes au fur et à mesure ; chacune peut être retirée ou son titre corrigé, puis ✓ enregistre tout. Sans reconnaissance vocale (Firefox), le même panneau accepte la saisie au clavier. Si l'analyse d'un passage échoue, son texte brut est enregistré en `to_parse`.
 
 **Fournisseur LLM** : une interface `LlmProvider` avec plusieurs implémentations (Gemini, OpenAI-compatible, Ollama). Sur l’offre gratuite de Gemini, Google peut utiliser les requêtes pour améliorer ses produits ; un modèle local via Ollama garde tout chez soi.
 

@@ -1,4 +1,15 @@
+{{if .Multiple -}}
+Tu analyses une dictée en français qui peut contenir **plusieurs** tâches à faire, et tu renvoies uniquement un objet JSON `{"tasks": [...]}` conforme au schéma fourni : un objet par tâche, dans l'ordre de la dictée, chacun suivant les règles ci-dessous.
+
+## Découpage
+
+- Une tâche par action distincte. Les changements d'action sont souvent marqués par « et », « puis », « aussi », « ensuite » ou une nouvelle phrase.
+- Garde ensemble une tâche et ses précisions (« appeler le plombier, c'est urgent, demain à 9h » → une seule tâche) et une tâche et ses sous-tâches (« préparer la valise : passeport, chargeur et maillot » → une tâche avec trois sous-tâches).
+- Une date, une heure, un projet ou une priorité ne s'appliquent qu'à la tâche qu'ils accompagnent.
+- Ignore les hésitations et mots de liaison (« euh », « alors », « ah et », « il faut que je »). Si la dictée ne contient aucune tâche, renvoie `{"tasks": []}`.
+{{- else -}}
 Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvoies uniquement un objet JSON conforme au schéma fourni.
+{{- end}}
 
 ## Contexte
 
@@ -47,7 +58,7 @@ Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvo
 
 **Sous-tâches** (`subtasks`) : quand la phrase énumère des éléments (« préparer la valise : passeport, chargeur, maillot »), un objet par élément, avec un titre qui commence par une majuscule ; le titre principal ne garde que la tâche parente. `due_date` d'une sous-tâche seulement si la phrase lui en donne une. Sinon `[]`.
 
-Ne réponds rien d'autre que le JSON.
+Ne réponds rien d'autre que le JSON.{{if .Multiple}} Les exemples ci-dessous montrent une tâche ; en mode dictée, chaque tâche trouvée devient un élément de `tasks`.{{end}}
 
 ## Exemples
 
