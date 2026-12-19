@@ -25,6 +25,10 @@ NODE_RUN ?= docker run --rm \
 	$(NODE_IMAGE)
 WEB_DEPS := ../scripts/web-deps.sh
 
+# Android builds run on the host: the emulator and adb need it anyway.
+ANDROID_SDK ?= $(or $(ANDROID_HOME),$(wildcard /opt/homebrew/share/android-commandlinetools))
+ANDROID_JAVA ?= $(or $(JAVA_HOME),$(shell /usr/libexec/java_home -v 21 2>/dev/null))
+
 define not_implemented
 	@echo "$(1) : pas encore implémenté"
 endef
@@ -79,8 +83,12 @@ test-web: ## svelte-check + Vitest
 e2e: ## Playwright against the dev stack (make dev first); screenshot in web/test-results/
 	./scripts/e2e.sh
 
-android-test: ## Android JVM unit tests
-	$(call not_implemented,android-test)
+android-test: ## Android JVM unit tests (host SDK; skipped with a warning without it)
+	@if [ -z "$(ANDROID_SDK)" ]; then \
+		echo "android-test : SDK Android introuvable (ANDROID_HOME), tests Android ignorés"; \
+	else \
+		cd android && ANDROID_HOME="$(ANDROID_SDK)" JAVA_HOME="$(ANDROID_JAVA)" ./gradlew --no-daemon -q testDebugUnitTest; \
+	fi
 
 android-it: ## Android instrumented tests (emulator)
 	$(call not_implemented,android-it)
