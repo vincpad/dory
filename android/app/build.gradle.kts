@@ -48,13 +48,18 @@ android {
 
     buildTypes {
         debug {
-            // The dev stack (make dev) seen from the emulator.
+            // The dev stack (make dev) seen from the emulator, with its seed
+            // account (make seed) prefilled on the login screen.
             buildConfigField("String", "DEFAULT_SERVER", "\"http://10.0.2.2:8090\"")
+            buildConfigField("String", "DEV_EMAIL", "\"alice@example.com\"")
+            buildConfigField("String", "DEV_PASSWORD", "\"password123\"")
         }
         release {
             // The APK is public (GitHub releases): no server address in it, the
             // user types theirs once at login.
             buildConfigField("String", "DEFAULT_SERVER", "\"https://\"")
+            buildConfigField("String", "DEV_EMAIL", "\"\"")
+            buildConfigField("String", "DEV_PASSWORD", "\"\"")
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -119,6 +124,7 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
 
     implementation(libs.unifiedpush.connector)
+    implementation(libs.glance.appwidget)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
@@ -128,6 +134,7 @@ dependencies {
     implementation(libs.lib.recur)
 
     testImplementation(libs.junit)
+    testImplementation(libs.glance.appwidget.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)

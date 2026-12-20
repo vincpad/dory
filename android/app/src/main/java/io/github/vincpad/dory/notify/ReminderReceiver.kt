@@ -9,6 +9,7 @@ import io.github.vincpad.dory.data.local.AppDatabase
 import io.github.vincpad.dory.data.remote.SessionStore
 import io.github.vincpad.dory.data.repo.TaskRepository
 import io.github.vincpad.dory.domain.TaskViews
+import io.github.vincpad.dory.widget.WidgetRefresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -111,6 +112,8 @@ class SystemEventsReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 scheduler.reschedule()
+                // Boot, clock or time zone change: « aujourd'hui » may differ.
+                WidgetRefresh.refresh(context)
             } finally {
                 result.finish()
             }

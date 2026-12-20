@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import io.github.vincpad.dory.data.local.AppDatabase
 import io.github.vincpad.dory.notify.ReminderScheduler
+import io.github.vincpad.dory.widget.WidgetRefresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -39,6 +40,17 @@ class DoryApp :
             combine(db.tasks().observeAll(), db.refs().observeReminders()) { _, _ -> }
                 .debounce(1_000)
                 .collect { reminders.reschedule() }
+        }
+        // Any change of what the widget shows (local write or sync) redraws it.
+        scope.launch {
+            combine(
+                db.tasks().observeAll(),
+                db.refs().observeProjects(),
+                db.refs().observeMembers(),
+                db.refs().observeSpaces(),
+            ) { _, _, _, _ -> }
+                .debounce(500)
+                .collect { WidgetRefresh.refresh(this@DoryApp) }
         }
     }
 }

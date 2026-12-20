@@ -34,7 +34,7 @@ define not_implemented
 endef
 
 .PHONY: help ci dev down logs ps seed smoke web-dev test test-server test-web e2e \
-	android-test android-it emulator eval-parse lint lint-server lint-web lint-android
+	android-test android-it emulator emulator-gui eval-parse lint lint-server lint-web lint-android
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -95,6 +95,13 @@ android-it: ## Android instrumented tests on the emulator against make dev (scri
 
 emulator: ## Start the headless test emulator (AVD todo_api)
 	./scripts/emulator.sh
+
+emulator-gui: ## Start the emulator with a window, install the debug app, forward the dev stack
+	WINDOW=1 ANDROID_HOME="$(ANDROID_SDK)" ./scripts/emulator.sh
+	cd android && ANDROID_HOME="$(ANDROID_SDK)" JAVA_HOME="$(ANDROID_JAVA)" ./gradlew -q installDebug
+	"$(ANDROID_SDK)/platform-tools/adb" -e shell pm grant io.github.vincpad.dory android.permission.ACCESS_LOCAL_NETWORK
+	"$(ANDROID_SDK)/platform-tools/adb" -e shell pm grant io.github.vincpad.dory android.permission.POST_NOTIFICATIONS
+	"$(ANDROID_SDK)/platform-tools/adb" -e shell am start -n io.github.vincpad.dory/.MainActivity >/dev/null
 
 eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota). ARGS="-only=recurrence"
 	@test -f .env || { echo "eval-parse needs GEMINI_API_KEY in .env"; exit 2; }

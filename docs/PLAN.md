@@ -106,9 +106,9 @@ Oubliée dans le découpage initial, alors que les specs la prévoient dans le M
 
 ## Phase 8 — Widget
 
-- [ ] Widget Glance : tâches non terminées triées comme la vue Aujourd'hui, case à cocher, boutons micro et texte, filtre d'espace choisi à l'ajout, `SizeMode.Responsive`
-- [ ] Activités transparentes d'ajout rapide (texte et voix) partagées avec l'app
-- [ ] Rafraîchissement après chaque écriture Room et à minuit
+- [x] Widget Glance : tâches non terminées triées comme la vue Aujourd'hui, case à cocher, boutons micro et texte, filtre d'espace choisi à l'ajout, `SizeMode.Responsive`
+- [x] Activités transparentes d'ajout rapide (texte et voix) partagées avec l'app
+- [x] Rafraîchissement après chaque écriture Room et à minuit
 
 **Vérification** : tests `glance-appwidget-testing` ; sur émulateur, ajout du widget, capture d'écran, ajout via `debug_text`, la tâche apparaît dans le widget.
 

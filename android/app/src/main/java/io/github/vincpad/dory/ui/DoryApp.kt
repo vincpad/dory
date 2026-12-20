@@ -19,7 +19,11 @@ import androidx.navigation.compose.rememberNavController
 import io.github.vincpad.dory.domain.LocalNetwork
 
 @Composable
-fun DoryRoot(app: AppViewModel = hiltViewModel()) {
+fun DoryRoot(
+    openTask: String? = null,
+    onTaskOpened: () -> Unit = {},
+    app: AppViewModel = hiltViewModel(),
+) {
     val loggedIn by app.loggedIn.collectAsStateWithLifecycle()
     when (loggedIn) {
         null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -33,6 +37,13 @@ fun DoryRoot(app: AppViewModel = hiltViewModel()) {
                 if (server.isNotEmpty() && needsLocalNetworkPermission(context, server)) ask.launch(LocalNetwork.PERMISSION)
             }
             val nav = rememberNavController()
+            // A notification or the widget asked for a task.
+            LaunchedEffect(openTask) {
+                if (openTask != null) {
+                    nav.navigate("task/$openTask") { launchSingleTop = true }
+                    onTaskOpened()
+                }
+            }
             NavHost(nav, startDestination = "home") {
                 composable("home") {
                     HomeScreen(

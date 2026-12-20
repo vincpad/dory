@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Starts the headless test emulator (AVD "todo_api") and waits for the boot.
+# Starts the test emulator (AVD "todo_api"), headless or with a window
+# (WINDOW=1), and waits for the boot.
 # Uses the Google APIs image of the latest stable API installed: arm64-v8a on
 # Apple Silicon, x86_64 elsewhere.
 set -euo pipefail
@@ -29,7 +30,12 @@ fi
 if adb devices | grep -q '^emulator-'; then
   echo "Un émulateur tourne déjà"
 else
-  emulator -avd "$AVD" -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >/tmp/emulator-$AVD.log 2>&1 &
+  if [[ "${WINDOW:-0}" == 1 ]]; then
+    # With a window, to try the app by hand (make emulator-gui).
+    emulator -avd "$AVD" -no-audio -no-boot-anim >/tmp/emulator-$AVD.log 2>&1 &
+  else
+    emulator -avd "$AVD" -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >/tmp/emulator-$AVD.log 2>&1 &
+  fi
   echo "Émulateur lancé (logs : /tmp/emulator-$AVD.log)"
 fi
 

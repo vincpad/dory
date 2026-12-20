@@ -63,6 +63,7 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | `make e2e` | Playwright (image officielle, réseau de la stack) contre `make dev` ; captures dans `web/test-results/` |
 | `make android-test` | `cd android && ./gradlew testDebugUnitTest` |
 | `make emulator` | démarre l'émulateur de test sans fenêtre (`scripts/emulator.sh`) |
+| `make emulator-gui` | émulateur avec fenêtre pour essayer l'app à la main : installe le build debug (compte de dev `alice@example.com` prérempli) contre `make dev` |
 | `make android-it` | test instrumenté sur émulateur contre `make dev` (`scripts/android-it.sh` : compte jetable, `am instrument`) |
 | `make eval-parse` | **manuel uniquement** : rejoue `parse_cases.json` contre Gemini réel (consomme du quota) et affiche le taux de réussite ; `ARGS="-only=<id ou tag>"` pour un sous-ensemble |
 | `make lint` | `go vet`, `gofmt -l`, `eslint`/`prettier`, `ktlint` |

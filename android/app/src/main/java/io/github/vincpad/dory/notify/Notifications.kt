@@ -54,7 +54,7 @@ object Notifications {
             PendingIntent.getActivity(
                 context,
                 notificationId(task.id),
-                Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TASK_ID, task.id),
+                MainActivity.openTask(context, task.id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         val notification =

@@ -36,8 +36,9 @@ import io.github.vincpad.dory.domain.LocalNetwork
 @Composable
 fun LoginScreen(vm: AppViewModel) {
     var server by rememberSaveable { mutableStateOf(BuildConfig.DEFAULT_SERVER) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    // Debug builds prefill the dev seed account; release builds leave them empty.
+    var email by rememberSaveable { mutableStateOf(BuildConfig.DEV_EMAIL) }
+    var password by rememberSaveable { mutableStateOf(BuildConfig.DEV_PASSWORD) }
     val error by vm.error.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
