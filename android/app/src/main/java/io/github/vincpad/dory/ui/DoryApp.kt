@@ -2,6 +2,8 @@ package io.github.vincpad.dory.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,7 +46,15 @@ fun DoryRoot(
                     onTaskOpened()
                 }
             }
-            NavHost(nav, startDestination = "home") {
+            NavHost(
+                nav,
+                startDestination = "home",
+                // No animations anywhere (user's choice): screens switch at once.
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+            ) {
                 composable("home") {
                     HomeScreen(
                         onOpenTask = { nav.navigate("task/$it") },

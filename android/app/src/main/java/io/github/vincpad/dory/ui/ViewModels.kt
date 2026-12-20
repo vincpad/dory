@@ -214,6 +214,12 @@ class HomeViewModel
 
         fun refresh() = scheduler.syncNow()
 
+        /** Drag and drop in a project: new parent and place. */
+        fun drop(
+            taskId: String,
+            drop: io.github.vincpad.dory.domain.Drop,
+        ) = viewModelScope.launch { repo.moveTo(taskId, drop.parentId, drop.before, drop.after) }
+
         /** Moves a task one step up or down among its siblings (manual order). */
         fun move(
             task: TaskEntity,
@@ -254,6 +260,17 @@ class TaskDetailViewModel
 
         fun toggle(taskId: String) = viewModelScope.launch { repo.toggleComplete(taskId) }
 
+        val dueCounts = repo.observeDueCounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+        fun setDue(due: io.github.vincpad.dory.domain.Due) =
+            update {
+                it.copy(
+                    dueDate = due.date?.toString().orEmpty(),
+                    dueTime = if (due.date == null) "" else due.time,
+                    rrule = if (due.date == null) "" else due.rrule,
+                )
+            }
+
         fun addSubtask(title: String) =
             viewModelScope.launch {
                 val parent = task.value ?: return@launch
@@ -290,6 +307,8 @@ class QuickAddViewModel
         private val clock: Clock,
     ) : ViewModel() {
         val state = MutableStateFlow<QuickAddState>(QuickAddState.Idle)
+
+        val dueCounts = repo.observeDueCounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
         /** Parses [text]; offline or provider failure saves it as to_parse. */
         fun analyze(

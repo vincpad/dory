@@ -117,4 +117,9 @@
         <item quantity="many">%d aujourd\'hui</item>
         <item quantity="other">%d aujourd\'hui</item>
     </plurals>
+    <!-- Task lists -->
+    <string name="show_subtasks">Afficher les sous-tâches</string>
+    <string name="hide_subtasks">Masquer les sous-tâches</string>
+    <string name="action_indent">Mettre en sous-tâche</string>
+    <string name="action_outdent">Remettre au premier niveau</string>
 </resources>

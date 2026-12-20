@@ -4,13 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vincpad.dory.R
-import io.github.vincpad.dory.domain.TaskViews
+import io.github.vincpad.dory.domain.Due
+import io.github.vincpad.dory.domain.DueDates
 import java.time.LocalDate
 
 /** Text quick add: /api/parse, editable preview, save. Voice comes in phase 7. */
@@ -42,14 +40,13 @@ fun QuickAddSheet(
     val state by vm.state.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf("") }
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = {
+    var editDue by remember { mutableStateOf(false) }
+    val dueCounts by vm.dueCounts.collectAsStateWithLifecycle()
+    InstantSheet(onDismiss = {
         vm.reset()
         onDismiss()
     }) {
-        Column(
-            Modifier.padding(16.dp).imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (val s = state) {
                 is QuickAddState.Preview -> {
                     val d = s.draft
@@ -59,16 +56,37 @@ fun QuickAddSheet(
                         label = { Text(stringResource(R.string.task_title)) },
                         modifier = Modifier.fillMaxWidth().testTag("preview-title"),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (d.dueDate.isNotEmpty()) {
-                            FilterChip(true, {}, label = {
-                                Text(
-                                    TaskViews.formatDue(LocalDate.parse(d.dueDate), LocalDate.now()) +
-                                        (if (d.dueTime.isNotEmpty()) " ${d.dueTime}" else ""),
-                                )
-                            })
-                        }
-                        if (d.rrule.isNotEmpty()) FilterChip(true, {}, label = { Text("↻ ${d.rrule}") })
+                    // The date chip opens the date panel (fix what the analysis got wrong).
+                    FilterChip(
+                        selected = d.dueDate.isNotEmpty(),
+                        onClick = { editDue = true },
+                        label = {
+                            Text(
+                                DueDates.summary(
+                                    Due(d.dueDate.takeIf { it.isNotEmpty() }?.let(LocalDate::parse), d.dueTime, d.rrule),
+                                    LocalDate.now(),
+                                ),
+                            )
+                        },
+                        modifier = Modifier.testTag("preview-date"),
+                    )
+                    if (editDue) {
+                        DueDateSheet(
+                            initial = Due(d.dueDate.takeIf { it.isNotEmpty() }?.let(LocalDate::parse), d.dueTime, d.rrule),
+                            today = LocalDate.now(),
+                            taskCounts = dueCounts,
+                            onDismiss = { editDue = false },
+                            onSave = { due ->
+                                vm.edit {
+                                    it.copy(
+                                        dueDate = due.date?.toString().orEmpty(),
+                                        dueTime = if (due.date == null) "" else due.time,
+                                        rrule = if (due.date == null) "" else due.rrule,
+                                    )
+                                }
+                                editDue = false
+                            },
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (p in 1..4) {

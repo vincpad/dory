@@ -2,6 +2,7 @@ package io.github.vincpad.dory.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,18 +12,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -80,46 +84,45 @@ fun TaskRowItem(
     progress: Progress?,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
-    onMove: ((up: Boolean) -> Unit)? = null,
+    modifier: Modifier = Modifier,
     indent: Boolean = false,
+    /** null: no subtasks to fold; else whether they are hidden. */
+    collapsed: Boolean? = null,
+    onToggleCollapse: () -> Unit = {},
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Column(
-        Modifier
+    Row(
+        modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onOpen, onLongClick = { if (onMove != null) menu = true })
+            .padding(start = if (indent) 40.dp else 12.dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onOpen)
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             .testTag("task:${task.title}"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            Modifier.padding(start = if (indent) 44.dp else 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            PriorityCircle(task, onToggle)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                parentTitle?.let {
-                    Text("$it ›", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(
-                    task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textDecoration = if (task.status == "done") TextDecoration.LineThrough else null,
-                )
-                Meta(task, today, projectTitle, progress)
+        PriorityCircle(task, onToggle)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            parentTitle?.let {
+                Text("$it ›", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Text(
+                task.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (task.status == "done") TextDecoration.LineThrough else null,
+                color = if (task.status == "done") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+            Meta(task, today, projectTitle, progress)
         }
-        HorizontalDivider()
-        if (onMove != null) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.move_up)) }, onClick = {
-                    menu = false
-                    onMove(true)
-                })
-                DropdownMenuItem(text = { Text(stringResource(R.string.move_down)) }, onClick = {
-                    menu = false
-                    onMove(false)
-                })
+        if (collapsed != null) {
+            IconButton(onClick = onToggleCollapse, modifier = Modifier.size(32.dp).testTag("fold:${task.title}")) {
+                Icon(
+                    if (collapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                    stringResource(if (collapsed) R.string.show_subtasks else R.string.hide_subtasks),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -147,8 +150,11 @@ private fun Meta(
     if (progress != null && progress.total > 0) parts += "☑ ${progress.done}/${progress.total}" to null
     projectTitle?.let { parts += it to null }
     if (parts.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((text, color) in parts) {
+            if (color == DueGreen || color == Overdue) {
+                Icon(Icons.Outlined.CalendarMonth, null, tint = color, modifier = Modifier.size(14.dp).padding(end = 0.dp))
+            }
             Text(
                 text,
                 style = MaterialTheme.typography.labelMedium,

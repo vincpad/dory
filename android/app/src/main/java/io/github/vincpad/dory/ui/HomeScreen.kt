@@ -296,7 +296,6 @@ fun TaskSections(
     state: HomeState,
     onOpenTask: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
-    onMove: ((TaskEntity, List<TaskEntity>, Boolean) -> Unit)? = null,
 ) {
     if (sections.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -305,7 +304,7 @@ fun TaskSections(
         return
     }
     LazyColumn(Modifier.fillMaxSize().testTag("task-list")) {
-        for (section in sections) taskSection(section, view, state, onOpenTask, onToggle, onMove)
+        for (section in sections) taskSection(section, view, state, onOpenTask, onToggle)
     }
 }
 
@@ -315,7 +314,6 @@ private fun LazyListScope.taskSection(
     state: HomeState,
     onOpenTask: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
-    onMove: ((TaskEntity, List<TaskEntity>, Boolean) -> Unit)?,
 ) {
     if (section.title.isNotEmpty()) {
         item(key = "h-${section.key}") {
@@ -326,7 +324,6 @@ private fun LazyListScope.taskSection(
             )
         }
     }
-    val siblings = section.rows.map { it.task }
     for (row in section.rows) {
         item(key = "${section.key}-${row.task.id}") {
             TaskRowItem(
@@ -337,7 +334,6 @@ private fun LazyListScope.taskSection(
                 progress = row.progress,
                 onToggle = { onToggle(row.task) },
                 onOpen = { onOpenTask(row.task.id) },
-                onMove = onMove?.let { move -> { up: Boolean -> move(row.task, siblings, up) } },
             )
         }
         for (child in row.children) {
@@ -350,7 +346,6 @@ private fun LazyListScope.taskSection(
                     progress = null,
                     onToggle = { onToggle(child) },
                     onOpen = { onOpenTask(child.id) },
-                    onMove = onMove?.let { move -> { up: Boolean -> move(child, row.children, up) } },
                     indent = true,
                 )
             }
@@ -358,7 +353,7 @@ private fun LazyListScope.taskSection(
     }
 }
 
-/** Project screen: manual order, subtasks nested, move up/down by long press. */
+/** Project screen: manual order, subtasks nested, drag and drop (long press). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectScreen(
@@ -385,8 +380,12 @@ fun ProjectScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            val sections = ctx?.let { TaskViews.build(View.PROJECT, it.copy(spaceFilter = "", projectId = projectId)) }.orEmpty()
-            TaskSections(sections, View.PROJECT, state, onOpenTask, vm::toggle) { task, siblings, up -> vm.move(task, siblings, up) }
+            val rows =
+                ctx
+                    ?.let { TaskViews.build(View.PROJECT, it.copy(spaceFilter = "", projectId = projectId)) }
+                    .orEmpty()
+                    .flatMap { it.rows }
+            ProjectTaskList(rows, state.todayDate, onOpenTask, vm::toggle, vm::drop)
         }
     }
     if (quickAdd) {

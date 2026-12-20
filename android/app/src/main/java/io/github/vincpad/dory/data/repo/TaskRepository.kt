@@ -10,6 +10,8 @@ import io.github.vincpad.dory.data.remote.Draft
 import io.github.vincpad.dory.data.remote.SessionStore
 import io.github.vincpad.dory.domain.FractionalIndex
 import io.github.vincpad.dory.domain.Recurrence
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -39,6 +41,23 @@ class TaskRepository(
     fun observeTasks() = tasks.observeAll()
 
     fun observeTask(id: String) = tasks.observe(id)
+
+    /** Open tasks per due day (dots of the date panel's calendar). */
+    fun observeDueCounts(): Flow<Map<LocalDate, Int>> =
+        tasks.observeAll().map { all ->
+            all
+                .filter { it.deletedAt.isEmpty() && it.status != "done" && it.dueDate.isNotEmpty() }
+                .groupingBy { LocalDate.parse(it.dueDate) }
+                .eachCount()
+        }
+
+    /** Drag and drop: new parent ("" = top level) and a position between two siblings. */
+    suspend fun moveTo(
+        id: String,
+        parentId: String,
+        before: String?,
+        after: String?,
+    ) = update(id) { it.copy(parentId = parentId, position = FractionalIndex.keyBetween(before, after)) }
 
     /** Creates a task at the end of its siblings. */
     suspend fun create(draft: TaskEntity): TaskEntity {
