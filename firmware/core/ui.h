@@ -1,0 +1,142 @@
+// Screens and navigation of the device (docs/eink/DESIGN.md). Portable: the
+// platform (ESP-IDF or the host simulator) feeds button events and timers,
+// implements Services, and pushes the rendered frame to the panel.
+#pragma once
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "canvas.h"
+#include "model.h"
+
+namespace dory {
+
+enum class Key { Up, Down, Ok, Back };
+// Short: released quickly. Long: ● held 0.8 s. Repeat: ▲▼ held.
+// HoldStart / HoldEnd: BOOT held past 0.4 s, then released (dictation).
+enum class Press { Short, Long, Repeat, HoldStart, HoldEnd };
+
+struct Event {
+    Key key;
+    Press press;
+};
+
+enum class Refresh { None, Partial, Full };
+
+struct Status {
+    std::string time;  // « 14:32 », empty until the clock is set
+    std::string syncedAt;
+    bool online = false;
+    int battery = -1;  // %, -1 unknown
+    int pendingVoice = 0;
+};
+
+// What the core asks of the platform. Network calls block (the UI shows a
+// waiting screen first, see Shell::tick).
+class Services {
+public:
+    virtual ~Services() = default;
+    // Tasks (offline: queued and replayed by the platform; true = accepted).
+    virtual bool completeTask(const Task& t) = 0;
+    virtual bool postpone(const Task& t, const std::string& date) = 0;
+    virtual bool setPriority(const Task& t, int priority) = 0;
+    virtual bool deleteTask(const Task& t) = 0;
+    // Dictation.
+    virtual bool startRecording() = 0;
+    virtual void stopRecording() = 0;
+    virtual void cancelRecording() = 0;
+    virtual uint32_t recordingMs() = 0;
+    virtual int recordingLevel() = 0;  // 0..100
+    // Uploads the last recording. status "" = no network (kept for later).
+    virtual VoiceResult sendRecording() = 0;
+    virtual bool createTasks(const std::vector<Draft>& drafts, const std::string& transcript) = 0;
+    // Pairing and settings.
+    virtual bool paired() = 0;
+    virtual std::string startPairing() = 0;  // the code, "" on failure
+    virtual int pollPairing() = 0;            // 0 pending, 1 paired, -1 failed
+    virtual std::string wifiName() = 0;
+    virtual std::string version() = 0;
+    virtual bool flipped() = 0;
+    virtual void setFlipped(bool f) = 0;
+    virtual std::string space() = 0;  // "" = every space
+    virtual void setSpace(const std::string& id) = 0;
+};
+
+class Shell;
+
+class View {
+public:
+    virtual ~View() = default;
+    virtual void render(Canvas& c, Shell& s) = 0;
+    virtual void handle(Event e, Shell& s) = 0;
+    virtual void tick(uint32_t nowMs, Shell& s) {}
+    virtual bool keepAwake() const { return false; }
+    // Dictation (BOOT held) is refused on this screen (it is already one).
+    virtual bool dictation() const { return false; }
+    // Closed when a new dictation starts (result or message of the previous one).
+    virtual bool dismissOnDictation() const { return false; }
+};
+
+class Shell {
+public:
+    Shell(Services& services, TodayData& data, Status& status);
+
+    void handle(Event e, uint32_t nowMs);
+    // Timers and deferred work. Call after the frame was shown: work queued
+    // by a screen (e.g. sending a recording) runs here, so the waiting screen
+    // is already on the panel.
+    void tick(uint32_t nowMs);
+    void render(Canvas& c);
+    void renderAmbient(Canvas& c);
+    // What the last changes need; resets to None.
+    Refresh takeRefresh();
+    bool keepAwake() const;
+    // Data or status changed (sync): redraw.
+    void dataChanged() { markPartial(); }
+
+    // For screens.
+    Services& services() { return services_; }
+    TodayData& data() { return data_; }
+    Status& status() { return status_; }
+    uint32_t now() const { return now_; }
+    void push(std::unique_ptr<View> v);
+    void pop();
+    void replace(std::unique_ptr<View> v);
+    void home();
+    void markPartial();
+    void markFull() { refresh_ = Refresh::Full; }
+    void later(std::function<void()> work) { work_.push_back(std::move(work)); }
+    // Undo banner: the action runs after 5 s unless BOOT cancels it.
+    void deferred(std::string label, std::function<void()> commit, std::string hiddenTaskId);
+    bool hidden(const std::string& taskId) const;
+    bool bannerActive() const { return !banner_.empty(); }
+    const std::string& banner() const { return banner_; }
+    void commitPending();
+    void removeTask(const std::string& id);
+
+private:
+    Services& services_;
+    TodayData& data_;
+    Status& status_;
+    std::vector<std::unique_ptr<View>> stack_;
+    std::vector<std::function<void()>> work_;
+    Refresh refresh_ = Refresh::Full;
+    uint32_t now_ = 0;
+    std::string banner_, hiddenId_;
+    std::function<void()> pending_;
+    uint32_t pendingAt_ = 0;
+};
+
+// Shared drawing pieces.
+namespace draw {
+void statusBar(Canvas& c, const std::string& title, const Status& st);
+void footer(Canvas& c, const std::string& line1, const std::string& line2);
+void checkbox(Canvas& c, int x, int y, int size, Color col);
+std::string upper(std::string_view s);
+}  // namespace draw
+
+std::unique_ptr<View> makeLauncher();
+
+}  // namespace dory

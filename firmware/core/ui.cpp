@@ -1,0 +1,976 @@
+#include "ui.h"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "dates.h"
+#include "icons.h"
+
+namespace dory {
+
+using namespace fonts;
+
+constexpr int W = Canvas::kWidth;
+constexpr int kTop = 44;       // below the status bar
+constexpr int kBottom = 734;   // footer line
+constexpr uint32_t kUndoMs = 5000;
+constexpr uint32_t kMaxRecordMs = 60000;
+constexpr Color B = Color::Black;
+constexpr Color Wh = Color::White;
+
+// --- Drawing helpers ---------------------------------------------------------
+
+namespace draw {
+
+void statusBar(Canvas& c, const std::string& title, const Status& st) {
+    c.text(18, 28, Canvas::ellipsize(title, b20, 230), b20, B);
+    std::string right;
+    if (!st.time.empty()) right = st.time;
+    auto add = [&](const std::string& part) { right += right.empty() ? part : " · " + part; };
+    add(st.online ? "Wi-Fi" : "hors ligne");
+    if (st.pendingVoice > 0) add("⟳ " + std::to_string(st.pendingVoice));
+    if (st.battery >= 0) add(std::to_string(st.battery) + " %");
+    // The time in bold, the rest regular.
+    int x = 462 - Canvas::textWidth(right, r16);
+    if (!st.time.empty()) {
+        int tw = c.text(x, 28, st.time, b15, B);
+        c.text(x + tw, 28, right.substr(st.time.size()), r16, B);
+    } else {
+        c.text(x, 28, right, r16, B);
+    }
+    c.hline(0, 42, W, 2, B);
+}
+
+void footer(Canvas& c, const std::string& line1, const std::string& line2) {
+    c.hline(0, kBottom, W, 2, B);
+    c.text(18, 760, line1, r16, B);
+    c.text(18, 784, line2, r16, B);
+}
+
+void checkbox(Canvas& c, int x, int y, int size, Color col) { c.rect(x, y, size, size, 3, col); }
+
+std::string upper(std::string_view s) {
+    static const char* pairs[][2] = {{"à", "À"}, {"â", "Â"}, {"ä", "Ä"}, {"ç", "Ç"}, {"é", "É"}, {"è", "È"},
+                                     {"ê", "Ê"}, {"ë", "Ë"}, {"î", "Î"}, {"ï", "Ï"}, {"ô", "Ô"}, {"ö", "Ö"},
+                                     {"ù", "Ù"}, {"û", "Û"}, {"ü", "Ü"}, {"œ", "Œ"}};
+    std::string out;
+    for (size_t i = 0; i < s.size();) {
+        size_t start = i;
+        uint32_t cp = nextCodepoint(s, i);
+        std::string_view ch = s.substr(start, i - start);
+        if (cp < 0x80) {
+            out += static_cast<char>(cp >= 'a' && cp <= 'z' ? cp - 32 : cp);
+            continue;
+        }
+        bool done = false;
+        for (auto& p : pairs)
+            if (ch == p[0]) {
+                out += p[1];
+                done = true;
+                break;
+            }
+        if (!done) out += ch;
+    }
+    return out;
+}
+
+}  // namespace draw
+
+namespace {
+
+std::string meta(const Task& t, const std::string& today, bool showToday) {
+    std::string out;
+    auto add = [&](const std::string& part) {
+        if (!part.empty()) out += out.empty() ? part : " · " + part;
+    };
+    std::string due;
+    if (t.dueDate < today) due = "! " + dates::formatDue(t.dueDate, today);
+    else if (t.dueDate != today || showToday) due = dates::formatDue(t.dueDate, today);
+    if (!t.dueTime.empty()) due += due.empty() ? t.dueTime : " " + t.dueTime;
+    if (t.recurring) due += due.empty() ? "↻" : " ↻";
+    add(due);
+    if (!t.parent.empty()) add(t.parent + " ›");
+    add(t.project);
+    return out;
+}
+
+std::string plural(int n, const char* one, const char* many) {
+    return std::to_string(n) + " " + (n > 1 ? many : one);
+}
+
+// A list row: either a section heading or a task.
+struct Row {
+    std::string heading;
+    const Task* task = nullptr;
+};
+
+// --- Message ----------------------------------------------------------------
+
+class MessageView : public View {
+public:
+    MessageView(std::string title, std::string body) : title_(std::move(title)), body_(std::move(body)) {}
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, title_, s.status());
+        int y = 140;
+        for (auto& l : Canvas::wrap(body_, r22, 420, 10)) {
+            c.text(30, y, l, r22, B);
+            y += 34;
+        }
+        draw::footer(c, "● ou BOOT : fermer", "");
+    }
+    void handle(Event e, Shell& s) override {
+        if ((e.key == Key::Ok || e.key == Key::Back) && e.press == Press::Short) s.pop();
+    }
+    bool dismissOnDictation() const override { return true; }
+
+private:
+    std::string title_, body_;
+};
+
+// --- Choice menus (actions, priority) -----------------------------------------
+
+struct Choice {
+    std::string label;
+    std::function<void(Shell&)> run;
+};
+
+class MenuView : public View {
+public:
+    MenuView(std::string title, std::string subtitle, std::vector<Choice> choices)
+        : title_(std::move(title)), subtitle_(std::move(subtitle)), choices_(std::move(choices)) {}
+
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Tâches", s.status());
+        int h = 110 + static_cast<int>(choices_.size()) * 52 + 20;
+        int y0 = std::max(70, (kTop + kBottom - h) / 2);
+        c.fillRoundRect(30, y0, 420, h, 14, Wh);
+        c.roundRect(30, y0, 420, h, 14, 3, B);
+        c.text(54, y0 + 42, Canvas::ellipsize(title_, b22, 372), b22, B);
+        c.text(54, y0 + 68, Canvas::ellipsize(subtitle_, r16, 372), r16, B);
+        c.hline(54, y0 + 82, 372, 2, B);
+        for (size_t i = 0; i < choices_.size(); i++) {
+            int top = y0 + 94 + static_cast<int>(i) * 52;
+            bool sel = static_cast<int>(i) == selected_;
+            if (sel) c.fillRoundRect(42, top, 396, 50, 8, B);
+            c.text(66, top + 33, choices_[i].label, sel ? b22 : r22, sel ? Wh : B);
+        }
+        draw::footer(c, "▲▼ Choisir · ● Valider", "BOOT : fermer");
+    }
+
+    void handle(Event e, Shell& s) override {
+        int n = static_cast<int>(choices_.size());
+        if (e.key == Key::Up && e.press != Press::Long) {
+            selected_ = (selected_ + n - 1) % n;
+            s.markPartial();
+        } else if (e.key == Key::Down && e.press != Press::Long) {
+            selected_ = (selected_ + 1) % n;
+            s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Short) {
+            auto run = choices_[selected_].run;
+            s.pop();
+            run(s);
+        } else if (e.key == Key::Back && e.press == Press::Short) {
+            s.pop();
+        }
+    }
+
+private:
+    std::string title_, subtitle_;
+    std::vector<Choice> choices_;
+    int selected_ = 0;
+};
+
+// --- Dictation --------------------------------------------------------------
+
+class ValidationView : public View {
+public:
+    explicit ValidationView(VoiceResult r) : result_(std::move(r)) {}
+
+    void render(Canvas& c, Shell& s) override {
+        int n = static_cast<int>(result_.drafts.size());
+        draw::statusBar(c, n == 0 ? "Aucune tâche comprise" : plural(n, "tâche comprise", "tâches comprises"),
+                        s.status());
+        c.dashedRect(14, 58, 452, 96, 2, 5, 4, B);
+        std::string heard = result_.transcript.empty() ? "(rien entendu)" : "« " + result_.transcript + " »";
+        int y = 84;
+        for (auto& l : Canvas::wrap(heard, i16, 420, 3)) {
+            c.text(30, y, l, i16, B);
+            y += 24;
+        }
+        const std::string& today = s.data().date;
+        int top = 170;
+        for (int i = 0; i < n && top + 66 <= 548; i++, top += 70) {
+            const Draft& d = result_.drafts[i];
+            bool sel = i == selected_;
+            if (sel) c.fillRoundRect(8, top, 464, 66, 8, B);
+            Color fg = sel ? Wh : B;
+            c.text(24, top + 29, Canvas::ellipsize(d.title, sel ? b22 : r22, 430), sel ? b22 : r22, fg);
+            std::string m;
+            auto add = [&](const std::string& part) {
+                if (!part.empty()) m += m.empty() ? part : " · " + part;
+            };
+            std::string due = d.dueDate.empty() ? "" : dates::formatDue(d.dueDate, today);
+            if (!d.dueTime.empty()) due += due.empty() ? d.dueTime : " " + d.dueTime;
+            add(due);
+            add(s.data().projectName(d.projectId));
+            if (d.priority < 4) add("P" + std::to_string(d.priority));
+            c.text(24, top + 54, Canvas::ellipsize(m, r16, 430), r16, fg);
+        }
+        if (n > 0) {
+            c.fillRoundRect(14, 560, 452, 64, 10, B);
+            c.textCenter(240, 600, "● Tout enregistrer", b22, Wh);
+        }
+        c.roundRect(14, 638, 452, 64, 10, 3, B);
+        c.textCenter(240, 678, n > 0 ? "BOOT : annuler" : "BOOT : fermer", r22, B);
+        draw::footer(c, n > 0 ? "▲▼ Choisir · ● long : retirer cette tâche" : "", "BOOT maintenu : redicter");
+    }
+
+    void handle(Event e, Shell& s) override {
+        int n = static_cast<int>(result_.drafts.size());
+        if (e.key == Key::Up && n > 0 && e.press != Press::Long) {
+            selected_ = (selected_ + n - 1) % n;
+            s.markPartial();
+        } else if (e.key == Key::Down && n > 0 && e.press != Press::Long) {
+            selected_ = (selected_ + 1) % n;
+            s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Long && n > 0) {
+            result_.drafts.erase(result_.drafts.begin() + selected_);
+            selected_ = std::min(selected_, std::max(0, n - 2));
+            s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Short && n > 0) {
+            bool ok = s.services().createTasks(result_.drafts, result_.transcript);
+            s.pop();
+            if (!ok) {
+                s.push(std::make_unique<MessageView>("Dictée",
+                                                     "Les tâches n'ont pas pu être enregistrées. Réessayez "
+                                                     "quand l'écran est connecté."));
+            }
+        } else if (e.key == Key::Back && e.press == Press::Short) {
+            s.pop();
+        }
+    }
+
+    bool dismissOnDictation() const override { return true; }
+
+private:
+    VoiceResult result_;
+    int selected_ = 0;
+};
+
+class AnalyzingView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Dictée", s.status());
+        icons::micDisc(c, 240, 270, 90);
+        c.textCenter(240, 430, "Analyse…", b34, B);
+        c.textCenter(240, 470, "Envoi au serveur Dory", r18, B);
+        draw::footer(c, "Quelques secondes…", "");
+    }
+    void handle(Event, Shell&) override {}
+    bool keepAwake() const override { return true; }
+    bool dictation() const override { return true; }
+};
+
+class ListeningView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Dictée", s.status());
+        icons::micDisc(c, 240, 270, 90);
+        c.textCenter(240, 430, "J'écoute…", b34, B);
+        uint32_t ms = s.services().recordingMs();
+        char buf[24];
+        std::snprintf(buf, sizeof buf, "%u:%02u / 1:00", static_cast<unsigned>(ms / 60000), static_cast<unsigned>((ms / 1000) % 60));
+        c.textCenter(240, 470, buf, r24, B);
+        c.roundRect(90, 500, 300, 24, 12, 3, B);
+        int level = std::clamp(s.services().recordingLevel(), 0, 100);
+        if (level > 0) c.fillRoundRect(94, 504, std::max(16, 292 * level / 100), 16, 8, B);
+        c.textCenter(240, 590, "Plusieurs tâches d'un coup :", r18, B);
+        c.textCenter(240, 616, "« … et … »", i16, B);
+        draw::footer(c, "Relâcher BOOT : envoyer", "● pendant l'écoute : annuler");
+    }
+
+    void handle(Event e, Shell& s) override {
+        if (e.key == Key::Back && e.press == Press::HoldEnd) finish(s);
+        else if (e.key == Key::Ok && e.press == Press::Short) {
+            s.services().cancelRecording();
+            s.pop();
+        }
+    }
+
+    void tick(uint32_t nowMs, Shell& s) override {
+        if (s.services().recordingMs() >= kMaxRecordMs) {
+            finish(s);
+            return;
+        }
+        // Timer and level: about once a second (partial refresh).
+        if (nowMs - lastDraw_ >= 1000) {
+            lastDraw_ = nowMs;
+            s.markPartial();
+        }
+    }
+
+    bool keepAwake() const override { return true; }
+    bool dictation() const override { return true; }
+
+private:
+    void finish(Shell& s) {
+        s.services().stopRecording();
+        s.replace(std::make_unique<AnalyzingView>());
+        s.later([&s] {
+            VoiceResult r = s.services().sendRecording();
+            s.pop();  // Analyzing
+            if (r.status == "ok") {
+                s.push(std::make_unique<ValidationView>(std::move(r)));
+            } else if (r.status.empty()) {
+                s.status().pendingVoice++;
+                s.push(std::make_unique<MessageView>(
+                    "Dictée gardée", "Pas de connexion : la dictée est gardée et sera envoyée plus tard."));
+            } else {
+                s.status().pendingVoice++;
+                s.push(std::make_unique<MessageView>(
+                    "Dictée gardée", r.error == "quota"
+                                         ? "Quota d'analyse atteint : la dictée est gardée et sera envoyée plus tard."
+                                         : "Analyse impossible pour l'instant : la dictée est gardée."));
+            }
+        });
+    }
+
+    uint32_t lastDraw_ = 0;
+};
+
+// --- Tasks ------------------------------------------------------------------
+
+class TasksView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Tâches", s.status());
+        // Tabs.
+        const char* tabs[] = {"Aujourd'hui", "À venir"};
+        int x = 18;
+        for (int i = 0; i < 2; i++) {
+            bool active = i == tab_;
+            const Font& f = active ? b20 : r18;
+            int w = c.text(x, 76, tabs[i], f, B);
+            if (active) c.hline(x, 84, w, 3, B);
+            if (focusTabs_ && active) c.roundRect(x - 8, 52, w + 16, 40, 8, 2, B);
+            x += w + 28;
+        }
+        std::string spaceName = "Tous";
+        for (auto& sp : s.data().spaces)
+            if (sp.id == s.services().space()) spaceName = sp.name;
+        c.textRight(462, 76, spaceName, r16, B);
+
+        build(s);
+        const int listTop = 96;
+        const int listBottom = s.bannerActive() ? 662 : kBottom - 6;
+        if (!s.services().paired()) {
+            int y = 160;
+            for (auto& l : Canvas::wrap("Associez l'écran à votre compte : menu d'apps → Réglages → Associer à Dory.",
+                                        r22, 420, 6)) {
+                c.text(30, y, l, r22, B);
+                y += 34;
+            }
+        } else if (!s.data().valid) {
+            c.textCenter(240, 200, "Chargement…", r22, B);
+        } else if (taskCount_ == 0) {
+            c.textCenter(240, 200, tab_ == 0 ? "Rien pour aujourd'hui." : "Rien de prévu cette semaine.", r22, B);
+        }
+
+        // Scroll so that the selection is visible.
+        int sel = selectedRow();
+        if (sel >= 0) {
+            if (sel < first_) first_ = sel;
+            while (true) {
+                int y = listTop;
+                for (int i = first_; i <= sel; i++) y += height(rows_[i]);
+                if (y <= listBottom || first_ >= sel) break;
+                first_++;
+            }
+            // Keep the heading of the first visible task.
+            if (first_ > 0 && rows_[first_ - 1].task == nullptr && first_ - 1 <= sel) {
+                int y = listTop;
+                for (int i = first_ - 1; i <= sel; i++) y += height(rows_[i]);
+                if (y <= listBottom) first_--;
+            }
+        }
+        int y = listTop;
+        int i = first_;
+        for (; i < static_cast<int>(rows_.size()); i++) {
+            const Row& r = rows_[i];
+            int h = height(r);
+            if (y + h > listBottom) break;
+            if (!r.task) {
+                c.text(18, y + 24, r.heading, b15, B, 1);
+            } else {
+                bool selRow = !focusTabs_ && i == sel;
+                if (selRow) c.fillRoundRect(8, y, 464, 64, 8, B);
+                Color fg = selRow ? Wh : B;
+                draw::checkbox(c, 22, y + 19, 24, fg);
+                const Font& tf = selRow ? b22 : r22;
+                c.text(62, y + 28, Canvas::ellipsize(r.task->title, tf, 400), tf, fg);
+                c.text(62, y + 52, Canvas::ellipsize(meta(*r.task, s.data().date, tab_ == 1), r16, 400), r16, fg);
+            }
+            y += h;
+        }
+        int below = 0;
+        for (; i < static_cast<int>(rows_.size()); i++)
+            if (rows_[i].task) below++;
+        if (below > 0 && !s.bannerActive()) c.textRight(462, kBottom - 10, "▼ " + std::to_string(below) + " de plus", r16, B);
+
+        if (s.bannerActive()) {
+            c.fillRoundRect(8, 668, 464, 54, 10, Wh);
+            c.roundRect(8, 668, 464, 54, 10, 2, B);
+            int bw = Canvas::textWidth("BOOT : annuler", b15);
+            c.text(24, 701, Canvas::ellipsize(s.banner(), r18, 420 - bw - 16), r18, B);
+            c.textRight(456, 701, "BOOT : annuler", b15, B);
+        }
+        draw::footer(c, focusTabs_ ? "● Vue suivante · ● long : espace affiché · ▼ Liste"
+                                   : "▲▼ Choisir · ● Terminer · ● long : actions",
+                     "BOOT : retour · BOOT maintenu : dicter");
+    }
+
+    void handle(Event e, Shell& s) override {
+        build(s);
+        bool move = e.press == Press::Short || e.press == Press::Repeat;
+        if (e.key == Key::Back && e.press == Press::Short) {
+            if (s.bannerActive()) {
+                s.deferred("", nullptr, "");  // cancel
+                s.markPartial();
+            } else {
+                s.home();
+            }
+            return;
+        }
+        if (focusTabs_) {
+            if (e.key == Key::Down && move) {
+                focusTabs_ = false;
+                s.markPartial();
+            } else if (e.key == Key::Ok && e.press == Press::Short) {
+                tab_ = 1 - tab_;
+                selected_ = 0;
+                first_ = 0;
+                s.markFull();
+            } else if (e.key == Key::Ok && e.press == Press::Long) {
+                cycleSpace(s);
+            }
+            return;
+        }
+        if (e.key == Key::Up && move) {
+            if (selected_ == 0) focusTabs_ = true; else selected_--;
+            s.markPartial();
+        } else if (e.key == Key::Down && move) {
+            if (selected_ + 1 < taskCount_) {
+                selected_++;
+                s.markPartial();
+            }
+        } else if (e.key == Key::Ok && e.press == Press::Short) {
+            if (const Task* t = selectedTask()) complete(s, *t);
+        } else if (e.key == Key::Ok && e.press == Press::Long) {
+            if (const Task* t = selectedTask()) actions(s, *t);
+        }
+    }
+
+private:
+    void build(Shell& s) {
+        rows_.clear();
+        const TodayData& d = s.data();
+        auto visible = [&](const std::vector<Task>& v) {
+            std::vector<const Task*> out;
+            for (auto& t : v)
+                if (!s.hidden(t.id)) out.push_back(&t);
+            return out;
+        };
+        auto section = [&](const std::string& title, const std::vector<const Task*>& v) {
+            if (v.empty()) return;
+            rows_.push_back({draw::upper(title) + " · " + std::to_string(v.size()), nullptr});
+            for (auto* t : v) rows_.push_back({"", t});
+        };
+        if (tab_ == 0) {
+            section("En retard", visible(d.overdue));
+            section("Aujourd'hui", visible(d.today));
+        } else {
+            auto up = visible(d.upcoming);
+            std::string day;
+            for (size_t i = 0; i < up.size(); i++) {
+                if (up[i]->dueDate != day) {
+                    day = up[i]->dueDate;
+                    rows_.push_back({draw::upper(dates::dayHeading(day, d.date)), nullptr});
+                }
+                rows_.push_back({"", up[i]});
+            }
+        }
+        taskCount_ = 0;
+        for (auto& r : rows_)
+            if (r.task) taskCount_++;
+        if (selected_ >= taskCount_) selected_ = std::max(0, taskCount_ - 1);
+    }
+
+    static int height(const Row& r) { return r.task ? 70 : 40; }
+
+    int selectedRow() const {
+        int n = 0;
+        for (int i = 0; i < static_cast<int>(rows_.size()); i++)
+            if (rows_[i].task && n++ == selected_) return i;
+        return -1;
+    }
+
+    const Task* selectedTask() const {
+        int r = selectedRow();
+        return r < 0 ? nullptr : rows_[r].task;
+    }
+
+    void complete(Shell& s, const Task& t) {
+        Task copy = t;
+        s.deferred("✓ « " + t.title + " » terminée", [&s, copy] {
+            if (s.services().completeTask(copy)) s.removeTask(copy.id);
+        }, t.id);
+        s.markPartial();
+    }
+
+    void actions(Shell& s, const Task& t) {
+        Task copy = t;
+        const std::string& today = s.data().date;
+        std::string sub = dates::formatDue(t.dueDate, today) + (t.project.empty() ? "" : " · " + t.project) + " · P" +
+                          std::to_string(t.priority);
+        std::vector<Choice> choices = {
+            {"✓  Terminer", [this, copy](Shell& sh) { complete(sh, copy); }},
+            {"→  Reporter à demain",
+             [copy](Shell& sh) {
+                 if (sh.services().postpone(copy, dates::addDays(sh.data().date, 1))) sh.removeTask(copy.id);
+             }},
+            {"→  Reporter à lundi",
+             [copy](Shell& sh) {
+                 if (sh.services().postpone(copy, dates::nextMonday(sh.data().date))) sh.removeTask(copy.id);
+             }},
+            {"!   Priorité…", [copy](Shell& sh) { priority(sh, copy); }},
+            {"×  Supprimer",
+             [copy](Shell& sh) {
+                 sh.deferred("« " + copy.title + " » supprimée", [&sh, copy] {
+                     if (sh.services().deleteTask(copy)) sh.removeTask(copy.id);
+                 }, copy.id);
+             }},
+        };
+        s.push(std::make_unique<MenuView>(t.title, sub, std::move(choices)));
+    }
+
+    static void priority(Shell& s, const Task& t) {
+        static const char* names[] = {"", "P1 — urgente", "P2 — haute", "P3 — moyenne", "P4 — normale"};
+        std::vector<Choice> choices;
+        for (int p = 1; p <= 4; p++) {
+            std::string label = std::string(names[p]) + (p == t.priority ? "  ✓" : "");
+            Task copy = t;
+            choices.push_back({label, [copy, p](Shell& sh) {
+                                   if (sh.services().setPriority(copy, p)) {
+                                       for (auto* v : {&sh.data().overdue, &sh.data().today, &sh.data().upcoming})
+                                           for (auto& task : *v)
+                                               if (task.id == copy.id) task.priority = p;
+                                   }
+                               }});
+        }
+        s.push(std::make_unique<MenuView>(t.title, "Priorité", std::move(choices)));
+    }
+
+    void cycleSpace(Shell& s) {
+        const auto& spaces = s.data().spaces;
+        std::string cur = s.services().space();
+        size_t idx = 0;  // 0 = every space
+        for (size_t i = 0; i < spaces.size(); i++)
+            if (spaces[i].id == cur) idx = i + 1;
+        idx = (idx + 1) % (spaces.size() + 1);
+        s.services().setSpace(idx == 0 ? "" : spaces[idx - 1].id);
+        selected_ = 0;
+        first_ = 0;
+        s.markFull();
+    }
+
+    std::vector<Row> rows_;
+    int tab_ = 0, selected_ = 0, first_ = 0, taskCount_ = 0;
+    bool focusTabs_ = false;
+};
+
+// --- Settings and pairing ---------------------------------------------------------
+
+class PairingView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Associer à Dory", s.status());
+        if (state_ == 0 && code_.empty()) {
+            c.textCenter(240, 300, "Demande d'un code…", r22, B);
+        } else if (state_ == 1) {
+            c.textCenter(240, 300, "Associé !", b34, B);
+            c.textCenter(240, 350, "Vos tâches arrivent.", r22, B);
+        } else if (state_ < 0 || code_.empty()) {
+            int y = 260;
+            for (auto& l : Canvas::wrap("Impossible d'obtenir un code. Vérifiez le Wi-Fi et l'adresse du serveur, "
+                                        "puis réessayez.", r22, 420, 6)) {
+                c.text(30, y, l, r22, B);
+                y += 34;
+            }
+        } else {
+            c.text(30, 120, "Code à saisir dans Dory :", r22, B);
+            std::string shown = code_.size() == 6 ? code_.substr(0, 3) + "-" + code_.substr(3) : code_;
+            c.textCenter(240, 250, shown, b58, B);
+            int y = 340;
+            for (auto& l : Canvas::wrap("Sur le web : Réglages → Écrans e-ink, saisissez ce code puis « Associer ». "
+                                        "Il expire dans 10 minutes.", r22, 420, 6)) {
+                c.text(30, y, l, r22, B);
+                y += 34;
+            }
+        }
+        draw::footer(c, state_ == 1 ? "● ou BOOT : terminer" : "", "BOOT : annuler");
+    }
+
+    void handle(Event e, Shell& s) override {
+        if (e.press != Press::Short) return;
+        if (e.key == Key::Back || (e.key == Key::Ok && state_ != 0)) s.pop();
+    }
+
+    void tick(uint32_t nowMs, Shell& s) override {
+        if (!started_) {
+            started_ = true;
+            s.later([this, &s] {
+                code_ = s.services().startPairing();
+                if (code_.empty()) state_ = -1;
+                lastPoll_ = s.now();
+                s.markFull();
+            });
+            return;
+        }
+        if (state_ != 0 || code_.empty() || nowMs - lastPoll_ < 3000) return;
+        lastPoll_ = nowMs;
+        int r = s.services().pollPairing();
+        if (r != 0) {
+            state_ = r;
+            s.markFull();
+        }
+    }
+
+    bool keepAwake() const override { return state_ == 0; }
+
+private:
+    bool started_ = false;
+    std::string code_;
+    int state_ = 0;
+    uint32_t lastPoll_ = 0;
+};
+
+// A simple vertical list of entries with a subtitle (settings, launcher).
+struct Entry {
+    std::string name, subtitle;
+    void (*icon)(Canvas&, int, int, Color) = nullptr;
+    bool available = true;
+};
+
+void drawEntries(Canvas& c, const std::vector<Entry>& entries, int selected, int top, int step) {
+    for (size_t i = 0; i < entries.size(); i++) {
+        int y = top + static_cast<int>(i) * step;
+        bool sel = static_cast<int>(i) == selected;
+        if (sel) c.fillRoundRect(10, y, 460, step - 6, 10, B);
+        Color fg = sel ? Wh : B;
+        int tx = 30;
+        if (entries[i].icon) {
+            entries[i].icon(c, 30, y + (step - 6 - 40) / 2, fg);
+            tx = 90;
+        }
+        const Font& nf = sel ? b24 : r24;
+        if (entries[i].subtitle.empty()) {
+            c.text(tx, y + (step - 6) / 2 + 9, entries[i].name, nf, fg);
+        } else {
+            c.text(tx, y + 37, entries[i].name, nf, fg);
+            c.text(tx, y + 64, Canvas::ellipsize(entries[i].subtitle, r16, 450 - tx), r16, fg);
+        }
+    }
+}
+
+class SettingsView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Réglages", s.status());
+        auto& sv = s.services();
+        std::string space = "Tous les espaces";
+        for (auto& sp : s.data().spaces)
+            if (sp.id == sv.space()) space = sp.name;
+        std::string wifi = sv.wifiName();
+        entries_ = {
+            {"Associer à Dory", sv.paired() ? "Associé · ● pour associer à nouveau" : "Non associé"},
+            {"Wi-Fi", wifi.empty() ? "Non configuré (par USB pour l'instant)" : wifi},
+            {"Espace affiché", space},
+            {"Sens de l'écran", sv.flipped() ? "Retourné · ● pour changer" : "Normal · ● pour changer"},
+            {"À propos", "Dory " + sv.version()},
+        };
+        drawEntries(c, entries_, selected_, 58, 92);
+        draw::footer(c, "▲▼ Choisir · ● Ouvrir ou changer", "BOOT : retour");
+    }
+
+    void handle(Event e, Shell& s) override {
+        int n = static_cast<int>(entries_.empty() ? 5 : entries_.size());
+        bool move = e.press == Press::Short || e.press == Press::Repeat;
+        if (e.key == Key::Up && move) {
+            selected_ = (selected_ + n - 1) % n;
+            s.markPartial();
+        } else if (e.key == Key::Down && move) {
+            selected_ = (selected_ + 1) % n;
+            s.markPartial();
+        } else if (e.key == Key::Back && e.press == Press::Short) {
+            s.pop();
+        } else if (e.key == Key::Ok && e.press == Press::Short) {
+            auto& sv = s.services();
+            switch (selected_) {
+                case 0: s.push(std::make_unique<PairingView>()); break;
+                case 1:
+                    s.push(std::make_unique<MessageView>(
+                        "Wi-Fi", "Pour l'instant, le Wi-Fi et l'adresse du serveur se règlent par USB "
+                                 "(commandes « wifi » et « server » de la console)."));
+                    break;
+                case 2: {
+                    const auto& spaces = s.data().spaces;
+                    size_t idx = 0;
+                    for (size_t i = 0; i < spaces.size(); i++)
+                        if (spaces[i].id == sv.space()) idx = i + 1;
+                    idx = (idx + 1) % (spaces.size() + 1);
+                    sv.setSpace(idx == 0 ? "" : spaces[idx - 1].id);
+                    s.markPartial();
+                    break;
+                }
+                case 3:
+                    sv.setFlipped(!sv.flipped());
+                    s.markFull();
+                    break;
+                default:
+                    s.push(std::make_unique<MessageView>("À propos", "Dory " + sv.version() +
+                                                                       " — tâches sur écran e-ink. Code source : "
+                                                                       "github.com/vincpad/dory"));
+            }
+        }
+    }
+
+private:
+    std::vector<Entry> entries_;
+    int selected_ = 0;
+};
+
+// --- Launcher ---------------------------------------------------------------
+
+class LauncherView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Dory", s.status());
+        const TodayData& d = s.data();
+        std::string tasksSub;
+        if (!s.services().paired()) tasksSub = "Non associé";
+        else if (d.valid) {
+            tasksSub = std::to_string(d.todayCount()) + " aujourd'hui";
+            if (!d.overdue.empty()) tasksSub += " · " + std::to_string(d.overdue.size()) + " en retard";
+        }
+        std::vector<Entry> entries = {
+            {"Tâches", tasksSub, icons::tasks},
+            {"Liseuse", "Bientôt", icons::book, false},
+            {"Sons", "Bientôt", icons::wave, false},
+            {"Réglages", "", icons::gear},
+        };
+        drawEntries(c, entries, selected_, 58, 86);
+        c.hline(18, 404, 444, 2, B);
+        if (selected_ == 0 || selected_ == 3) preview(c, s);
+        else {
+            int y = 450;
+            for (auto& l : Canvas::wrap(selected_ == 1 ? "Liseuse : vos livres EPUB et TXT depuis la carte microSD. Bientôt."
+                                                       : "Sons : bruits blanc, rose et brun, avec minuterie. Bientôt.",
+                                        r22, 440, 4)) {
+                c.text(18, y, l, r22, B);
+                y += 34;
+            }
+        }
+        draw::footer(c, "▲▼ Choisir · ● Ouvrir", "BOOT maintenu : dicter · PWR : veille");
+    }
+
+    void handle(Event e, Shell& s) override {
+        bool move = e.press == Press::Short || e.press == Press::Repeat;
+        if (e.key == Key::Up && move) {
+            selected_ = (selected_ + 3) % 4;
+            s.markPartial();
+        } else if (e.key == Key::Down && move) {
+            selected_ = (selected_ + 1) % 4;
+            s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Short) {
+            if (selected_ == 0) s.push(std::make_unique<TasksView>());
+            else if (selected_ == 3) s.push(std::make_unique<SettingsView>());
+        }
+    }
+
+private:
+    void preview(Canvas& c, Shell& s) {
+        const TodayData& d = s.data();
+        c.text(18, 442, "Aujourd'hui", b24, B);
+        if (d.valid) c.text(18, 466, dates::longDate(d.date), r16, B);
+        std::vector<const Task*> list;
+        for (auto* v : {&d.overdue, &d.today})
+            for (auto& t : *v)
+                if (!s.hidden(t.id)) list.push_back(&t);
+        int y = 478;
+        for (size_t i = 0; i < list.size() && i < 4; i++, y += 40) {
+            draw::checkbox(c, 18, y, 24, B);
+            c.text(56, y + 20, Canvas::ellipsize(list[i]->title, r22, 400), r22, B);
+        }
+        if (list.size() > 4) c.text(56, 660, "+ " + std::to_string(list.size() - 4) + " autres", r16, B);
+        c.dashedRect(18, 676, 444, 44, 2, 6, 5, B);
+        int w1 = Canvas::textWidth("Maintenir BOOT", b15), w2 = Canvas::textWidth(" pour dicter une tâche", r16);
+        int x = 240 - (w1 + w2) / 2;
+        c.text(x, 704, "Maintenir BOOT", b15, B);
+        c.text(x + w1, 704, " pour dicter une tâche", r16, B);
+    }
+
+    int selected_ = 0;
+};
+
+}  // namespace
+
+std::unique_ptr<View> makeLauncher() { return std::make_unique<LauncherView>(); }
+
+// --- Shell ------------------------------------------------------------------
+
+Shell::Shell(Services& services, TodayData& data, Status& status)
+    : services_(services), data_(data), status_(status) {
+    stack_.push_back(makeLauncher());
+}
+
+void Shell::markPartial() {
+    if (refresh_ == Refresh::None) refresh_ = Refresh::Partial;
+}
+
+void Shell::push(std::unique_ptr<View> v) {
+    stack_.push_back(std::move(v));
+    markFull();
+}
+
+void Shell::pop() {
+    if (stack_.size() > 1) stack_.pop_back();
+    markFull();
+}
+
+void Shell::replace(std::unique_ptr<View> v) {
+    stack_.back() = std::move(v);
+    markFull();
+}
+
+void Shell::home() {
+    commitPending();
+    while (stack_.size() > 1) stack_.pop_back();
+    markFull();
+}
+
+void Shell::deferred(std::string label, std::function<void()> commit, std::string hiddenTaskId) {
+    if (!commit) {  // cancel
+        pending_ = nullptr;
+        banner_.clear();
+        hiddenId_.clear();
+        return;
+    }
+    commitPending();
+    banner_ = std::move(label);
+    pending_ = std::move(commit);
+    hiddenId_ = std::move(hiddenTaskId);
+    pendingAt_ = now_;
+}
+
+void Shell::commitPending() {
+    if (!pending_) return;
+    auto run = std::move(pending_);
+    pending_ = nullptr;
+    banner_.clear();
+    run();
+    hiddenId_.clear();
+    markPartial();
+}
+
+bool Shell::hidden(const std::string& id) const { return !hiddenId_.empty() && id == hiddenId_; }
+
+void Shell::removeTask(const std::string& id) {
+    for (auto* v : {&data_.overdue, &data_.today, &data_.upcoming})
+        v->erase(std::remove_if(v->begin(), v->end(), [&](const Task& t) { return t.id == id; }), v->end());
+    markPartial();
+}
+
+void Shell::handle(Event e, uint32_t nowMs) {
+    now_ = nowMs;
+    // Global: BOOT held starts a dictation from any screen but the dictation ones.
+    if (e.key == Key::Back && e.press == Press::HoldStart) {
+        if (!stack_.back()->dictation() && services_.paired()) {
+            commitPending();
+            if (stack_.back()->dismissOnDictation()) stack_.pop_back();
+            if (services_.startRecording()) push(std::make_unique<ListeningView>());
+            else push(std::make_unique<MessageView>("Dictée", "Le micro n'a pas pu démarrer."));
+        }
+        return;
+    }
+    stack_.back()->handle(e, *this);
+}
+
+void Shell::tick(uint32_t nowMs) {
+    now_ = nowMs;
+    auto work = std::move(work_);
+    work_.clear();
+    for (auto& w : work) w();
+    if (pending_ && nowMs - pendingAt_ >= kUndoMs) commitPending();
+    stack_.back()->tick(nowMs, *this);
+}
+
+void Shell::render(Canvas& c) {
+    c.clear(Wh);
+    stack_.back()->render(c, *this);
+}
+
+Refresh Shell::takeRefresh() {
+    Refresh r = refresh_;
+    refresh_ = Refresh::None;
+    return r;
+}
+
+bool Shell::keepAwake() const { return pending_ != nullptr || !work_.empty() || stack_.back()->keepAwake(); }
+
+void Shell::renderAmbient(Canvas& c) {
+    c.clear(Wh);
+    const TodayData& d = data_;
+    if (!d.valid) {
+        c.text(30, 140, "Dory", b58, B);
+        int y = 220;
+        for (auto& l : Canvas::wrap(services_.paired() ? "Pas encore de données : l'écran se met à jour dès qu'il "
+                                                         "est connecté."
+                                                       : "Associez l'écran : Réglages → Associer à Dory.",
+                                    r22, 420, 5)) {
+            c.text(30, y, l, r22, B);
+            y += 34;
+        }
+    } else {
+        c.text(30, 78, dates::weekdayName(d.date), r24, B);
+        c.text(30, 140, dates::dayMonth(d.date), b58, B);
+        int n = d.todayCount();
+        std::string summary = n == 0 ? "Rien pour aujourd'hui" : plural(n, "tâche aujourd'hui", "tâches aujourd'hui");
+        if (!d.overdue.empty()) summary += ", dont " + std::to_string(d.overdue.size()) + " en retard";
+        c.text(30, 180, summary, r22, B);
+        c.hline(30, 200, 420, 3, B);
+        std::vector<const Task*> list;
+        for (auto* v : {&d.overdue, &d.today})
+            for (auto& t : *v) list.push_back(&t);
+        int y = 228;
+        size_t shown = 0;
+        for (; shown < list.size() && y + 30 < 700; shown++, y += 56) {
+            const Task& t = *list[shown];
+            std::string right = t.dueDate < d.date ? "! " + (t.dueDate == dates::addDays(d.date, -1)
+                                                                 ? std::string("hier")
+                                                                 : dates::shortDayMonth(t.dueDate))
+                                                   : t.dueTime;
+            int rw = right.empty() ? 0 : Canvas::textWidth(right, r18) + 12;
+            draw::checkbox(c, 30, y, 26, B);
+            c.text(72, y + 22, Canvas::ellipsize(t.title, r24, 378 - rw), r24, B);
+            if (!right.empty()) c.textRight(450, y + 22, right, r18, B);
+        }
+        if (shown < list.size()) c.text(72, 690, "+ " + std::to_string(list.size() - shown) + " autres", r16, B);
+    }
+    c.hline(30, 700, 420, 2, B);
+    std::string line = status_.syncedAt.empty() ? "Pas encore synchronisé" : "Synchronisé à " + status_.syncedAt;
+    if (status_.battery >= 0) line += " · batterie " + std::to_string(status_.battery) + " %";
+    c.text(30, 736, line, r16, B);
+    c.text(30, 764, "Un bouton pour réveiller · BOOT maintenu pour dicter", r16, B);
+}
+
+}  // namespace dory

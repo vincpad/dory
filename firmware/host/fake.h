@@ -1,0 +1,78 @@
+// Fake platform for the simulator and the tests: records calls, answers
+// with canned data, never touches a network.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "ui.h"
+
+struct FakeServices : dory::Services {
+    std::vector<std::string> calls;
+    bool isPaired = true, ok = true, flip = false;
+    std::string spaceId, pairCode = "K7P4QX";
+    int pollResult = 0;
+    uint32_t recMs = 7000;
+    int level = 55;
+    dory::VoiceResult voice;
+
+    bool completeTask(const dory::Task& t) override { calls.push_back("complete " + t.id); return ok; }
+    bool postpone(const dory::Task& t, const std::string& d) override { calls.push_back("postpone " + t.id + " " + d); return ok; }
+    bool setPriority(const dory::Task& t, int p) override { calls.push_back("priority " + t.id + " " + std::to_string(p)); return ok; }
+    bool deleteTask(const dory::Task& t) override { calls.push_back("delete " + t.id); return ok; }
+    bool startRecording() override { calls.push_back("record"); return true; }
+    void stopRecording() override { calls.push_back("stop"); }
+    void cancelRecording() override { calls.push_back("cancel"); }
+    uint32_t recordingMs() override { return recMs; }
+    int recordingLevel() override { return level; }
+    dory::VoiceResult sendRecording() override { calls.push_back("send"); return voice; }
+    bool createTasks(const std::vector<dory::Draft>& d, const std::string&) override {
+        calls.push_back("create " + std::to_string(d.size()));
+        return ok;
+    }
+    bool paired() override { return isPaired; }
+    std::string startPairing() override { calls.push_back("pair"); return pairCode; }
+    int pollPairing() override { calls.push_back("poll"); return pollResult; }
+    std::string wifiName() override { return "Maison"; }
+    std::string version() override { return "0.6.0"; }
+    bool flipped() override { return flip; }
+    void setFlipped(bool f) override { flip = f; }
+    std::string space() override { return spaceId; }
+    void setSpace(const std::string& id) override { spaceId = id; }
+};
+
+// The data of the mockups (docs/eink/mockups), « now » = Tuesday 22 December 2026.
+inline dory::TodayData sampleData() {
+    dory::TodayData d;
+    d.date = "2026-12-22";
+    d.timezone = "Europe/Paris";
+    d.valid = true;
+    d.spaces = {{"sp-pro", "Pro"}, {"sp-perso", "Perso"}};
+    d.projects = {{"inbox", "Boîte de réception"}, {"maison", "Maison"}, {"noel", "Noël"}};
+    d.overdue = {
+        {"t1", "Passer la serpillière", "2026-12-19", "", "Maison", "", 4, false},
+        {"t2", "Appeler mes parents", "2026-12-20", "14:00", "Boîte de réception", "", 4, false},
+        {"t3", "Finir la fontaine", "2026-12-21", "15:21", "Maison", "", 4, false},
+    };
+    d.today = {
+        {"t4", "Vider la machine à laver", "2026-12-22", "09:00", "Maison", "", 4, false},
+        {"t5", "Choisir les photos du pêle-mêle", "2026-12-22", "", "Noël", "", 4, false},
+        {"t6", "Photo Lena pour le médaillon", "2026-12-22", "", "Noël", "", 4, false},
+    };
+    d.upcoming = {
+        {"t7", "Faire la valise pour Noël", "2026-12-23", "", "Boîte de réception", "", 4, false},
+        {"t8", "Réserver le resto", "2026-12-26", "19:00", "Boîte de réception", "", 2, true},
+    };
+    return d;
+}
+
+inline dory::VoiceResult sampleVoice() {
+    dory::VoiceResult v;
+    v.status = "ok";
+    v.transcript = "appeler le plombier mardi 9h urgent, acheter du pain demain et réserver le resto pour samedi soir";
+    v.drafts = {
+        {"Appeler le plombier", "2026-12-29", "09:00", "inbox", R"({"title":"Appeler le plombier"})", 1},
+        {"Acheter du pain", "2026-12-23", "", "inbox", R"({"title":"Acheter du pain"})", 4},
+        {"Réserver le resto", "2026-12-26", "19:00", "inbox", R"({"title":"Réserver le resto"})", 4},
+    };
+    return v;
+}

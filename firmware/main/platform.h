@@ -1,0 +1,50 @@
+// The device's implementation of dory::Services: Dory server calls (queued
+// when offline), sync of the task list, pairing, settings. Audio: audio.h.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "ui.h"
+
+class Platform : public dory::Services {
+public:
+    dory::TodayData data;
+    dory::Status status;
+
+    void loadCache();
+    // Replays queued actions, then fetches the list (ETag). True if it changed.
+    bool sync();
+    bool flushQueue();
+
+    bool completeTask(const dory::Task& t) override;
+    bool postpone(const dory::Task& t, const std::string& date) override;
+    bool setPriority(const dory::Task& t, int priority) override;
+    bool deleteTask(const dory::Task& t) override;
+    bool startRecording() override;
+    void stopRecording() override;
+    void cancelRecording() override;
+    uint32_t recordingMs() override;
+    int recordingLevel() override;
+    dory::VoiceResult sendRecording() override;
+    bool createTasks(const std::vector<dory::Draft>& drafts, const std::string& transcript) override;
+    bool paired() override;
+    std::string startPairing() override;
+    int pollPairing() override;
+    std::string wifiName() override;
+    std::string version() override;
+    bool flipped() override;
+    void setFlipped(bool f) override;
+    std::string space() override;
+    void setSpace(const std::string& id) override;
+
+    void unpair();
+
+private:
+    struct Action {
+        std::string method, path, body;
+    };
+    // Sends now, or queues when there is no connection. True unless refused.
+    bool act(const char* method, const std::string& path, const std::string& body);
+    std::vector<Action> queue_;
+    std::string etag_, pairingId_, pairingSecret_;
+};

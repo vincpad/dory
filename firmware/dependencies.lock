@@ -1,0 +1,21 @@
+dependencies:
+  idf:
+    source:
+      type: idf
+    version: 5.5.6
+  waveshare/epaper_3in97:
+    component_hash: d494f74c31c42080bc2e056f3fdb2399c8e5a97730b652ce0ea1837dcd345fba
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.5.6,<6.2'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 0.2.0
+direct_dependencies:
+- idf
+- waveshare/epaper_3in97
+manifest_hash: 417c4a82be81eb0c2536a8e9a0f07d7434ca37db39b0db7b987a787b05f054ba
+target: esp32s3
+version: 2.0.0

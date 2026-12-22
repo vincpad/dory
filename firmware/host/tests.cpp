@@ -1,0 +1,205 @@
+// Unit tests of the portable core (make firmware-test).
+#include <cstdio>
+#include <string>
+
+#include "dates.h"
+#include "fake.h"
+
+using namespace dory;
+
+static int failures = 0;
+#define CHECK(cond)                                                       \
+    do {                                                                  \
+        if (!(cond)) {                                                    \
+            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
+            failures++;                                                   \
+        }                                                                 \
+    } while (0)
+#define CHECK_EQ(a, b)                                                    \
+    do {                                                                  \
+        auto va = (a);                                                    \
+        auto vb = (b);                                                    \
+        if (!(va == vb)) {                                                \
+            std::fprintf(stderr, "%s:%d: %s != %s\n", __FILE__, __LINE__, #a, #b); \
+            failures++;                                                   \
+        }                                                                 \
+    } while (0)
+
+static void testDates() {
+    // Same labels as web/src/lib/dates.ts.
+    CHECK_EQ(dates::formatDue("2026-12-19", "2026-12-19"), std::string("Aujourd'hui"));
+    CHECK_EQ(dates::formatDue("2026-12-20", "2026-12-19"), std::string("Demain"));
+    CHECK_EQ(dates::formatDue("2026-12-18", "2026-12-19"), std::string("Hier"));
+    CHECK_EQ(dates::formatDue("2026-12-22", "2026-12-19"), std::string("mar. 22 déc."));
+    CHECK_EQ(dates::formatDue("2027-02-01", "2026-12-19"), std::string("lun. 1 févr."));
+    CHECK_EQ(dates::longDate("2026-12-19"), std::string("Samedi 19 décembre"));
+    CHECK_EQ(dates::dayHeading("2026-12-20", "2026-12-19"), std::string("Demain · Dimanche 20 décembre"));
+    CHECK_EQ(dates::addDays("2026-12-31", 1), std::string("2027-01-01"));
+    CHECK_EQ(dates::addDays("2028-03-01", -1), std::string("2028-02-29"));
+    CHECK_EQ(dates::nextMonday("2026-12-19"), std::string("2026-12-21"));
+    CHECK_EQ(dates::nextMonday("2026-12-21"), std::string("2026-12-28"));  // a Monday: the next one
+    CHECK_EQ(dates::shortDayMonth("2026-12-19"), std::string("19 déc."));
+    CHECK_EQ(draw::upper("Demain · éèà œ"), std::string("DEMAIN · ÉÈÀ Œ"));
+}
+
+static void testCanvas() {
+    static uint8_t frame[Canvas::kBytes];
+    Canvas c(frame, false);
+    c.clear();
+    c.pixel(0, 0, Color::Black);
+    // Logical top-left lands at panel (0, 479): bottom-left of the landscape frame.
+    CHECK_EQ(frame[479 * Canvas::kRowBytes], static_cast<uint8_t>(0x7F));
+    CHECK(c.black(0, 0) && !c.black(1, 0));
+    Canvas f(frame, true);
+    f.clear();
+    f.pixel(0, 0, Color::Black);
+    // Flipped: panel (799, 0), last bit of the first row.
+    CHECK_EQ(frame[Canvas::kRowBytes - 1], static_cast<uint8_t>(0xFE));
+    CHECK_EQ(Canvas::ellipsize("Choisir les photos du pêle-mêle", fonts::r22, 120).substr(0, 4), std::string("Choi"));
+    CHECK(Canvas::textWidth(Canvas::ellipsize("Choisir les photos du pêle-mêle", fonts::r22, 120), fonts::r22) <= 120);
+    auto lines = Canvas::wrap("un deux trois quatre cinq six sept huit neuf dix", fonts::r22, 120, 2);
+    CHECK_EQ(lines.size(), static_cast<size_t>(2));
+    CHECK(fonts::r22.find(0x00E9) != nullptr);  // é
+    CHECK(fonts::r16.find(0x2026) != nullptr);  // …
+}
+
+static void testModel() {
+    TodayData d;
+    CHECK(parseToday(R"({"date":"2026-12-19","timezone":"Europe/Paris","spaces":[{"id":"s1","name":"Perso"}],
+        "projects":[{"id":"p1","name":"Maison","space_id":"s1","is_inbox":false}],
+        "overdue":[{"id":"a","title":"Payer le loyer","due_date":"2026-12-17","priority":1,"project":"Maison"}],
+        "today":[{"id":"b","title":"Vider la machine","due_date":"2026-12-19","due_time":"09:00","priority":4,
+        "project":"Maison","recurring":true}],"upcoming":[]})", d));
+    CHECK(d.valid);
+    CHECK_EQ(d.todayCount(), 2);
+    CHECK_EQ(d.today[0].dueTime, std::string("09:00"));
+    CHECK(d.today[0].recurring);
+    CHECK_EQ(d.projectName("p1"), std::string("Maison"));
+    CHECK(!parseToday("not json", d));
+    CHECK(d.valid);  // unchanged on error
+
+    VoiceResult v;
+    CHECK(parseVoice(R"({"status":"ok","provider":"fake","transcript":"Acheter du pain demain.","items":[
+        {"draft":{"title":"Acheter du pain","due_date":"2026-12-20","due_time":"","priority":4,
+        "project_id":"p1","labels":[],"subtasks":[]},"warnings":[]}]})", v));
+    CHECK_EQ(v.drafts.size(), static_cast<size_t>(1));
+    CHECK_EQ(v.drafts[0].projectId, std::string("p1"));
+    std::string body = createBody(v.drafts, "Europe/Paris", v.transcript);
+    CHECK(body.find(R"("tasks":[{"title":"Acheter du pain")") != std::string::npos);
+    CHECK(body.find(R"("transcript":"Acheter du pain demain.")") != std::string::npos);
+}
+
+struct Rig {
+    FakeServices fake;
+    TodayData data = sampleData();
+    Status status;
+    Shell shell{fake, data, status};
+    uint32_t now = 1000;
+    void press(Key k, Press p = Press::Short) {
+        shell.handle({k, p}, now += 100);
+        shell.tick(now += 10);
+    }
+    void wait(uint32_t ms) { shell.tick(now += ms); }
+};
+
+static void testCompleteWithUndo() {
+    Rig r;
+    r.press(Key::Ok);  // open Tâches
+    r.press(Key::Ok);  // complete « Passer la serpillière »
+    CHECK(r.shell.bannerActive());
+    CHECK(r.shell.hidden("t1"));
+    CHECK(r.fake.calls.empty());
+    r.press(Key::Back);  // undo
+    CHECK(!r.shell.bannerActive());
+    CHECK(!r.shell.hidden("t1"));
+    r.wait(6000);
+    CHECK(r.fake.calls.empty());
+
+    r.press(Key::Ok);  // complete again, let it run
+    r.wait(5100);
+    CHECK_EQ(r.fake.calls.size(), static_cast<size_t>(1));
+    CHECK_EQ(r.fake.calls[0], std::string("complete t1"));
+    CHECK_EQ(r.data.overdue.size(), static_cast<size_t>(2));
+}
+
+static void testPostponeFromActions() {
+    Rig r;
+    r.press(Key::Ok);
+    r.press(Key::Down);                // « Appeler mes parents »
+    r.press(Key::Ok, Press::Long);     // actions
+    r.press(Key::Down);                // Reporter à demain
+    r.press(Key::Ok);
+    CHECK_EQ(r.fake.calls.back(), std::string("postpone t2 2026-12-23"));
+    CHECK_EQ(r.data.overdue.size(), static_cast<size_t>(2));
+}
+
+static void testDictation() {
+    Rig r;
+    r.fake.voice = sampleVoice();
+    r.press(Key::Back, Press::HoldStart);
+    CHECK_EQ(r.fake.calls.back(), std::string("record"));
+    CHECK(r.shell.keepAwake());
+    r.press(Key::Back, Press::HoldEnd);
+    // stop, then (after the « Analyse… » frame) send.
+    CHECK_EQ(r.fake.calls[1], std::string("stop"));
+    CHECK_EQ(r.fake.calls[2], std::string("send"));
+    r.press(Key::Down);
+    r.press(Key::Ok, Press::Long);  // drop « Acheter du pain »
+    r.press(Key::Ok);               // save the two others
+    CHECK_EQ(r.fake.calls.back(), std::string("create 2"));
+
+    // Offline: the recording is kept.
+    Rig off;
+    off.fake.voice = VoiceResult{};
+    off.press(Key::Back, Press::HoldStart);
+    off.press(Key::Back, Press::HoldEnd);
+    CHECK_EQ(off.status.pendingVoice, 1);
+
+    // Re-dictating from the validation screen replaces it.
+    Rig again;
+    again.fake.voice = sampleVoice();
+    again.press(Key::Back, Press::HoldStart);
+    again.press(Key::Back, Press::HoldEnd);
+    again.press(Key::Back, Press::HoldStart);
+    again.press(Key::Back, Press::HoldEnd);
+    again.press(Key::Back);  // close the second validation: back on the launcher
+    again.press(Key::Ok);    // the launcher opens Tâches
+    again.press(Key::Ok);
+    CHECK(again.shell.bannerActive());
+
+    // Not paired: no dictation.
+    Rig unpaired;
+    unpaired.fake.isPaired = false;
+    unpaired.press(Key::Back, Press::HoldStart);
+    CHECK(unpaired.fake.calls.empty());
+}
+
+static void testPairing() {
+    Rig r;
+    for (int i = 0; i < 3; i++) r.press(Key::Down);  // Réglages
+    r.press(Key::Ok);
+    r.press(Key::Ok);  // Associer à Dory
+    r.wait(10);        // start: asks for a code
+    CHECK_EQ(r.fake.calls.back(), std::string("pair"));
+    r.wait(3100);
+    CHECK_EQ(r.fake.calls.back(), std::string("poll"));
+    r.fake.pollResult = 1;
+    r.wait(3100);
+    CHECK(!r.shell.keepAwake());
+}
+
+int main() {
+    testDates();
+    testCanvas();
+    testModel();
+    testCompleteWithUndo();
+    testPostponeFromActions();
+    testDictation();
+    testPairing();
+    if (failures) {
+        std::fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("core tests: OK\n");
+    return 0;
+}

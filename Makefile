@@ -34,7 +34,8 @@ define not_implemented
 endef
 
 .PHONY: help ci dev dev-device down logs ps seed smoke web-dev test test-server test-web e2e \
-	android-test android-it emulator emulator-gui eval-parse lint lint-server lint-web lint-android
+	android-test android-it emulator emulator-gui eval-parse lint lint-server lint-web lint-android \
+	firmware firmware-test firmware-sim firmware-flash firmware-fonts firmware-console firmware-shot
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -86,6 +87,33 @@ test-web: ## svelte-check + Vitest
 
 e2e: ## Playwright against the dev stack (make dev first); screenshot in web/test-results/
 	./scripts/e2e.sh
+
+## --- Firmware e-ink (ESP32-S3) -----------------------------------------------
+
+IDF_RUN = docker run --rm -v "$(CURDIR)/firmware":/project -w /project espressif/idf:v5.5.6
+EINK_PY ?= $(shell brew --prefix esptool 2>/dev/null)/libexec/bin/python
+EINK_PORT ?= $(firstword $(wildcard /dev/cu.usbmodem*))
+
+firmware: ## Build the e-ink firmware (ESP-IDF in Docker)
+	$(IDF_RUN) idf.py build
+
+firmware-test: ## Unit tests of the firmware's portable core (host build)
+	$(IDF_RUN) bash -c 'cmake -S host -B build-host >/dev/null && cmake --build build-host -j8 && ./build-host/tests'
+
+firmware-sim: ## Render every firmware screen to PNG in firmware/build-host/screens/
+	$(IDF_RUN) bash -c 'cmake -S host -B build-host >/dev/null && cmake --build build-host -j8 && mkdir -p build-host/screens && ./build-host/sim build-host/screens'
+
+firmware-flash: ## Flash the board over USB (esptool on the Mac: brew install esptool)
+	cd firmware/build && esptool --chip esp32s3 -p $(EINK_PORT) -b 921600 write-flash @flash_args
+
+firmware-fonts: ## Regenerate the bitmap fonts (Inter) of the firmware
+	docker run --rm -v "$(CURDIR)/firmware":/fw -w /fw python:3.12-slim bash -c 'apt-get update -qq >/dev/null && apt-get install -y -qq fonts-inter >/dev/null && pip install -q pillow fonttools && python tools/gen_fonts.py core/fonts_data.cpp'
+
+firmware-console: ## Keep the board's USB console open (other commands go through it)
+	$(EINK_PY) -u firmware/tools/eink.py serve
+
+firmware-shot: ## Screenshot of the board's panel to firmware/build/shot.png
+	$(EINK_PY) firmware/tools/eink.py shot firmware/build/shot.png
 
 android-test: ## Android JVM unit tests (host SDK; skipped with a warning without it)
 	@if [ -z "$(ANDROID_SDK)" ]; then \

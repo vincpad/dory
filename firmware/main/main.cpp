@@ -1,0 +1,207 @@
+// Dory e-ink: main loop. Buttons and the console feed events to the shell
+// (core/ui.h), which renders frames pushed to the panel; idle, the device
+// shows the ambient screen and sleeps.
+#include <cstring>
+#include <string>
+
+#include "buttons.h"
+#include "console.h"
+#include "display.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_sleep.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "net.h"
+#include "platform.h"
+#include "settings.h"
+#include "board.h"
+#include "pmic.h"
+
+namespace {
+
+const char* TAG = "dory";
+constexpr uint32_t kIdleMs = 60 * 1000;            // then the ambient screen and sleep
+constexpr uint32_t kSyncEveryMs = 10 * 60 * 1000;  // while awake
+constexpr uint64_t kSleepSyncUs = 30ULL * 60 * 1000 * 1000;
+
+uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+
+Platform platform;
+uint8_t* frame;
+QueueHandle_t events, commands;
+
+void render(dory::Shell& shell, dory::Refresh mode) {
+    dory::Canvas canvas(frame, platform.flipped());
+    shell.render(canvas);
+    display::show(frame, mode);
+}
+
+void command(const char* line, dory::Shell& shell) {
+    std::string l(line);
+    auto arg = [&](size_t n) { return l.size() > n ? l.substr(n) : std::string(); };
+    if (l.rfind("wifi ", 0) == 0) {
+        std::string rest = arg(5);
+        size_t sp = rest.find(' ');
+        settings::set(settings::kWifiSsid, rest.substr(0, sp));
+        settings::set(settings::kWifiPass, sp == std::string::npos ? "" : rest.substr(sp + 1));
+        net::reconfigure();
+        std::printf("OK wifi %s\n", rest.substr(0, sp).c_str());
+    } else if (l.rfind("server ", 0) == 0) {
+        settings::set(settings::kServer, arg(7));
+        std::printf("OK server %s\n", arg(7).c_str());
+    } else if (l == "shot") {
+        console::printShot(frame, dory::Canvas::kBytes);
+    } else if (l == "sync") {
+        bool changed = platform.sync();
+        std::printf("OK sync changed=%d online=%d paired=%d\n", changed, net::online(), platform.paired());
+        shell.dataChanged();
+    } else if (l == "status") {
+        std::printf("STATUS online=%d paired=%d clock=%s today=%d server=%s ssid=%s flipped=%d heap=%u psram=%u\n",
+                    net::online(), platform.paired(), net::timeHHMM().c_str(), platform.data.todayCount(),
+                    settings::get(settings::kServer).c_str(), settings::get(settings::kWifiSsid).c_str(),
+                    platform.flipped(), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                    static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+    } else if (l == "unpair") {
+        platform.unpair();
+        shell.home();
+        std::printf("OK unpaired\n");
+    } else if (l.rfind("nosleep ", 0) == 0) {
+        settings::set(settings::kNoSleep, arg(8) == "1" ? "1" : "");
+        std::printf("OK nosleep %s\n", arg(8).c_str());
+    } else if (l == "flip") {
+        platform.setFlipped(!platform.flipped());
+        shell.markFull();
+        std::printf("OK flipped=%d\n", platform.flipped());
+    } else if (l == "ambient") {
+        dory::Canvas canvas(frame, platform.flipped());
+        shell.renderAmbient(canvas);
+        display::show(frame, dory::Refresh::Full);
+        shell.markFull();  // the next render brings the current screen back
+        std::printf("OK ambient\n");
+    } else if (l == "pmic") {
+        std::printf("%s\n", pmic::dump().c_str());
+    } else if (l == "reboot") {
+        esp_restart();
+    } else {
+        std::printf("Commandes : wifi <ssid> <mdp> · server <url> · sync · status · shot · btn <up|down|ok|okl|back|"
+                    "hold|release> · flip · ambient · unpair · nosleep 0|1 · reboot\n");
+    }
+}
+
+// Ambient screen, light sleep until a key or the sync timer, then back.
+void sleepCycle(dory::Shell& shell) {
+    for (;;) {
+        platform.status.time = net::timeHHMM();
+        dory::Canvas canvas(frame, platform.flipped());
+        shell.renderAmbient(canvas);
+        display::showAndSleep(frame);
+        net::stop();
+        for (gpio_num_t pin : {board::kKeyUp, board::kKeyOk, board::kKeyDown, board::kKeyBoot})
+            gpio_wakeup_enable(pin, GPIO_INTR_LOW_LEVEL);
+        esp_sleep_enable_gpio_wakeup();
+        esp_sleep_enable_timer_wakeup(kSleepSyncUs);
+        ESP_LOGI(TAG, "sleep");
+        esp_light_sleep_start();
+        bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+        for (gpio_num_t pin : {board::kKeyUp, board::kKeyOk, board::kKeyDown, board::kKeyBoot})
+            gpio_wakeup_disable(pin);
+        net::start();
+        // Up to 10 s for Wi-Fi, then sync.
+        for (int i = 0; i < 100 && !net::online(); i++) vTaskDelay(pdMS_TO_TICKS(100));
+        platform.sync();
+        if (!timer) break;  // a key: back to the screens
+    }
+    shell.markFull();
+}
+
+}  // namespace
+
+extern "C" void app_main() {
+    settings::init();
+    events = xQueueCreate(16, sizeof(dory::Event));
+    commands = xQueueCreate(4, sizeof(console::Command));
+    console::start(events, commands);
+    ESP_LOGI(TAG, "pmic: %s", pmic::init() ? "ok" : "absent");
+    ESP_LOGI(TAG, "%s", pmic::dump().c_str());
+    frame = static_cast<uint8_t*>(heap_caps_malloc(dory::Canvas::kBytes, MALLOC_CAP_SPIRAM));
+    ESP_LOGI(TAG, "display init, BUSY=%d", gpio_get_level(board::kEpdBusy));
+    if (!frame || !display::init()) {
+        ESP_LOGE(TAG, "display init failed");
+        for (;;) {
+            console::Command c;
+            if (xQueueReceive(commands, &c, portMAX_DELAY) == pdTRUE) std::printf("%s\n", pmic::dump().c_str());
+        }
+    }
+    ESP_LOGI(TAG, "display ready");
+    buttons::start(events);
+    buttons::setSwapUpDown(platform.flipped());
+    net::start();
+    platform.loadCache();
+
+    dory::Shell shell(platform, platform.data, platform.status);
+    uint32_t lastInput = nowMs(), lastSync = 0;
+    std::string lastMinute;
+    bool firstSync = false;
+    bool ambient = false;  // the ambient screen is shown (awake, on USB power)
+    for (;;) {
+        dory::Event e;
+        if (xQueueReceive(events, &e, pdMS_TO_TICKS(50)) == pdTRUE) {
+            lastInput = nowMs();
+            if (ambient) {
+                // A key on the ambient screen brings the screens back
+                // (BOOT held still starts a dictation).
+                ambient = false;
+                shell.markFull();
+                if (!(e.key == dory::Key::Back && e.press == dory::Press::HoldStart)) continue;
+            }
+            shell.handle(e, nowMs());
+        }
+        console::Command c;
+        if (xQueueReceive(commands, &c, 0) == pdTRUE) {
+            command(c.line, shell);
+            lastInput = nowMs();
+        }
+        // Status bar: the clock and the connection state.
+        platform.status.online = net::online();
+        std::string minute = net::timeHHMM();
+        if (minute != lastMinute) {
+            lastMinute = minute;
+            platform.status.time = minute;
+            shell.dataChanged();
+        }
+        if (net::online() && (!firstSync || nowMs() - lastSync > kSyncEveryMs)) {
+            firstSync = true;
+            lastSync = nowMs();
+            if (platform.sync()) shell.dataChanged();
+        }
+        dory::Refresh r = ambient ? dory::Refresh::None : shell.takeRefresh();
+        if (r != dory::Refresh::None) {
+            uint32_t t0 = nowMs();
+            render(shell, r);
+            ESP_LOGI(TAG, "frame %s in %u ms", r == dory::Refresh::Full ? "full" : "partial",
+                     static_cast<unsigned>(nowMs() - t0));
+        }
+        shell.tick(nowMs());
+
+        bool idle = nowMs() - lastInput > kIdleMs && !shell.keepAwake() && !buttons::anyDown();
+        if (idle && !ambient) {
+            // On USB power (or nosleep): the ambient screen, but stay awake, so
+            // the USB console and flashing keep working. On battery: light sleep.
+            if (pmic::usbPowered() || settings::get(settings::kNoSleep) == "1") {
+                platform.status.time = net::timeHHMM();
+                dory::Canvas canvas(frame, platform.flipped());
+                shell.renderAmbient(canvas);
+                display::show(frame, dory::Refresh::Full);
+                ambient = true;
+            } else {
+                sleepCycle(shell);
+                lastInput = nowMs();
+                lastSync = nowMs();
+            }
+        }
+    }
+}

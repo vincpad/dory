@@ -34,3 +34,12 @@ android/local.properties
 .idea/
 .vscode/
 *.swp
+
+# Firmware (ESP-IDF) build outputs and the factory flash backup
+firmware/build/
+firmware/build-host/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/.backup/
+firmware/tools/__pycache__/
