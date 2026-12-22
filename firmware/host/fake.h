@@ -66,6 +66,12 @@ struct FakeServices : dory::Services {
     }
     dory::UpdateState updateState() override { return update; }
     void restart() override { calls.push_back("restart"); }
+    dory::UsbDisk usb = dory::UsbDisk::Off;
+    void startUsbDisk() override {
+        calls.push_back("usb disk");
+        usb = dory::UsbDisk::Waiting;
+    }
+    dory::UsbDisk usbDiskState() override { return usb; }
 };
 
 // The data of the mockups (docs/eink/mockups), « now » = Tuesday 22 December 2026.

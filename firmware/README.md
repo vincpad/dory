@@ -60,6 +60,10 @@ dossier `firmware/` du volume `pb_data`.
 Carte formatée en FAT32 (« MS-DOS (FAT) » dans Utilitaire de disque ; exFAT n'est pas géré), fichiers WAV PCM
 16 bits (8 à 48 kHz, mono ou stéréo) dans un dossier `sons/` à la racine. Ils apparaissent en tête de l'app Sons,
 lus en boucle. Conversion sur Mac : `afconvert -f WAVE -d LEI16@44100 entree.mp3 sons/aspirateur.wav`.
+Sans sortir la carte : Sons → « Carte SD sur l'ordinateur » la présente au Mac comme une clé USB (TinyUSB,
+stockage de masse). L'ESP32-S3 n'a qu'un seul contrôleur USB : pendant ce mode, la console série USB disparaît
+(et `make firmware-flash` ne trouve plus la carte). Éjecter le disque sur le Mac, puis ● : l'écran redémarre et la
+console revient.
 Pour une boucle sans à-coup, choisir un enregistrement prévu pour boucler (« loop »), par exemple sous licence CC0.
 
 La mémoire flash d'origine de la carte est sauvegardée dans `firmware/.backup/` (non versionné) :

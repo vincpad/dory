@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "sdmmc_cmd.h"
+
 namespace sdcard {
 
 struct WavInfo {
@@ -13,6 +15,9 @@ struct WavInfo {
 };
 
 bool mount();
+// For the USB drive mode: unmounts the FAT file system and returns the card
+// initialised for raw sector access (nullptr: no card). Until restart.
+sdmmc_card_t* releaseForUsb();
 bool mounted();
 // Readable 16-bit PCM WAV files of /sdcard/sons, sorted by name.
 std::vector<WavInfo> sounds();

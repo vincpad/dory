@@ -29,11 +29,7 @@ std::string displayName(std::string file) {
     return file;
 }
 
-}  // namespace
-
-bool mount() {
-    if (card) return true;
-    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+sdmmc_slot_config_t slotConfig() {
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
     slot.width = 4;
     slot.clk = GPIO_NUM_16;
@@ -43,6 +39,35 @@ bool mount() {
     slot.d2 = GPIO_NUM_8;
     slot.d3 = GPIO_NUM_18;
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+    return slot;
+}
+
+}  // namespace
+
+sdmmc_card_t* releaseForUsb() {
+    if (card) {
+        esp_vfs_fat_sdcard_unmount(kRoot, card);  // also frees the card and the host
+        card = nullptr;
+    }
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    sdmmc_slot_config_t slot = slotConfig();
+    if (sdmmc_host_init() != ESP_OK) return nullptr;
+    if (sdmmc_host_init_slot(host.slot, &slot) != ESP_OK) {
+        sdmmc_host_deinit();
+        return nullptr;
+    }
+    static sdmmc_card_t raw;
+    if (sdmmc_card_init(&host, &raw) != ESP_OK) {
+        sdmmc_host_deinit();
+        return nullptr;
+    }
+    return &raw;
+}
+
+bool mount() {
+    if (card) return true;
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    sdmmc_slot_config_t slot = slotConfig();
     esp_vfs_fat_sdmmc_mount_config_t cfg = {};
     cfg.format_if_mount_failed = false;
     cfg.max_files = 4;

@@ -11,6 +11,7 @@
 #include "esp_timer.h"
 #include "net.h"
 #include "ota.h"
+#include "usbdisk.h"
 #include "settings.h"
 #include "sounds.h"
 
@@ -268,6 +269,12 @@ std::string Platform::version() { return esp_app_get_description()->version; }
 void Platform::checkUpdate() { ota::check(); }
 void Platform::installUpdate() { ota::install(); }
 dory::UpdateState Platform::updateState() { return ota::state(); }
+void Platform::startUsbDisk() {
+    stopSound();  // the files are on the card
+    files_.clear();
+    usbdisk::start();
+}
+dory::UsbDisk Platform::usbDiskState() { return usbdisk::state(); }
 void Platform::restart() {
     stopSound();
     ota::restart();

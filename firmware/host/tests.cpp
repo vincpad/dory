@@ -241,6 +241,36 @@ static void testUpdate() {
     CHECK(!upToDate.shell.keepAwake());
 }
 
+static void testUsbDisk() {
+    Rig r;
+    r.press(Key::Down);
+    r.press(Key::Down);
+    r.press(Key::Ok);  // Sons
+    r.press(Key::Up);  // wraps to « Carte SD sur l'ordinateur », after the sounds
+    r.press(Key::Ok);
+    CHECK_EQ(r.fake.calls.back(), std::string("usb disk"));
+    CHECK(r.shell.keepAwake());
+    r.fake.usb = UsbDisk::Connected;
+    r.render();
+    r.press(Key::Back);  // no way back but a restart
+    CHECK_EQ(r.fake.calls.back(), std::string("usb disk"));
+    r.press(Key::Ok);
+    CHECK_EQ(r.fake.calls.back(), std::string("restart"));
+
+    Rig none;
+    none.fake.usb = UsbDisk::NoCard;
+    none.press(Key::Down);
+    none.press(Key::Down);
+    none.press(Key::Ok);
+    none.press(Key::Up);
+    none.press(Key::Ok);
+    none.fake.usb = UsbDisk::NoCard;  // the fake's startUsbDisk said Waiting
+    none.render();
+    none.press(Key::Back);  // no card: back to Sons
+    CHECK(none.fake.calls.back() != "restart");
+    CHECK(!none.shell.keepAwake());
+}
+
 static void testWeather() {
     Weather w;
     w.place = "Ville";
@@ -316,6 +346,7 @@ int main() {
     testSounds2();
     testWeather();
     testUpdate();
+    testUsbDisk();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

@@ -50,6 +50,8 @@ public:
     void installUpdate() override;
     dory::UpdateState updateState() override;
     void restart() override;
+    void startUsbDisk() override;
+    dory::UsbDisk usbDiskState() override;
 
     void unpair();
 

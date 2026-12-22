@@ -235,9 +235,10 @@ extern "C" void app_main() {
             command(c.line, shell);
             lastInput = nowMs();
         }
-        // Status bar: the clock, the connection and the battery (on battery only).
+        // Status bar: the clock, the connection and the battery.
         platform.status.online = net::online();
-        platform.status.battery = pmic::usbPowered() ? -1 : pmic::batteryPercent();
+        platform.status.battery = pmic::batteryPercent();
+        platform.status.charging = pmic::usbPowered() && platform.status.battery < 100;
         std::string minute = net::timeHHMM();
         if (minute != lastMinute) {
             lastMinute = minute;

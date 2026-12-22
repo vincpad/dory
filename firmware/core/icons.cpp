@@ -42,6 +42,17 @@ void gear(Canvas& c, int x, int y, Color col) {
     }
 }
 
+void usb(Canvas& c, int x, int y, Color col) {
+    // Card outline with the cut corner at the top right, then the contacts.
+    int l = x + 6, r = x + 34, t = y + 2, b = y + 38;
+    c.line(l, t, r - 10, t, 4, col);
+    c.line(r - 10, t, r, t + 10, 4, col);
+    c.line(r, t + 10, r, b, 4, col);
+    c.line(r, b, l, b, 4, col);
+    c.line(l, b, l, t, 4, col);
+    for (int k = 0; k < 3; k++) c.fillRect(l + 6 + k * 6, t + 6, 3, 9, col);
+}
+
 void micDisc(Canvas& c, int cx, int cy, int r) {
     const Color W = Color::White;
     c.fillCircle(cx, cy, r, Color::Black);

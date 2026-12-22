@@ -30,7 +30,7 @@ void statusBar(Canvas& c, const std::string& title, const Status& st) {
     auto add = [&](const std::string& part) { right += right.empty() ? part : " · " + part; };
     add(st.online ? "Wi-Fi" : "hors ligne");
     if (st.pendingVoice > 0) add("⟳ " + std::to_string(st.pendingVoice));
-    if (st.battery >= 0) add(std::to_string(st.battery) + " %");
+    if (st.battery >= 0) add(std::to_string(st.battery) + (st.charging ? " % en charge" : " %"));
     // The time in bold, the rest regular.
     int x = 462 - Canvas::textWidth(right, r16);
     if (!st.time.empty()) {
@@ -877,6 +877,75 @@ private:
 
 // --- Sounds -------------------------------------------------------------------
 
+// The microSD as a USB drive (from Sons): the platform releases the card and
+// exposes it to the computer; leaving restarts the device (the USB serial
+// console comes back with it).
+class UsbDiskView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Carte SD", s.status());
+        state_ = started_ ? s.services().usbDiskState() : UsbDisk::Off;
+        std::string title, body, line1 = "● Quitter (l'écran redémarre)", line2;
+        switch (state_) {
+            case UsbDisk::Off:
+                title = "Connexion…";
+                break;
+            case UsbDisk::NoCard:
+                title = "Pas de carte SD";
+                body = "Insérez une carte microSD formatée en FAT32, puis redémarrez l'écran.";
+                line1 = "● ou BOOT : retour";
+                break;
+            case UsbDisk::Waiting:
+                title = "Branchez le câble USB";
+                body = "La carte SD apparaîtra sur l'ordinateur comme une clé USB.";
+                break;
+            case UsbDisk::Connected:
+                title = "Carte SD branchée";
+                body = "Copiez les sons dans le dossier « sons » (WAV 16 bits). Éjectez le disque sur "
+                       "l'ordinateur avant de quitter.";
+                break;
+        }
+        icons::usb(c, 30, 100, B);
+        c.text(90, 134, title, b24, B);
+        int y = 190;
+        for (auto& l : Canvas::wrap(body, r22, 420, 8)) {
+            c.text(30, y, l, r22, B);
+            y += 34;
+        }
+        if (state_ != UsbDisk::NoCard)
+            line2 = "Pendant ce mode, la console série USB est coupée.";
+        draw::footer(c, line1, line2);
+    }
+
+    void handle(Event e, Shell& s) override {
+        if (!started_) return;
+        bool leave = (e.key == Key::Ok || e.key == Key::Back) && e.press == Press::Short;
+        if (!leave) return;
+        if (state_ == UsbDisk::NoCard) s.pop();
+        else if (e.key == Key::Ok) s.services().restart();
+    }
+
+    void tick(uint32_t nowMs, Shell& s) override {
+        if (!started_) {
+            started_ = true;  // after the first frame (« Connexion… ») is shown
+            s.services().startUsbDisk();
+            s.markPartial();
+            return;
+        }
+        if (nowMs - lastPoll_ < 500) return;
+        lastPoll_ = nowMs;
+        if (s.services().usbDiskState() != state_) s.markPartial();
+    }
+
+    bool keepAwake() const override { return state_ != UsbDisk::NoCard; }
+    bool dictation() const override { return true; }  // no dictation here
+
+private:
+    UsbDisk state_ = UsbDisk::Off;
+    bool started_ = false;
+    uint32_t lastPoll_ = 0;
+};
+
 class SoundsView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
@@ -885,16 +954,19 @@ public:
         int playing = sv.playingSound();
         auto list = sv.soundList();
         count_ = static_cast<int>(list.size());
+        int total = count_ + 1;  // the sounds, then « Carte SD sur l'ordinateur »
         // While a sound plays, the highlight follows it (▲▼ set the volume).
-        int sel = playing >= 0 ? playing : selected_;
+        int sel = playing >= 0 ? playing : std::min(selected_, total - 1);
         constexpr int kRows = 4;
         if (sel < first_) first_ = sel;
         if (sel >= first_ + kRows) first_ = sel - kRows + 1;
         std::vector<Entry> entries;
-        for (int i = first_; i < count_ && i < first_ + kRows; i++)
-            entries.push_back({list[i].name, i == playing ? "▶ En cours" : list[i].detail, icons::wave});
+        for (int i = first_; i < total && i < first_ + kRows; i++) {
+            if (i == count_) entries.push_back({"Carte SD sur l'ordinateur", "Copier des sons par le câble USB", icons::usb});
+            else entries.push_back({list[i].name, i == playing ? "▶ En cours" : list[i].detail, icons::wave});
+        }
         drawEntries(c, entries, sel - first_, 58, 86);
-        if (count_ > first_ + kRows) c.textRight(462, 398, "▼ " + std::to_string(count_ - first_ - kRows) + " de plus", r16, B);
+        if (total > first_ + kRows) c.textRight(462, 398, "▼ " + std::to_string(total - first_ - kRows) + " de plus", r16, B);
         c.hline(18, 404, 444, 2, B);
 
         int vol = sv.volume();
@@ -934,12 +1006,14 @@ public:
                 s.setSoundTimer(0);
                 s.markPartial();
             }
-        } else if (e.key == Key::Up && move && count_ > 0) {
-            selected_ = (selected_ + count_ - 1) % count_;
+        } else if (e.key == Key::Up && move) {
+            selected_ = (selected_ + count_) % (count_ + 1);
             s.markPartial();
-        } else if (e.key == Key::Down && move && count_ > 0) {
-            selected_ = (selected_ + 1) % count_;
+        } else if (e.key == Key::Down && move) {
+            selected_ = (selected_ + 1) % (count_ + 1);
             s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Short && selected_ == count_) {
+            s.push(std::make_unique<UsbDiskView>());
         } else if (e.key == Key::Ok && e.press == Press::Short) {
             if (!sv.playSound(selected_)) {
                 s.push(std::make_unique<MessageView>("Sons", "Le haut-parleur n'a pas pu démarrer."));

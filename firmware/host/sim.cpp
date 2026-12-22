@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     static uint8_t frame[Canvas::kBytes];
     FakeServices fake;
     TodayData data = sampleData();
-    Status status{"14:32", "14:30", true, 82, 0, {}};
+    Status status{"14:32", "14:30", true, 82, false, 0, {}};
     Shell shell(fake, data, status);
     Canvas canvas(frame, false);
     uint32_t now = 1000;
@@ -65,6 +65,20 @@ int main(int argc, char** argv) {
     press(Key::Up);
     press(Key::Up);
     ok &= shot("09b-sons-lecture");
+    press(Key::Ok);  // stop
+    press(Key::Up);
+    ok &= shot("09c-sons-carte-sd");
+    press(Key::Ok);
+    fake.usb = UsbDisk::Connected;
+    ok &= shot("09d-carte-sd-usb");
+    fake.usb = UsbDisk::NoCard;
+    shell.render(canvas);  // the screen reads the state when drawn
+    press(Key::Back);
+    fake.usb = UsbDisk::Off;
+    press(Key::Down);
+    press(Key::Ok);  // play the vacuum again
+    press(Key::Up);
+    press(Key::Up);
     press(Key::Back);
     ok &= shot("01c-accueil-son");
     press(Key::Down);

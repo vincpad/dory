@@ -31,6 +31,7 @@ struct Status {
     std::string syncedAt;
     bool online = false;
     int battery = -1;  // %, -1 unknown
+    bool charging = false;  // on USB power, not full
     int pendingVoice = 0;
     Weather weather;  // ambient screen
 };
@@ -48,6 +49,9 @@ struct UpdateState {
         return phase == o.phase && version == o.version && size == o.size && percent == o.percent && error == o.error;
     }
 };
+
+// The microSD exposed to a computer over USB (mass storage).
+enum class UsbDisk { Off, NoCard, Waiting, Connected };
 
 // What the core asks of the platform. Network calls block (the UI shows a
 // waiting screen first, see Shell::tick).
@@ -95,6 +99,9 @@ public:
     virtual void installUpdate() = 0;
     virtual UpdateState updateState() = 0;
     virtual void restart() = 0;
+    // Releases the microSD and exposes it over USB until restart().
+    virtual void startUsbDisk() = 0;
+    virtual UsbDisk usbDiskState() = 0;
 };
 
 class Shell;
