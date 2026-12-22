@@ -46,6 +46,10 @@ public:
     int playingSound() override;
     int volume() override;
     void setVolume(int v) override;
+    void checkUpdate() override;
+    void installUpdate() override;
+    dory::UpdateState updateState() override;
+    void restart() override;
 
     void unpair();
 

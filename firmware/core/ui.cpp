@@ -693,6 +693,119 @@ void drawEntries(Canvas& c, const std::vector<Entry>& entries, int selected, int
     }
 }
 
+// Firmware update from the Dory server (Réglages → Mise à jour). The platform
+// works in the background; tick() polls its state and redraws on a change.
+class UpdateView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Mise à jour", s.status());
+        auto& sv = s.services();
+        state_ = sv.updateState();
+        c.text(30, 120, "Version installée", r18, B);
+        c.text(30, 156, Canvas::ellipsize(sv.version(), b24, 420), b24, B);
+        c.hline(30, 180, 420, 2, B);
+        std::string title, body, line1 = "● Rechercher · BOOT : retour";
+        switch (state_.phase) {
+            case UpdateState::Idle:
+            case UpdateState::Checking:
+                title = "Recherche…";
+                body = "Le serveur Dory est interrogé.";
+                line1 = "BOOT : retour";
+                break;
+            case UpdateState::UpToDate:
+                title = "Dory est à jour";
+                body = "Le serveur ne propose pas d'autre version.";
+                break;
+            case UpdateState::Available:
+                title = "Version disponible";
+                body = state_.version + " (" + megabytes(state_.size) +
+                       "). L'écran redémarre après l'installation ; en cas de problème au démarrage, "
+                       "il revient à la version actuelle.";
+                line1 = "● Installer · BOOT : retour";
+                break;
+            case UpdateState::Downloading:
+                title = "Installation…";
+                body = state_.version + " · ne pas débrancher";
+                line1 = "";
+                break;
+            case UpdateState::Installed:
+                title = "Installée";
+                body = "Redémarrage sur " + state_.version + "…";
+                line1 = "";
+                break;
+            case UpdateState::Failed:
+                title = "Échec";
+                body = state_.error;
+                line1 = "● Réessayer · BOOT : retour";
+                break;
+        }
+        c.text(30, 240, title, b24, B);
+        int y = 280;
+        for (auto& l : Canvas::wrap(body, r22, 420, 8)) {
+            c.text(30, y, l, r22, B);
+            y += 34;
+        }
+        if (state_.phase == UpdateState::Downloading) {
+            int p = std::clamp(state_.percent, 0, 100);
+            c.roundRect(30, y + 20, 420, 30, 15, 3, B);
+            if (p > 0) c.fillRoundRect(35, y + 25, std::max(20, 410 * p / 100), 20, 10, B);
+            c.textRight(450, y + 84, std::to_string(p) + " %", r22, B);
+        }
+        draw::footer(c, line1, "");
+    }
+
+    void handle(Event e, Shell& s) override {
+        auto phase = s.services().updateState().phase;
+        bool busy = phase == UpdateState::Checking || phase == UpdateState::Downloading ||
+                    phase == UpdateState::Installed;
+        if (e.key == Key::Back && e.press == Press::Short && !busy) {
+            s.pop();
+        } else if (e.key == Key::Ok && e.press == Press::Short && !busy) {
+            if (phase == UpdateState::Available) s.services().installUpdate();
+            else s.services().checkUpdate();
+            polled_ = s.services().updateState();
+            s.markPartial();
+        }
+    }
+
+    void tick(uint32_t nowMs, Shell& s) override {
+        if (!started_) {
+            started_ = true;
+            s.services().checkUpdate();
+            polled_ = s.services().updateState();
+        }
+        if (nowMs - lastPoll_ < 500) return;
+        lastPoll_ = nowMs;
+        UpdateState now = s.services().updateState();
+        // The progress bar moves by 5 % steps: fewer refreshes.
+        if (now.phase == UpdateState::Downloading && state_.phase == UpdateState::Downloading &&
+            now.percent / 5 == state_.percent / 5)
+            return;
+        polled_ = now;
+        if (!(now == state_)) s.markPartial();
+        // state_ is what the panel shows: restart once « Redémarrage » is on it.
+        if (state_.phase == UpdateState::Installed && !restarting_) {
+            restarting_ = true;  // the « Redémarrage » frame is on the panel
+            s.later([&s] { s.services().restart(); });
+        }
+    }
+
+    bool keepAwake() const override {
+        return polled_.phase == UpdateState::Checking || polled_.phase == UpdateState::Downloading ||
+               polled_.phase == UpdateState::Installed;
+    }
+    bool dictation() const override { return true; }  // no dictation here
+
+private:
+    static std::string megabytes(int bytes) {
+        int tenths = (bytes + 52428) / 104858;  // 0.1 MB, rounded
+        return std::to_string(tenths / 10) + "," + std::to_string(tenths % 10) + " Mo";
+    }
+    UpdateState state_, polled_;  // shown on the panel, last read
+    bool started_ = false, restarting_ = false;
+    uint32_t lastPoll_ = 0;
+};
+
 class SettingsView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
@@ -707,6 +820,7 @@ public:
             {"Wi-Fi", wifi.empty() ? "Non configuré (par USB pour l'instant)" : wifi},
             {"Espace affiché", space},
             {"Sens de l'écran", sv.flipped() ? "Retourné · ● pour changer" : "Normal · ● pour changer"},
+            {"Mise à jour", "Version " + sv.version() + " · ● pour rechercher"},
             {"À propos", "Dory " + sv.version()},
         };
         drawEntries(c, entries_, selected_, 58, 92);
@@ -714,7 +828,7 @@ public:
     }
 
     void handle(Event e, Shell& s) override {
-        int n = static_cast<int>(entries_.empty() ? 5 : entries_.size());
+        int n = static_cast<int>(entries_.empty() ? 6 : entries_.size());
         bool move = e.press == Press::Short || e.press == Press::Repeat;
         if (e.key == Key::Up && move) {
             selected_ = (selected_ + n - 1) % n;
@@ -747,6 +861,7 @@ public:
                     sv.setFlipped(!sv.flipped());
                     s.markFull();
                     break;
+                case 4: s.push(std::make_unique<UpdateView>()); break;
                 default:
                     s.push(std::make_unique<MessageView>("À propos", "Dory " + sv.version() +
                                                                        " — tâches sur écran e-ink. Code source : "

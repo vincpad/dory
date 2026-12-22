@@ -46,6 +46,8 @@ func (s *Service) Register(app core.App) {
 		g.PATCH("/tasks/{id}", s.patch)
 		g.POST("/tasks", s.create)
 		g.POST("/voice", s.voice)
+		g.GET("/firmware", s.firmware)
+		g.GET("/firmware/dory.bin", s.firmwareBinary)
 		return se.Next()
 	})
 }

@@ -104,6 +104,12 @@ struct Rig {
         shell.tick(now += 10);
     }
     void wait(uint32_t ms) { shell.tick(now += ms); }
+    // Draws the current screen, as the platform does after a change.
+    void render() {
+        static uint8_t frame[Canvas::kBytes];
+        Canvas c(frame, false);
+        shell.render(c);
+    }
 };
 
 static void testCompleteWithUndo() {
@@ -202,6 +208,39 @@ static void testSounds2() {
     CHECK(!r.shell.keepAwake());
 }
 
+static void testUpdate() {
+    Rig r;
+    for (int i = 0; i < 3; i++) r.press(Key::Down);
+    r.press(Key::Ok);  // Réglages
+    for (int i = 0; i < 4; i++) r.press(Key::Down);
+    r.press(Key::Ok);  // Mise à jour: checks at once
+    CHECK(!r.fake.calls.empty() && r.fake.calls.back() == "check update");
+    CHECK(r.fake.update.phase == UpdateState::Available);
+    r.press(Key::Ok);  // install
+    CHECK_EQ(r.fake.calls.back(), std::string("install update"));
+    CHECK(r.shell.keepAwake());
+    r.press(Key::Back);  // no way out while downloading
+    r.fake.update.percent = 50;
+    r.wait(600);
+    r.fake.update.phase = UpdateState::Installed;
+    r.wait(600);
+    CHECK(r.fake.calls.back() != "restart");  // not before « Installée » is shown
+    r.render();
+    r.wait(600);  // queues the restart
+    r.wait(10);   // runs it
+    CHECK_EQ(r.fake.calls.back(), std::string("restart"));
+
+    Rig upToDate;
+    upToDate.fake.offer = "";
+    for (int i = 0; i < 3; i++) upToDate.press(Key::Down);
+    upToDate.press(Key::Ok);
+    for (int i = 0; i < 4; i++) upToDate.press(Key::Down);
+    upToDate.press(Key::Ok);
+    CHECK(upToDate.fake.update.phase == UpdateState::UpToDate);
+    upToDate.press(Key::Back);  // back to Réglages
+    CHECK(!upToDate.shell.keepAwake());
+}
+
 static void testWeather() {
     Weather w;
     w.place = "Ville";
@@ -276,6 +315,7 @@ int main() {
     testPairing();
     testSounds2();
     testWeather();
+    testUpdate();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

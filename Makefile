@@ -35,7 +35,8 @@ endef
 
 .PHONY: help ci dev dev-device down logs ps seed smoke web-dev test test-server test-web e2e \
 	android-test android-it emulator emulator-gui eval-parse lint lint-server lint-web lint-android \
-	firmware firmware-test firmware-sim firmware-sounds firmware-flash firmware-fonts firmware-console firmware-shot
+	firmware firmware-test firmware-sim firmware-sounds firmware-flash firmware-publish firmware-fonts \
+	firmware-console firmware-shot
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -91,11 +92,16 @@ e2e: ## Playwright against the dev stack (make dev first); screenshot in web/tes
 ## --- Firmware e-ink (ESP32-S3) -----------------------------------------------
 
 IDF_RUN = docker run --rm -v "$(CURDIR)/firmware":/project -w /project espressif/idf:v5.5.6
+# Every build gets its own version (Réglages → Mise à jour compares it with the
+# server's): the last tag, the commit, then the build time.
+FW_VERSION ?= $(shell git describe --tags --always 2>/dev/null)+$(shell date +%m%d.%H%M)
+FW_VERSION := $(FW_VERSION)
 EINK_PY ?= $(shell brew --prefix esptool 2>/dev/null)/libexec/bin/python
 EINK_PORT ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-firmware: ## Build the e-ink firmware (ESP-IDF in Docker)
-	$(IDF_RUN) idf.py build
+firmware: ## Build the e-ink firmware (ESP-IDF in Docker), version FW_VERSION
+	docker run --rm -e DORY_VERSION="$(FW_VERSION)" -v "$(CURDIR)/firmware":/project -w /project \
+		espressif/idf:v5.5.6 idf.py reconfigure build
 
 firmware-test: ## Unit tests of the firmware's portable core (host build)
 	$(IDF_RUN) bash -c 'cmake -S host -B build-host >/dev/null && cmake --build build-host -j8 && ./build-host/tests'
@@ -108,6 +114,11 @@ firmware-sounds: ## Write the generated sounds as WAV in firmware/build-host/wav
 
 firmware-flash: ## Flash the board over USB (esptool on the Mac: brew install esptool)
 	cd firmware/build && esptool --chip esp32s3 -p $(EINK_PORT) -b 921600 write-flash @flash_args
+
+firmware-publish: firmware ## Offer a new firmware build to the displays of the make dev stack (OTA)
+	$(COMPOSE_DEV) exec -T pocketbase mkdir -p /pb/pb_data/firmware
+	$(COMPOSE_DEV) cp firmware/build/dory.bin pocketbase:/pb/pb_data/firmware/dory.bin
+	@echo "Offered: $(FW_VERSION) (Réglages → Mise à jour on the display)"
 
 firmware-fonts: ## Regenerate the bitmap fonts (Inter) of the firmware
 	docker run --rm -v "$(CURDIR)/firmware":/fw -w /fw python:3.12-slim bash -c 'apt-get update -qq >/dev/null && apt-get install -y -qq fonts-inter >/dev/null && pip install -q pillow fonttools && python tools/gen_fonts.py core/fonts_data.cpp'

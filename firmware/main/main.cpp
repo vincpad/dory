@@ -16,6 +16,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "net.h"
+#include "ota.h"
 #include "platform.h"
 #include "sdcard.h"
 #include "settings.h"
@@ -208,6 +209,7 @@ extern "C" void app_main() {
     uint32_t lastInput = nowMs(), lastSync = 0;
     std::string lastMinute;
     bool firstSync = false;
+    bool validated = false;
     bool ambient = false;  // the ambient screen is shown (awake, on USB power)
     for (;;) {
         // Every queued key is handled before the next render: presses made
@@ -255,6 +257,12 @@ extern "C" void app_main() {
                      static_cast<unsigned>(nowMs() - t0));
         }
         shell.tick(nowMs());
+        // A new firmware confirms itself after 30 s of normal running; if it
+        // resets before, the bootloader goes back to the previous one.
+        if (!validated && nowMs() > 30000) {
+            validated = true;
+            ota::markValid();
+        }
 
         // PWR: the ambient screen with the weather, then sleep (awake while a
         // sound plays: light sleep would stop it).

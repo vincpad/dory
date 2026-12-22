@@ -70,6 +70,19 @@ int main(int argc, char** argv) {
     press(Key::Down);
     press(Key::Ok);
     ok &= shot("07-reglages");
+    for (int i = 0; i < 4; i++) press(Key::Down);
+    press(Key::Ok);  // Mise à jour
+    ok &= shot("10-mise-a-jour");
+    press(Key::Ok);  // install
+    fake.update.percent = 62;
+    ok &= shot("10b-mise-a-jour-installation");
+    fake.update = {};
+    fake.update.phase = UpdateState::Failed;
+    fake.update.error = "Le téléchargement a été interrompu. L'écran garde la version actuelle.";
+    ok &= shot("10c-mise-a-jour-echec");
+    fake.update = {};
+    press(Key::Back);
+    for (int i = 0; i < 4; i++) press(Key::Up);
     press(Key::Ok);  // pairing
     shell.tick(now += 10);
     ok &= shot("08-jumelage");

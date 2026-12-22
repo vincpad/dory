@@ -170,6 +170,37 @@ Response get(const std::string& absoluteUrl) {
     return finish(c);
 }
 
+int download(const std::string& path, const std::function<bool(const char*, int, int)>& sink) {
+    if (!connected || settings::get(settings::kServer).empty()) return 0;
+    esp_http_client_handle_t c = open("GET", path, true, 30000);
+    if (!c) return 0;
+    if (esp_http_client_open(c, 0) != ESP_OK) {
+        esp_http_client_cleanup(c);
+        return 0;
+    }
+    int total = static_cast<int>(esp_http_client_fetch_headers(c));
+    int status = esp_http_client_get_status_code(c);
+    if (total < 0) status = 0;
+    if (status == 200) {
+        static char buf[4096];
+        for (;;) {
+            int n = esp_http_client_read(c, buf, sizeof buf);
+            if (n < 0) {
+                status = 0;
+                break;
+            }
+            if (n == 0) break;
+            if (!sink(buf, n, total)) {
+                status = -1;
+                break;
+            }
+        }
+    }
+    esp_http_client_close(c);
+    esp_http_client_cleanup(c);
+    return status;
+}
+
 Response uploadWav(const std::string& path, const uint8_t* wav, size_t size, const std::string& timezone) {
     if (!connected) return {};
     const std::string boundary = "----dory-eink-boundary";

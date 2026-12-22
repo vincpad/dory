@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace net {
@@ -25,6 +26,9 @@ Response request(const char* method, const std::string& path, const std::string&
                  const std::string& ifNoneMatch = "");
 // GET of an absolute URL (no token): the weather.
 Response get(const std::string& url);
+// Streams a GET with the token to sink(data, len, contentLength); sink
+// returns false to abort. Returns the HTTP status, 0 on a network error.
+int download(const std::string& path, const std::function<bool(const char*, int, int)>& sink);
 // multipart/form-data upload of a WAV file plus text fields.
 Response uploadWav(const std::string& path, const uint8_t* wav, size_t size, const std::string& timezone);
 

@@ -49,6 +49,23 @@ struct FakeServices : dory::Services {
     int playingSound() override { return playing; }
     int volume() override { return vol; }
     void setVolume(int v) override { vol = v; }
+    // Update: checkUpdate answers at once with `offer` (empty = up to date).
+    std::string offer = "v0.7.0";
+    dory::UpdateState update;
+    void checkUpdate() override {
+        calls.push_back("check update");
+        update = {};
+        update.phase = offer.empty() ? dory::UpdateState::UpToDate : dory::UpdateState::Available;
+        update.version = offer;
+        update.size = 1431488;
+    }
+    void installUpdate() override {
+        calls.push_back("install update");
+        update.phase = dory::UpdateState::Downloading;
+        update.percent = 0;
+    }
+    dory::UpdateState updateState() override { return update; }
+    void restart() override { calls.push_back("restart"); }
 };
 
 // The data of the mockups (docs/eink/mockups), « now » = Tuesday 22 December 2026.

@@ -35,6 +35,20 @@ struct Status {
     Weather weather;  // ambient screen
 };
 
+// Firmware update (OTA) from the Dory server, run in the background by the
+// platform; the screen polls it.
+struct UpdateState {
+    enum Phase { Idle, Checking, UpToDate, Available, Downloading, Installed, Failed };
+    Phase phase = Idle;
+    std::string version;  // offered (Available and after)
+    int size = 0;         // bytes
+    int percent = 0;      // Downloading
+    std::string error;    // Failed: a French sentence
+    bool operator==(const UpdateState& o) const {
+        return phase == o.phase && version == o.version && size == o.size && percent == o.percent && error == o.error;
+    }
+};
+
 // What the core asks of the platform. Network calls block (the UI shows a
 // waiting screen first, see Shell::tick).
 class Services {
@@ -75,6 +89,12 @@ public:
     virtual int playingSound() = 0;  // index, -1 when silent
     virtual int volume() = 0;        // 0..100
     virtual void setVolume(int v) = 0;
+    // Firmware update: checkUpdate and installUpdate return at once; restart
+    // boots the installed version.
+    virtual void checkUpdate() = 0;
+    virtual void installUpdate() = 0;
+    virtual UpdateState updateState() = 0;
+    virtual void restart() = 0;
 };
 
 class Shell;

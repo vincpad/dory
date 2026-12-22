@@ -10,6 +10,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "net.h"
+#include "ota.h"
 #include "settings.h"
 #include "sounds.h"
 
@@ -263,6 +264,14 @@ void Platform::unpair() {
 std::string Platform::wifiName() { return settings::get(settings::kWifiSsid); }
 
 std::string Platform::version() { return esp_app_get_description()->version; }
+
+void Platform::checkUpdate() { ota::check(); }
+void Platform::installUpdate() { ota::install(); }
+dory::UpdateState Platform::updateState() { return ota::state(); }
+void Platform::restart() {
+    stopSound();
+    ota::restart();
+}
 
 bool Platform::flipped() { return settings::get(settings::kFlipped) == "1"; }
 

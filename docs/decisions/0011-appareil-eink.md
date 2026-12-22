@@ -31,6 +31,7 @@ Date : 2026-12-22 · Statut : adopté. Conception de l'interface : [docs/eink/DE
   - Offre gratuite acceptée par l'utilisateur, en sachant que Google peut utiliser ces contenus.
 - **Ordre manuel côté serveur** : un portage Go du fractional indexing (`server/order`), vérifié sur `shared/fixtures/fractional_index.json`, place les tâches créées par l'appareil en fin de projet.
 - **Développement avec la carte** : `make dev-device` publie la stack de dev sur le port 8092, sur toutes les interfaces du Mac (`compose.device.yml`). C'est une exception voulue à la règle « dev sur 127.0.0.1 seulement », réservée au réseau domestique, pour que la carte joigne le serveur en Wi-Fi.
+- **Mise à jour du firmware (OTA)** : le serveur propose le fichier `pb_data/firmware/dory.bin` s'il est présent (`make firmware-publish` en dev, copie à la main en production). Il n'y a pas de manifeste : `GET /api/display/firmware` lit la version dans le descripteur d'application ESP-IDF de l'image, qui doit porter le nom de projet `dory`, et renvoie `{version, size, sha256}`. `GET /api/display/firmware/dory.bin` envoie l'image. Les deux routes exigent le jeton de l'écran. La carte propose toute version différente de la sienne (pas seulement plus récente), l'écrit dans l'autre emplacement OTA, vérifie la taille et l'empreinte, puis redémarre. Le retour arrière du bootloader est activé : une image qui ne tourne pas 30 s sans redémarrer est remplacée par la précédente. Aucune donnée n'est ajoutée à la base.
 
 ## Limites
 

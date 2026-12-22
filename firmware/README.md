@@ -18,6 +18,7 @@ choix techniques : [ADR 0011](../docs/decisions/0011-appareil-eink.md).
 | `make firmware-sim` | rend tous les écrans dans `firmware/build-host/screens/` |
 | `make firmware` | compile le firmware (ESP-IDF 5.5.6 dans Docker) |
 | `make firmware-flash` | flashe la carte branchée en USB (`brew install esptool`) |
+| `make firmware-publish` | compile une nouvelle version et la propose aux écrans par Wi-Fi (stack `make dev`) : Réglages → Mise à jour |
 | `make firmware-console` | garde la console USB ouverte (ouvrir le port redémarre la carte) |
 | `make firmware-shot` | capture de l'écran de la carte dans `firmware/build/shot.png` |
 
@@ -45,6 +46,14 @@ Sur batterie, la carte se met en veille légère après une minute sans action ;
 mais reste éveillée (console et flashage disponibles). Un appui court sur PWR affiche l'écran de veille
 (date, météo, tâches) puis met la carte en veille, même sur USB ; elle se réveille toutes les 30 minutes pour
 rafraîchir tâches et météo, ou à l'appui d'un bouton. Si un son joue, elle reste éveillée.
+
+## Mise à jour par Wi-Fi (OTA)
+
+Chaque `make firmware` porte sa propre version (`git describe` + heure de compilation). `make firmware-publish`
+dépose l'image dans `pb_data/firmware/dory.bin` du serveur de dev ; sur l'écran, Réglages → Mise à jour la trouve,
+la télécharge dans l'autre emplacement (2 × 4 Mo), vérifie l'empreinte SHA-256 et redémarre. Si la nouvelle version
+redémarre avant d'avoir tourné 30 s, le bootloader revient à l'ancienne. En production, copier `dory.bin` dans le
+dossier `firmware/` du volume `pb_data`.
 
 ## Sons sur la carte microSD
 
