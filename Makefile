@@ -35,7 +35,7 @@ endef
 
 .PHONY: help ci dev dev-device down logs ps seed smoke web-dev test test-server test-web e2e \
 	android-test android-it emulator emulator-gui eval-parse lint lint-server lint-web lint-android \
-	firmware firmware-test firmware-sim firmware-flash firmware-fonts firmware-console firmware-shot
+	firmware firmware-test firmware-sim firmware-sounds firmware-flash firmware-fonts firmware-console firmware-shot
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -102,6 +102,9 @@ firmware-test: ## Unit tests of the firmware's portable core (host build)
 
 firmware-sim: ## Render every firmware screen to PNG in firmware/build-host/screens/
 	$(IDF_RUN) bash -c 'cmake -S host -B build-host >/dev/null && cmake --build build-host -j8 && mkdir -p build-host/screens && ./build-host/sim build-host/screens'
+
+firmware-sounds: ## Write the generated sounds as WAV in firmware/build-host/wav/ (afplay to listen)
+	$(IDF_RUN) bash -c 'cmake -S host -B build-host >/dev/null && cmake --build build-host -j8 && mkdir -p build-host/wav && ./build-host/sounds build-host/wav'
 
 firmware-flash: ## Flash the board over USB (esptool on the Mac: brew install esptool)
 	cd firmware/build && esptool --chip esp32s3 -p $(EINK_PORT) -b 921600 write-flash @flash_args

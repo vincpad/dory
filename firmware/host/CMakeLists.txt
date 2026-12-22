@@ -19,5 +19,7 @@ target_link_libraries(core PUBLIC cjson)
 
 add_executable(sim sim.cpp png.cpp)
 target_link_libraries(sim core)
+add_executable(sounds sounds_main.cpp)
+target_link_libraries(sounds core)
 add_executable(tests tests.cpp)
 target_link_libraries(tests core)

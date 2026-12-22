@@ -5,6 +5,7 @@
 
 #include "dates.h"
 #include "icons.h"
+#include "sounds.h"
 
 namespace dory {
 
@@ -136,11 +137,11 @@ struct Choice {
 
 class MenuView : public View {
 public:
-    MenuView(std::string title, std::string subtitle, std::vector<Choice> choices)
-        : title_(std::move(title)), subtitle_(std::move(subtitle)), choices_(std::move(choices)) {}
+    MenuView(std::string title, std::string subtitle, std::vector<Choice> choices, std::string bar = "Tâches")
+        : title_(std::move(title)), subtitle_(std::move(subtitle)), choices_(std::move(choices)), bar_(std::move(bar)) {}
 
     void render(Canvas& c, Shell& s) override {
-        draw::statusBar(c, "Tâches", s.status());
+        draw::statusBar(c, bar_, s.status());
         int h = 110 + static_cast<int>(choices_.size()) * 52 + 20;
         int y0 = std::max(70, (kTop + kBottom - h) / 2);
         c.fillRoundRect(30, y0, 420, h, 14, Wh);
@@ -177,6 +178,7 @@ public:
 private:
     std::string title_, subtitle_;
     std::vector<Choice> choices_;
+    std::string bar_;
     int selected_ = 0;
 };
 
@@ -749,6 +751,95 @@ private:
     int selected_ = 0;
 };
 
+// --- Sounds -------------------------------------------------------------------
+
+class SoundsView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Sons", s.status());
+        auto& sv = s.services();
+        int playing = sv.playingSound();
+        static const char* blurbs[] = {"Moteur, souffle et grondement", "Toutes les fréquences, brillant",
+                                       "Plus doux, comme la pluie", "Grave, comme une cascade"};
+        std::vector<Entry> entries;
+        for (int p = 0; p < sounds::kCount; p++)
+            entries.push_back({sounds::name(p), p == playing ? "▶ En cours" : blurbs[p], icons::wave});
+        // While a sound plays, the highlight follows it (▲▼ set the volume).
+        drawEntries(c, entries, playing >= 0 ? playing : selected_, 58, 86);
+        c.hline(18, 404, 444, 2, B);
+
+        int vol = sv.volume();
+        c.text(18, 450, "Volume", b24, B);
+        c.textRight(462, 450, std::to_string(vol) + " %", r24, B);
+        c.roundRect(18, 468, 444, 30, 15, 3, B);
+        if (vol > 0) c.fillRoundRect(23, 473, std::max(20, 434 * vol / 100), 20, 10, B);
+        int left = s.soundMinutesLeft();
+        c.text(18, 548, left > 0 ? "Minuterie : arrêt dans " + std::to_string(left) + " min" : "Minuterie : aucune",
+               r22, B);
+        c.text(18, 600, playing >= 0 ? std::string("▶ ") + sounds::name(playing) : "Rien en cours", playing >= 0 ? b22 : r22,
+               B);
+        if (playing >= 0) {
+            draw::footer(c, "▲▼ Volume · ● Arrêter · ● long : minuterie", "BOOT : retour (le son continue)");
+        } else {
+            draw::footer(c, "▲▼ Choisir · ● Écouter · ● long : minuterie", "BOOT : retour");
+        }
+    }
+
+    void handle(Event e, Shell& s) override {
+        auto& sv = s.services();
+        bool move = e.press == Press::Short || e.press == Press::Repeat;
+        int playing = sv.playingSound();
+        if (e.key == Key::Back && e.press == Press::Short) {
+            s.pop();
+        } else if (e.key == Key::Ok && e.press == Press::Long) {
+            timerMenu(s);
+        } else if (playing >= 0) {
+            if ((e.key == Key::Up || e.key == Key::Down) && move) {
+                int v = std::clamp(sv.volume() + (e.key == Key::Up ? 5 : -5), 0, 100);
+                sv.setVolume(v);
+                s.markPartial();
+            } else if (e.key == Key::Ok && e.press == Press::Short) {
+                selected_ = playing;
+                sv.stopSound();
+                s.setSoundTimer(0);
+                s.markPartial();
+            }
+        } else if (e.key == Key::Up && move) {
+            selected_ = (selected_ + sounds::kCount - 1) % sounds::kCount;
+            s.markPartial();
+        } else if (e.key == Key::Down && move) {
+            selected_ = (selected_ + 1) % sounds::kCount;
+            s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Short) {
+            if (!sv.playSound(selected_)) {
+                s.push(std::make_unique<MessageView>("Sons", "Le haut-parleur n'a pas pu démarrer."));
+            }
+            s.markPartial();
+        }
+    }
+
+    void tick(uint32_t nowMs, Shell& s) override {
+        // The minutes left, once a minute.
+        if (s.soundMinutesLeft() > 0 && nowMs - lastDraw_ >= 60000) {
+            lastDraw_ = nowMs;
+            s.markPartial();
+        }
+    }
+
+private:
+    static void timerMenu(Shell& s) {
+        std::vector<Choice> choices;
+        for (int m : {0, 15, 30, 60}) {
+            std::string label = m == 0 ? "Sans minuterie" : m == 60 ? "1 h" : std::to_string(m) + " min";
+            choices.push_back({label, [m](Shell& sh) { sh.setSoundTimer(m); }});
+        }
+        s.push(std::make_unique<MenuView>("Minuterie", "Arrête le son au bout de…", std::move(choices), "Sons"));
+    }
+
+    int selected_ = 0;
+    uint32_t lastDraw_ = 0;
+};
+
 // --- Launcher ---------------------------------------------------------------
 
 class LauncherView : public View {
@@ -765,7 +856,11 @@ public:
         std::vector<Entry> entries = {
             {"Tâches", tasksSub, icons::tasks},
             {"Liseuse", "Bientôt", icons::book, false},
-            {"Sons", "Bientôt", icons::wave, false},
+            {"Sons", s.services().playingSound() >= 0
+                         ? std::string("▶ ") + sounds::name(s.services().playingSound()) + " · " +
+                               std::to_string(s.services().volume()) + " %"
+                         : "Aspirateur, bruits blanc, rose et brun",
+             icons::wave},
             {"Réglages", "", icons::gear},
         };
         drawEntries(c, entries, selected_, 58, 86);
@@ -774,7 +869,9 @@ public:
         else {
             int y = 450;
             for (auto& l : Canvas::wrap(selected_ == 1 ? "Liseuse : vos livres EPUB et TXT depuis la carte microSD. Bientôt."
-                                                       : "Sons : bruits blanc, rose et brun, avec minuterie. Bientôt.",
+                                                       : "Sons : un aspirateur et des bruits blanc, rose et brun, en "
+                                                         "continu, avec volume et minuterie. Le son continue quand "
+                                                         "vous quittez l'app.",
                                         r22, 440, 4)) {
                 c.text(18, y, l, r22, B);
                 y += 34;
@@ -793,6 +890,7 @@ public:
             s.markPartial();
         } else if (e.key == Key::Ok && e.press == Press::Short) {
             if (selected_ == 0) s.push(std::make_unique<TasksView>());
+            else if (selected_ == 2) s.push(std::make_unique<SoundsView>());
             else if (selected_ == 3) s.push(std::make_unique<SettingsView>());
         }
     }
@@ -882,6 +980,17 @@ void Shell::commitPending() {
     markPartial();
 }
 
+void Shell::setSoundTimer(int minutes) {
+    soundStopAt_ = minutes > 0 ? now_ + static_cast<uint32_t>(minutes) * 60000 : 0;
+    if (soundStopAt_ == 0) soundStopAt_ = minutes > 0 ? 1 : 0;
+    markPartial();
+}
+
+int Shell::soundMinutesLeft() const {
+    if (soundStopAt_ == 0 || soundStopAt_ <= now_) return 0;
+    return static_cast<int>((soundStopAt_ - now_ + 59999) / 60000);
+}
+
 bool Shell::hidden(const std::string& id) const { return !hiddenId_.empty() && id == hiddenId_; }
 
 void Shell::removeTask(const std::string& id) {
@@ -911,6 +1020,11 @@ void Shell::tick(uint32_t nowMs) {
     work_.clear();
     for (auto& w : work) w();
     if (pending_ && nowMs - pendingAt_ >= kUndoMs) commitPending();
+    if (soundStopAt_ != 0 && nowMs >= soundStopAt_) {
+        soundStopAt_ = 0;
+        services_.stopSound();
+        markPartial();
+    }
     stack_.back()->tick(nowMs, *this);
 }
 
@@ -925,7 +1039,10 @@ Refresh Shell::takeRefresh() {
     return r;
 }
 
-bool Shell::keepAwake() const { return pending_ != nullptr || !work_.empty() || stack_.back()->keepAwake(); }
+bool Shell::keepAwake() const {
+    // A playing sound keeps the device awake (light sleep would stop it).
+    return pending_ != nullptr || !work_.empty() || stack_.back()->keepAwake() || services_.playingSound() >= 0;
+}
 
 void Shell::renderAmbient(Canvas& c) {
     c.clear(Wh);
@@ -970,7 +1087,12 @@ void Shell::renderAmbient(Canvas& c) {
     std::string line = status_.syncedAt.empty() ? "Pas encore synchronisé" : "Synchronisé à " + status_.syncedAt;
     if (status_.battery >= 0) line += " · batterie " + std::to_string(status_.battery) + " %";
     c.text(30, 736, line, r16, B);
-    c.text(30, 764, "Un bouton pour réveiller · BOOT maintenu pour dicter", r16, B);
+    int playing = services_.playingSound();
+    c.text(30, 764,
+           playing >= 0 ? std::string("▶ ") + sounds::name(playing) + " · volume " + std::to_string(services_.volume()) +
+                              " % · un bouton pour réveiller"
+                        : "Un bouton pour réveiller · BOOT maintenu pour dicter",
+           r16, B);
 }
 
 }  // namespace dory

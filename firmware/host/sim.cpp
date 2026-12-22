@@ -58,6 +58,16 @@ int main(int argc, char** argv) {
     press(Key::Down);
     press(Key::Down);
     ok &= shot("01b-accueil-reglages");
+    press(Key::Up);
+    press(Key::Ok);  // Sons
+    ok &= shot("09-sons");
+    press(Key::Ok);  // play the vacuum
+    press(Key::Up);
+    press(Key::Up);
+    ok &= shot("09b-sons-lecture");
+    press(Key::Back);
+    ok &= shot("01c-accueil-son");
+    press(Key::Down);
     press(Key::Ok);
     ok &= shot("07-reglages");
     press(Key::Ok);  // pairing
@@ -65,6 +75,7 @@ int main(int argc, char** argv) {
     ok &= shot("08-jumelage");
     shell.renderAmbient(canvas);
     ok &= writePng(canvas, out + "/06-veille.png");
+    fake.playing = -1;
     std::printf("%s/06-veille.png\n", out.c_str());
     return ok ? 0 : 1;
 }

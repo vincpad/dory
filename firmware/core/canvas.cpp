@@ -138,8 +138,10 @@ void Canvas::line(int x0, int y0, int x1, int y1, int t, Color c) {
 
 namespace {
 
-// Symbols missing from Inter, drawn at the cap height of the font: ▲ ▼ ● ⟳ ↻.
-bool isSymbol(uint32_t cp) { return cp == 0x25B2 || cp == 0x25BC || cp == 0x25CF || cp == 0x27F3 || cp == 0x21BB; }
+// Symbols missing from Inter, drawn at the cap height of the font: ▲ ▼ ▶ ● ⟳ ↻.
+bool isSymbol(uint32_t cp) {
+    return cp == 0x25B2 || cp == 0x25BC || cp == 0x25B6 || cp == 0x25CF || cp == 0x27F3 || cp == 0x21BB;
+}
 
 int symbolSize(const Font& f) { return f.ascent * 7 / 10; }
 
@@ -159,6 +161,12 @@ void drawSymbol(Canvas& c, uint32_t cp, int x, int baseline, const Font& f, Colo
             for (int row = 0; row < s; row++) {
                 int half = (s - 1 - row) * s / (2 * s);
                 c.fillRect(x + s / 2 - half, top + row, 2 * half + 1, 1, col);
+            }
+            break;
+        case 0x25B6:  // ▶
+            for (int i = 0; i < s; i++) {
+                int half = (s - 1 - i) / 2;
+                c.fillRect(x + i, top + s / 2 - half, 1, 2 * half + 1, col);
             }
             break;
         case 0x25CF:  // ●

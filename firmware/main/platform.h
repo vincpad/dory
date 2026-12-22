@@ -36,6 +36,11 @@ public:
     void setFlipped(bool f) override;
     std::string space() override;
     void setSpace(const std::string& id) override;
+    bool playSound(int preset) override;
+    void stopSound() override;
+    int playingSound() override;
+    int volume() override;
+    void setVolume(int v) override;
 
     void unpair();
 
@@ -47,4 +52,6 @@ private:
     bool act(const char* method, const std::string& path, const std::string& body);
     std::vector<Action> queue_;
     std::string etag_, pairingId_, pairingSecret_;
+    int resumeSound_ = -1;  // sound paused by a dictation
+    void resumeSound();
 };

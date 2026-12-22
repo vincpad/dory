@@ -38,6 +38,12 @@ struct FakeServices : dory::Services {
     void setFlipped(bool f) override { flip = f; }
     std::string space() override { return spaceId; }
     void setSpace(const std::string& id) override { spaceId = id; }
+    int playing = -1, vol = 50;
+    bool playSound(int p) override { calls.push_back("play " + std::to_string(p)); playing = p; return true; }
+    void stopSound() override { calls.push_back("stop sound"); playing = -1; }
+    int playingSound() override { return playing; }
+    int volume() override { return vol; }
+    void setVolume(int v) override { vol = v; }
 };
 
 // The data of the mockups (docs/eink/mockups), « now » = Tuesday 22 December 2026.

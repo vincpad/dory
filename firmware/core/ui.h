@@ -62,6 +62,12 @@ public:
     virtual void setFlipped(bool f) = 0;
     virtual std::string space() = 0;  // "" = every space
     virtual void setSpace(const std::string& id) = 0;
+    // Sounds (core/sounds.h presets), played until stopped.
+    virtual bool playSound(int preset) = 0;
+    virtual void stopSound() = 0;
+    virtual int playingSound() = 0;  // preset, -1 when silent
+    virtual int volume() = 0;        // 0..100
+    virtual void setVolume(int v) = 0;
 };
 
 class Shell;
@@ -111,6 +117,9 @@ public:
     // Undo banner: the action runs after 5 s unless BOOT cancels it.
     void deferred(std::string label, std::function<void()> commit, std::string hiddenTaskId);
     bool hidden(const std::string& taskId) const;
+    // Sound timer: stops the sound after `minutes` (0 = no timer).
+    void setSoundTimer(int minutes);
+    int soundMinutesLeft() const;  // 0 when no timer
     bool bannerActive() const { return !banner_.empty(); }
     const std::string& banner() const { return banner_; }
     void commitPending();
@@ -127,6 +136,7 @@ private:
     std::string banner_, hiddenId_;
     std::function<void()> pending_;
     uint32_t pendingAt_ = 0;
+    uint32_t soundStopAt_ = 0;  // 0 = no timer
 };
 
 // Shared drawing pieces.

@@ -166,10 +166,11 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
     - ▲ / ▼ tournent les pages, ● ouvre le menu (chapitres, taille du texte, marque-page) ;
     - mode 4 gris possible pour le texte ;
     - la page courante reste affichée en veille.
-  - **Sons** (plus tard) :
-    - bruits blanc, rose et brun générés sur l'appareil (aucun fichier nécessaire), ainsi que des fichiers audio sur la microSD ;
-    - ● lance ou met en pause, ▲ / ▼ règlent le volume pendant la lecture, ● long règle une minuterie de 15, 30 ou 60 min ;
-    - la lecture continue écran en veille, et le menu d'apps affiche « lecture en cours ».
+  - **Sons** (fait le 2026-12-22) :
+    - un aspirateur (grondement, souffle, moteur légèrement instable) et des bruits blanc, rose et brun, générés sur l'appareil (`core/sounds.cpp`, aucun fichier) ; `make firmware-sounds` les écrit en WAV pour les écouter sur le Mac ;
+    - ▲ / ▼ choisissent le son, ● lance ; pendant la lecture, ▲ / ▼ règlent le volume (par 5 %, retenu) et ● arrête ; ● long règle une minuterie de 15, 30 ou 60 min ;
+    - la lecture continue quand on quitte l'app (le menu d'apps et l'écran de veille l'affichent), se met en pause pendant une dictée, et empêche la veille légère ;
+    - plus tard : des fichiers audio sur la microSD.
   - **Réglages** : Wi-Fi, association à Dory, espace affiché, délai de veille, version. Les mises à jour du firmware par OTA depuis les releases GitHub viendront plus tard.
 
 ## 8. Rafraîchissement et énergie

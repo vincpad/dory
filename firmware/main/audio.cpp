@@ -1,5 +1,6 @@
-// Dictation recording: ES8311 microphone over I2S (same setup as Waveshare's
-// demo for this board), 16 kHz mono 16-bit into a WAV buffer in PSRAM.
+// ES8311 codec over I2S (same setup as Waveshare's demo for this board):
+// dictation recording (16 kHz mono 16-bit into a WAV buffer in PSRAM) and
+// generated sounds on the speaker (NS4150B amplifier on GPIO39).
 #include "audio.h"
 
 #include <cmath>
@@ -12,9 +13,11 @@
 #include "esp_codec_dev_defaults.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "pmic.h"
+#include "sounds.h"
 
 namespace audio {
 namespace {
@@ -27,7 +30,10 @@ constexpr size_t kMaxBytes = kHeader + kRate * 2 * kMaxSeconds;
 constexpr float kMicGainDb = 18.0f;
 
 i2s_chan_handle_t tx = nullptr, rx = nullptr;
-esp_codec_dev_handle_t mic = nullptr;
+esp_codec_dev_handle_t mic = nullptr, speaker = nullptr;
+volatile int playPreset = -1, playVolume = 50;
+volatile bool playStop = false, volumeChanged = false;
+TaskHandle_t playTask = nullptr;
 uint8_t* buffer = nullptr;
 volatile size_t length = 0;  // PCM bytes recorded
 volatile bool recording = false, finished = false;
@@ -85,10 +91,12 @@ bool init() {
     es8311_codec_cfg_t es = {};
     es.ctrl_if = ctrl;
     es.gpio_if = gpio;
-    es.codec_mode = ESP_CODEC_DEV_WORK_MODE_ADC;  // recording only
-    es.pa_pin = -1;
+    es.codec_mode = ESP_CODEC_DEV_WORK_MODE_BOTH;
+    es.pa_pin = board::kAmpEnable;
     es.master_mode = false;
     es.use_mclk = true;
+    es.hw_gain.pa_voltage = 5.0;
+    es.hw_gain.codec_dac_voltage = 3.3;
     const audio_codec_if_t* codec = es8311_codec_new(&es);
     audio_codec_i2s_cfg_t i2s = {};
     i2s.port = I2S_NUM_0;
@@ -101,7 +109,9 @@ bool init() {
     dev.data_if = data;
     dev.dev_type = ESP_CODEC_DEV_TYPE_IN;
     mic = esp_codec_dev_new(&dev);
-    if (!mic) return false;
+    dev.dev_type = ESP_CODEC_DEV_TYPE_OUT;
+    speaker = esp_codec_dev_new(&dev);
+    if (!mic || !speaker) return false;
     buffer = static_cast<uint8_t*>(heap_caps_malloc(kMaxBytes, MALLOC_CAP_SPIRAM));
     if (!buffer) return false;
     ESP_LOGI(TAG, "microphone ready");
@@ -139,7 +149,69 @@ void recordTask(void*) {
     vTaskDelete(nullptr);
 }
 
+
+void playLoop(void*) {
+    esp_codec_dev_sample_info_t fs = {};
+    fs.sample_rate = kRate;
+    fs.channel = 1;
+    fs.bits_per_sample = 16;
+    if (esp_codec_dev_open(speaker, &fs) != ESP_CODEC_DEV_OK) {
+        ESP_LOGE(TAG, "speaker open failed");
+        playPreset = -1;
+        playTask = nullptr;
+        vTaskDelete(nullptr);
+    }
+    esp_codec_dev_set_out_vol(speaker, playVolume);
+    dory::sounds::Generator gen(playPreset, kRate, esp_random());
+    static int16_t chunk[512];  // 32 ms
+    bool fading = false;
+    while (!gen.done()) {
+        if (playStop && !fading) {
+            gen.fadeOut(300);
+            fading = true;
+        }
+        if (volumeChanged) {
+            volumeChanged = false;
+            esp_codec_dev_set_out_vol(speaker, playVolume);
+        }
+        gen.fill(chunk, 512);
+        if (esp_codec_dev_write(speaker, chunk, sizeof chunk) != ESP_CODEC_DEV_OK) break;
+    }
+    esp_codec_dev_close(speaker);
+    playPreset = -1;
+    playTask = nullptr;
+    vTaskDelete(nullptr);
+}
+
 }  // namespace
+
+bool play(int preset, int volume) {
+    if (preset < 0 || preset >= dory::sounds::kCount || !init()) return false;
+    if (playTask) stopPlay();
+    playVolume = volume;
+    playStop = false;
+    volumeChanged = false;
+    playPreset = preset;
+    if (xTaskCreatePinnedToCore(playLoop, "sound", 6144, nullptr, 11, &playTask, 1) != pdPASS) {
+        playPreset = -1;
+        return false;
+    }
+    ESP_LOGI(TAG, "playing %s at %d %%", dory::sounds::name(preset), volume);
+    return true;
+}
+
+void stopPlay() {
+    if (!playTask) return;
+    playStop = true;
+    for (int i = 0; i < 100 && playTask; i++) vTaskDelay(pdMS_TO_TICKS(10));
+}
+
+int playing() { return playTask ? playPreset : -1; }
+
+void setVolume(int volume) {
+    playVolume = volume;
+    volumeChanged = true;
+}
 
 bool start() {
     if (recording || !init()) {

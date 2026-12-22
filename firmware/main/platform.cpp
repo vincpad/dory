@@ -1,5 +1,6 @@
 #include "platform.h"
 
+#include <cstdlib>
 #include <memory>
 
 #include "audio.h"
@@ -90,9 +91,50 @@ bool Platform::deleteTask(const dory::Task& t) {
     return act("PATCH", "/api/display/tasks/" + t.id, "{\"delete\":true}");
 }
 
-bool Platform::startRecording() { return audio::start(); }
+bool Platform::startRecording() {
+    // The speaker would be heard by the microphone: pause the sound.
+    if (audio::playing() >= 0) {
+        resumeSound_ = audio::playing();
+        audio::stopPlay();
+    }
+    if (audio::start()) return true;
+    resumeSound();
+    return false;
+}
+
 void Platform::stopRecording() { audio::stop(); }
-void Platform::cancelRecording() { audio::cancel(); }
+
+void Platform::cancelRecording() {
+    audio::cancel();
+    resumeSound();
+}
+
+void Platform::resumeSound() {
+    if (resumeSound_ >= 0) audio::play(resumeSound_, volume());
+    resumeSound_ = -1;
+}
+
+bool Platform::playSound(int preset) {
+    resumeSound_ = -1;
+    return audio::play(preset, volume());
+}
+
+void Platform::stopSound() {
+    resumeSound_ = -1;
+    audio::stopPlay();
+}
+
+int Platform::playingSound() { return resumeSound_ >= 0 ? resumeSound_ : audio::playing(); }
+
+int Platform::volume() {
+    std::string v = settings::get(settings::kVolume);
+    return v.empty() ? 50 : std::atoi(v.c_str());
+}
+
+void Platform::setVolume(int v) {
+    settings::set(settings::kVolume, std::to_string(v));
+    audio::setVolume(v);
+}
 uint32_t Platform::recordingMs() { return audio::elapsedMs(); }
 int Platform::recordingLevel() { return audio::level(); }
 
@@ -106,6 +148,7 @@ dory::VoiceResult Platform::sendRecording() {
         return out;
     }
     net::Response r = net::uploadWav("/api/display/voice", wav, size, kTimezone);
+    resumeSound();
     if (r.status == 0) return out;  // offline: kept by the caller
     if (r.status != 200 || !dory::parseVoice(r.body, out)) {
         ESP_LOGW(TAG, "voice: HTTP %d", r.status);

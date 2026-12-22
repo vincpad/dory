@@ -16,4 +16,5 @@ constexpr const char* kSpace = "space";
 constexpr const char* kFlipped = "flipped";  // "1" or ""
 constexpr const char* kNoSleep = "nosleep";  // "1": stay awake (development)
 constexpr const char* kTodayCache = "today";  // last /api/display/today JSON
+constexpr const char* kVolume = "volume";      // sounds, 0..100
 }  // namespace settings

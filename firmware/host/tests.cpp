@@ -2,7 +2,11 @@
 #include <cstdio>
 #include <string>
 
+#include <cmath>
+#include <vector>
+
 #include "dates.h"
+#include "sounds.h"
 #include "fake.h"
 
 using namespace dory;
@@ -174,6 +178,30 @@ static void testDictation() {
     CHECK(unpaired.fake.calls.empty());
 }
 
+static void testSounds2() {
+    Rig r;
+    r.press(Key::Down);
+    r.press(Key::Down);
+    r.press(Key::Ok);  // Sons
+    r.press(Key::Ok);  // play the vacuum
+    CHECK_EQ(r.fake.playing, 0);
+    CHECK(r.shell.keepAwake());
+    r.press(Key::Up);
+    r.press(Key::Up, Press::Repeat);
+    CHECK_EQ(r.fake.vol, 60);
+    r.press(Key::Down);
+    CHECK_EQ(r.fake.vol, 55);
+    r.press(Key::Ok, Press::Long);  // timer menu
+    r.press(Key::Down);              // 15 min
+    r.press(Key::Ok);
+    CHECK_EQ(r.shell.soundMinutesLeft(), 15);
+    r.press(Key::Back);  // leave: the sound goes on
+    CHECK_EQ(r.fake.playing, 0);
+    r.wait(15 * 60000);
+    CHECK_EQ(r.fake.playing, -1);
+    CHECK(!r.shell.keepAwake());
+}
+
 static void testPairing() {
     Rig r;
     for (int i = 0; i < 3; i++) r.press(Key::Down);  // Réglages
@@ -188,7 +216,34 @@ static void testPairing() {
     CHECK(!r.shell.keepAwake());
 }
 
+static void testSounds() {
+    for (int p = 0; p < sounds::kCount; p++) {
+        sounds::Generator g(p, 16000), same(p, 16000);
+        std::vector<int16_t> a(32000), b(32000);
+        g.fill(a.data(), a.size());
+        same.fill(b.data(), b.size());
+        CHECK(a == b);  // deterministic
+        // After the 1 s fade-in: a steady, unclipped level.
+        double sum = 0;
+        int peak = 0;
+        for (size_t i = 16000; i < a.size(); i++) {
+            sum += static_cast<double>(a[i]) * a[i];
+            peak = std::max(peak, std::abs(static_cast<int>(a[i])));
+        }
+        double db = 20 * std::log10(std::sqrt(sum / 16000) / 32768);
+        CHECK(db > -30 && db < -6);
+        CHECK(peak < 32000);
+        CHECK(std::abs(static_cast<int>(a[0])) < 200);  // fades in, no click
+        g.fadeOut(300);
+        g.fill(a.data(), 6000);
+        CHECK(g.done());
+        CHECK(a[5999] == 0);
+    }
+    CHECK_EQ(std::string(sounds::name(sounds::Vacuum)), std::string("Aspirateur"));
+}
+
 int main() {
+    testSounds();
     testDates();
     testCanvas();
     testModel();
@@ -196,6 +251,7 @@ int main() {
     testPostponeFromActions();
     testDictation();
     testPairing();
+    testSounds2();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
