@@ -52,6 +52,23 @@ export const t = {
 		remove: 'Retirer',
 		onlyOwnerShares: 'Seul le propriétaire du projet peut inviter ou retirer des membres.'
 	},
+	select: {
+		start: 'Sélectionner',
+		done: 'Terminer la sélection',
+		task: 'Sélectionner',
+		count: (n: number) => `${n} tâche${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}`,
+		date: 'Date',
+		moveTo: 'Déplacer vers…',
+		group: 'Regrouper sous une tâche…',
+		groupTitle: 'Regrouper la sélection',
+		groupUnder: (title: string) => `Sous « ${title} »`,
+		newParent: 'Sous une nouvelle tâche',
+		newParentPlaceholder: 'Titre de la nouvelle tâche',
+		groupConfirm: 'Regrouper',
+		blocked: (titles: string) => `Déjà parent de sous-tâches, laissé(es) en place : ${titles}.`,
+		clear: 'Tout désélectionner',
+		hint: 'Astuce : Ctrl/⌘ + clic sélectionne une tâche.'
+	},
 	views: {
 		today: "Aujourd'hui",
 		overdue: 'En retard',

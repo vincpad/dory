@@ -1,5 +1,7 @@
 <script lang="ts">
 	import AddTask from './AddTask.svelte';
+	import BulkBar from './BulkBar.svelte';
+	import { selection } from '#lib/selection.svelte.ts';
 	import QuickAdd from './QuickAdd.svelte';
 	import TaskEditor from './TaskEditor.svelte';
 	import TaskList from './TaskList.svelte';
@@ -13,6 +15,13 @@
 	let { view, projectId = '' }: { view: ViewName; projectId?: string } = $props();
 
 	let editing = $state('');
+
+	// A selection belongs to the list it was made in.
+	$effect(() => {
+		void view;
+		void projectId;
+		return () => selection.clear();
+	});
 
 	const prefs = $derived(store.viewPrefs(view));
 	const sections = $derived(buildView(view, { ...store.context, projectId }, prefs));
@@ -42,7 +51,18 @@
 		<h1>{title}</h1>
 		{#if view === 'today'}<p class="subtitle">{formatLongDate(store.today)}</p>{/if}
 	</div>
-	<ViewOptions {view} />
+	<div class="tools">
+		<button
+			class="btn"
+			class:primary={selection.active}
+			aria-pressed={selection.active}
+			data-testid="select-mode"
+			onclick={() => (selection.active ? selection.clear() : (selection.active = true))}
+		>
+			{selection.active ? t.select.done : t.select.start}
+		</button>
+		<ViewOptions {view} />
+	</div>
 </header>
 
 <QuickAdd projectId={view === 'project' ? projectId : ''} />
@@ -53,6 +73,8 @@
 />
 
 <TaskList {sections} {view} {sortable} {showProject} onopen={(task: Task) => (editing = task.id)} />
+
+<BulkBar />
 
 {#if editing}
 	{#key editing}
@@ -71,6 +93,12 @@
 		justify-content: space-between;
 		gap: 16px;
 		margin-bottom: 12px;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 
 	h1 {

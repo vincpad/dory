@@ -3,7 +3,8 @@
 // record replaces the local copy.
 import type { RecordModel, RecordSubscription } from 'pocketbase';
 import { DEFAULT_TIMEZONE, todayIn } from './dates';
-import { keyAfterLast } from './order';
+import { movable, planGroup } from './bulk';
+import { keyAfterLast, keysBetween } from './order';
 import { deviceId, pb, uuid } from './pb';
 import type {
 	Label,
@@ -486,6 +487,60 @@ class AppStore {
 		await pb.collection('project_members').delete(member.id);
 		if (member.user_id === this.user?.id) this.#forgetProject(member.project_id);
 		else this.members = this.members.filter((m) => m.id !== member.id);
+	}
+
+	// --- Bulk actions (selection) ---------------------------------------------
+
+	/** Same date (and time) for every selected task; '' clears it. */
+	async bulkSetDue(ids: string[], dueDate: string, dueTime: string) {
+		await Promise.all(
+			ids.map((id) =>
+				this.updateTask(id, {
+					due_date: dueDate,
+					due_time: dueDate ? dueTime : '',
+					...(dueDate ? {} : { rrule: '' })
+				})
+			)
+		);
+	}
+
+	/** Top-level tasks move to another project; their subtasks follow on the server. */
+	async bulkMove(ids: string[], projectId: string) {
+		const tasks = movable(ids.map((id) => this.task(id)).filter((t): t is Task => !!t));
+		const siblings = this.tasks.filter(
+			(t) => t.project_id === projectId && !t.parent_id && !t.deleted_at
+		);
+		const keys = keysBetween(
+			siblings
+				.map((t) => t.position)
+				.sort()
+				.at(-1) ?? null,
+			null,
+			tasks.length
+		);
+		await Promise.all(
+			tasks.map((t, i) => this.updateTask(t.id, { project_id: projectId, position: keys[i] }))
+		);
+		return tasks.length;
+	}
+
+	/**
+	 * Groups the selection under `parentId`, or under a new task titled
+	 * `newTitle` (in the first selected task's project). Returns the tasks
+	 * that could not move (they have subtasks of their own).
+	 */
+	async groupUnder(ids: string[], parentId: string, newTitle = ''): Promise<Task[]> {
+		const selected = ids.map((id) => this.task(id)).filter((t): t is Task => !!t);
+		let parent = parentId ? this.task(parentId) : undefined;
+		if (!parent) {
+			parent = await this.createTask({
+				title: newTitle.trim(),
+				project_id: selected[0]?.project_id ?? this.defaultProjectId()
+			});
+		}
+		const plan = planGroup(selected, parent, this.tasks);
+		for (const u of plan.updates) await this.updateTask(u.id, u.patch);
+		return plan.blocked;
 	}
 
 	async updateSettings(patch: Partial<Settings>) {

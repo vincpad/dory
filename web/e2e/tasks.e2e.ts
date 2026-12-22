@@ -87,6 +87,7 @@ test('subtasks with progress, and completing the parent completes them', async (
 	await dialog.getByRole('checkbox', { name: 'Terminer « Pain »' }).check();
 
 	// A subtask opens from the parent's editor and can be edited.
+	await subForm.getByRole('button', { name: 'Annuler' }).click();
 	await dialog.getByRole('button', { name: 'Modifier « Fruits »' }).click();
 	await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Fruits');
 	await page.getByRole('dialog').getByLabel('Titre').fill('Fruits de saison');

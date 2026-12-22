@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { selection } from '#lib/selection.svelte.ts';
 	import TaskRow from './TaskRow.svelte';
 	import { formatDue, isOverdue } from '#lib/dates.ts';
 	import { dnd, resetDnd, sameLevel } from '#lib/dnd.svelte.ts';
@@ -95,6 +96,7 @@
 <li class="task" class:done data-testid="task-row" data-task-id={task.id} data-title={task.title}>
 	<div
 		class="row {dropClass}"
+		class:selected={selection.has(task.id)}
 		draggable={sortable}
 		role="group"
 		aria-label={task.title}
@@ -114,7 +116,13 @@
 		>
 			{#if done}✓{/if}
 		</button>
-		<button class="main" onclick={() => onopen(task)} aria-label="{t.task.edit} « {task.title} »">
+		<button
+			class="main"
+			onclick={(e) =>
+				selection.active || e.ctrlKey || e.metaKey ? selection.toggle(task.id) : onopen(task)}
+			aria-pressed={selection.active ? selection.has(task.id) : undefined}
+			aria-label="{selection.active ? t.select.task : t.task.edit} « {task.title} »"
+		>
 			{#if parentTitle}<span class="parent">{parentTitle} ›</span>{/if}
 			<span class="title">{task.title}</span>
 			{#if task.description}<span class="description">{task.description}</span>{/if}
@@ -167,6 +175,11 @@
 		padding: 8px 4px;
 		border-bottom: 1px solid var(--border);
 		border-top: 2px solid transparent;
+	}
+
+	.row.selected {
+		background: var(--bg-selected);
+		box-shadow: inset 3px 0 0 var(--accent);
 	}
 
 	.row.drop-before {
