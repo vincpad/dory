@@ -18,6 +18,7 @@
 #include "net.h"
 #include "platform.h"
 #include "settings.h"
+#include "audio.h"
 #include "board.h"
 #include "pmic.h"
 
@@ -91,6 +92,11 @@ void command(const char* line, dory::Shell& shell) {
         display::show(frame, dory::Refresh::Full);
         shell.markFull();  // the next render brings the current screen back
         std::printf("OK ambient\n");
+    } else if (l == "wav") {
+        size_t size = 0;
+        const uint8_t* w = audio::wav(size);
+        if (w) console::printShot(w, size);  // same base64 framing
+        else std::printf("no recording\n");
     } else if (l == "pmic") {
         std::printf("%s\n", pmic::dump().c_str());
     } else if (l == "reboot") {

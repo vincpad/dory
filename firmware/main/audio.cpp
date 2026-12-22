@@ -1,0 +1,185 @@
+// Dictation recording: ES8311 microphone over I2S (same setup as Waveshare's
+// demo for this board), 16 kHz mono 16-bit into a WAV buffer in PSRAM.
+#include "audio.h"
+
+#include <cmath>
+#include <cstring>
+
+#include "board.h"
+#include "driver/i2c_master.h"
+#include "driver/i2s_std.h"
+#include "esp_codec_dev.h"
+#include "esp_codec_dev_defaults.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "pmic.h"
+
+namespace audio {
+namespace {
+
+const char* TAG = "audio";
+constexpr int kRate = 16000;
+constexpr int kMaxSeconds = 60;
+constexpr size_t kHeader = 44;
+constexpr size_t kMaxBytes = kHeader + kRate * 2 * kMaxSeconds;
+constexpr float kMicGainDb = 18.0f;
+
+i2s_chan_handle_t tx = nullptr, rx = nullptr;
+esp_codec_dev_handle_t mic = nullptr;
+uint8_t* buffer = nullptr;
+volatile size_t length = 0;  // PCM bytes recorded
+volatile bool recording = false, finished = false;
+volatile int currentLevel = 0;
+TaskHandle_t task = nullptr;
+
+void put32(uint8_t* p, uint32_t v) {
+    for (int i = 0; i < 4; i++) p[i] = static_cast<uint8_t>(v >> (8 * i));
+}
+
+void put16(uint8_t* p, uint16_t v) {
+    p[0] = static_cast<uint8_t>(v);
+    p[1] = static_cast<uint8_t>(v >> 8);
+}
+
+void writeHeader(size_t pcm) {
+    uint8_t* h = buffer;
+    std::memcpy(h, "RIFF", 4);
+    put32(h + 4, static_cast<uint32_t>(36 + pcm));
+    std::memcpy(h + 8, "WAVEfmt ", 8);
+    put32(h + 16, 16);
+    put16(h + 20, 1);  // PCM
+    put16(h + 22, 1);  // mono
+    put32(h + 24, kRate);
+    put32(h + 28, kRate * 2);
+    put16(h + 32, 2);
+    put16(h + 34, 16);
+    std::memcpy(h + 36, "data", 4);
+    put32(h + 40, static_cast<uint32_t>(pcm));
+}
+
+bool init() {
+    if (mic) return true;
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    chan.auto_clear = true;
+    if (i2s_new_channel(&chan, &tx, &rx) != ESP_OK) return false;
+    i2s_std_config_t std = {};
+    std.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(kRate);
+    std.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_384;
+    std.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+    std.gpio_cfg.mclk = board::kI2sMclk;
+    std.gpio_cfg.bclk = board::kI2sBclk;
+    std.gpio_cfg.ws = board::kI2sWs;
+    std.gpio_cfg.dout = board::kI2sDout;
+    std.gpio_cfg.din = board::kI2sDin;
+    if (i2s_channel_init_std_mode(tx, &std) != ESP_OK || i2s_channel_init_std_mode(rx, &std) != ESP_OK) return false;
+
+    audio_codec_i2c_cfg_t i2c = {};
+    i2c.port = I2C_NUM_0;
+    i2c.addr = ES8311_CODEC_DEFAULT_ADDR;
+    i2c.bus_handle = pmic::bus();
+    const audio_codec_ctrl_if_t* ctrl = audio_codec_new_i2c_ctrl(&i2c);
+    const audio_codec_gpio_if_t* gpio = audio_codec_new_gpio();
+    if (!ctrl || !gpio) return false;
+    es8311_codec_cfg_t es = {};
+    es.ctrl_if = ctrl;
+    es.gpio_if = gpio;
+    es.codec_mode = ESP_CODEC_DEV_WORK_MODE_ADC;  // recording only
+    es.pa_pin = -1;
+    es.master_mode = false;
+    es.use_mclk = true;
+    const audio_codec_if_t* codec = es8311_codec_new(&es);
+    audio_codec_i2s_cfg_t i2s = {};
+    i2s.port = I2S_NUM_0;
+    i2s.rx_handle = rx;
+    i2s.tx_handle = tx;
+    const audio_codec_data_if_t* data = audio_codec_new_i2s_data(&i2s);
+    if (!codec || !data) return false;
+    esp_codec_dev_cfg_t dev = {};
+    dev.codec_if = codec;
+    dev.data_if = data;
+    dev.dev_type = ESP_CODEC_DEV_TYPE_IN;
+    mic = esp_codec_dev_new(&dev);
+    if (!mic) return false;
+    buffer = static_cast<uint8_t*>(heap_caps_malloc(kMaxBytes, MALLOC_CAP_SPIRAM));
+    if (!buffer) return false;
+    ESP_LOGI(TAG, "microphone ready");
+    return true;
+}
+
+void recordTask(void*) {
+    esp_codec_dev_sample_info_t fs = {};
+    fs.sample_rate = kRate;
+    fs.channel = 1;
+    fs.bits_per_sample = 16;
+    bool ok = esp_codec_dev_open(mic, &fs) == ESP_CODEC_DEV_OK;
+    if (ok) esp_codec_dev_set_in_gain(mic, kMicGainDb);
+    constexpr size_t kChunk = 1024;  // 32 ms
+    // The codec clicks when it starts: drop the first 128 ms.
+    for (int i = 0; ok && i < 4; i++) esp_codec_dev_read(mic, buffer + kHeader, kChunk);
+    while (ok && recording && kHeader + length + kChunk <= kMaxBytes) {
+        uint8_t* dst = buffer + kHeader + length;
+        if (esp_codec_dev_read(mic, dst, kChunk) != ESP_CODEC_DEV_OK) break;
+        // Level: RMS of the chunk on a log scale (about -60..0 dBFS -> 0..100).
+        const int16_t* s = reinterpret_cast<const int16_t*>(dst);
+        double sum = 0;
+        for (size_t i = 0; i < kChunk / 2; i++) sum += static_cast<double>(s[i]) * s[i];
+        double rms = std::sqrt(sum / (kChunk / 2)) / 32768.0;
+        double db = rms > 0 ? 20 * std::log10(rms) : -90;
+        currentLevel = static_cast<int>(std::fmax(0, std::fmin(100, (db + 60) * 100 / 60)));
+        length += kChunk;
+    }
+    if (ok) esp_codec_dev_close(mic);
+    writeHeader(length);
+    recording = false;
+    finished = true;
+    currentLevel = 0;
+    task = nullptr;
+    vTaskDelete(nullptr);
+}
+
+}  // namespace
+
+bool start() {
+    if (recording || !init()) {
+        ESP_LOGE(TAG, "microphone unavailable");
+        return false;
+    }
+    length = 0;
+    finished = false;
+    recording = true;
+    if (xTaskCreatePinnedToCore(recordTask, "record", 6144, nullptr, 12, &task, 1) != pdPASS) {
+        recording = false;
+        return false;
+    }
+    return true;
+}
+
+void stop() {
+    recording = false;
+    // The task finishes its chunk (32 ms) and writes the WAV header.
+    for (int i = 0; i < 50 && !finished; i++) vTaskDelay(pdMS_TO_TICKS(10));
+    ESP_LOGI(TAG, "recorded %u ms", static_cast<unsigned>(elapsedMs()));
+}
+
+void cancel() {
+    stop();
+    finished = false;
+    length = 0;
+}
+
+uint32_t elapsedMs() { return static_cast<uint32_t>(length / 2 * 1000 / kRate); }
+
+int level() { return currentLevel; }
+
+const uint8_t* wav(size_t& size) {
+    if (!finished || length == 0) {
+        size = 0;
+        return nullptr;
+    }
+    size = kHeader + length;
+    return buffer;
+}
+
+}  // namespace audio

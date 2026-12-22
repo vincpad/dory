@@ -162,6 +162,15 @@ def main():
     elif cmd == "cmd":
         out = relay(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 2)
         sys.stdout.write(out.decode(errors="replace"))
+    elif cmd == "wav":
+        buf = relay("wav", 60, "SHOT-END")
+        start, end = buf.find(b"SHOT-BEGIN"), buf.find(b"SHOT-END")
+        if start < 0 or end < 0:
+            sys.exit("no recording")
+        data = base64.b64decode(b"".join(l.strip() for l in buf[start:end].split(b"\n")[1:]))
+        with open(sys.argv[2], "wb") as f:
+            f.write(data)
+        print(sys.argv[2], len(data), "bytes")
     elif cmd == "shot":
         shot(sys.argv[2], "--flipped" in sys.argv)
     else:
