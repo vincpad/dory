@@ -35,6 +35,7 @@ func Register(app core.App, clk clock.Clock) {
 
 	registerCompletionRoute(app, clk)
 	registerProjects(app)
+	registerTrash(app)
 
 	app.OnRecordValidate("project_members").BindFunc(h.validateProjectMember)
 	app.OnRecordValidate("tasks").BindFunc(h.validateTask)
