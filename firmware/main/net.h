@@ -23,6 +23,8 @@ struct Response {
 Response request(const char* method, const std::string& path, const std::string& body = "",
                  const char* contentType = "application/json", bool auth = true,
                  const std::string& ifNoneMatch = "");
+// GET of an absolute URL (no token): the weather.
+Response get(const std::string& url);
 // multipart/form-data upload of a WAV file plus text fields.
 Response uploadWav(const std::string& path, const uint8_t* wav, size_t size, const std::string& timezone);
 

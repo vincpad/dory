@@ -99,6 +99,15 @@ std::string plural(int n, const char* one, const char* many) {
     return std::to_string(n) + " " + (n > 1 ? many : one);
 }
 
+// « ▶ Aspirateur · 60 % » while a sound plays, else `idle`.
+std::string soundLine(Services& sv, const std::string& idle) {
+    int p = sv.playingSound();
+    if (p < 0) return idle;
+    auto list = sv.soundList();
+    std::string name = p < static_cast<int>(list.size()) ? list[p].name : "Son";
+    return "▶ " + name + " · " + std::to_string(sv.volume()) + " %";
+}
+
 // A list row: either a section heading or a task.
 struct Row {
     std::string heading;
@@ -759,13 +768,18 @@ public:
         draw::statusBar(c, "Sons", s.status());
         auto& sv = s.services();
         int playing = sv.playingSound();
-        static const char* blurbs[] = {"Moteur, souffle et grondement", "Toutes les fréquences, brillant",
-                                       "Plus doux, comme la pluie", "Grave, comme une cascade"};
-        std::vector<Entry> entries;
-        for (int p = 0; p < sounds::kCount; p++)
-            entries.push_back({sounds::name(p), p == playing ? "▶ En cours" : blurbs[p], icons::wave});
+        auto list = sv.soundList();
+        count_ = static_cast<int>(list.size());
         // While a sound plays, the highlight follows it (▲▼ set the volume).
-        drawEntries(c, entries, playing >= 0 ? playing : selected_, 58, 86);
+        int sel = playing >= 0 ? playing : selected_;
+        constexpr int kRows = 4;
+        if (sel < first_) first_ = sel;
+        if (sel >= first_ + kRows) first_ = sel - kRows + 1;
+        std::vector<Entry> entries;
+        for (int i = first_; i < count_ && i < first_ + kRows; i++)
+            entries.push_back({list[i].name, i == playing ? "▶ En cours" : list[i].detail, icons::wave});
+        drawEntries(c, entries, sel - first_, 58, 86);
+        if (count_ > first_ + kRows) c.textRight(462, 398, "▼ " + std::to_string(count_ - first_ - kRows) + " de plus", r16, B);
         c.hline(18, 404, 444, 2, B);
 
         int vol = sv.volume();
@@ -776,8 +790,9 @@ public:
         int left = s.soundMinutesLeft();
         c.text(18, 548, left > 0 ? "Minuterie : arrêt dans " + std::to_string(left) + " min" : "Minuterie : aucune",
                r22, B);
-        c.text(18, 600, playing >= 0 ? std::string("▶ ") + sounds::name(playing) : "Rien en cours", playing >= 0 ? b22 : r22,
-               B);
+        c.text(18, 600,
+               playing >= 0 && playing < count_ ? Canvas::ellipsize("▶ " + list[playing].name, b22, 444) : "Rien en cours",
+               playing >= 0 ? b22 : r22, B);
         if (playing >= 0) {
             draw::footer(c, "▲▼ Volume · ● Arrêter · ● long : minuterie", "BOOT : retour (le son continue)");
         } else {
@@ -804,11 +819,11 @@ public:
                 s.setSoundTimer(0);
                 s.markPartial();
             }
-        } else if (e.key == Key::Up && move) {
-            selected_ = (selected_ + sounds::kCount - 1) % sounds::kCount;
+        } else if (e.key == Key::Up && move && count_ > 0) {
+            selected_ = (selected_ + count_ - 1) % count_;
             s.markPartial();
-        } else if (e.key == Key::Down && move) {
-            selected_ = (selected_ + 1) % sounds::kCount;
+        } else if (e.key == Key::Down && move && count_ > 0) {
+            selected_ = (selected_ + 1) % count_;
             s.markPartial();
         } else if (e.key == Key::Ok && e.press == Press::Short) {
             if (!sv.playSound(selected_)) {
@@ -836,7 +851,7 @@ private:
         s.push(std::make_unique<MenuView>("Minuterie", "Arrête le son au bout de…", std::move(choices), "Sons"));
     }
 
-    int selected_ = 0;
+    int selected_ = 0, first_ = 0, count_ = sounds::kCount;
     uint32_t lastDraw_ = 0;
 };
 
@@ -856,11 +871,7 @@ public:
         std::vector<Entry> entries = {
             {"Tâches", tasksSub, icons::tasks},
             {"Liseuse", "Bientôt", icons::book, false},
-            {"Sons", s.services().playingSound() >= 0
-                         ? std::string("▶ ") + sounds::name(s.services().playingSound()) + " · " +
-                               std::to_string(s.services().volume()) + " %"
-                         : "Aspirateur, bruits blanc, rose et brun",
-             icons::wave},
+            {"Sons", soundLine(s.services(), "Sons de la carte SD et bruits générés"), icons::wave},
             {"Réglages", "", icons::gear},
         };
         drawEntries(c, entries, selected_, 58, 86);
@@ -1060,17 +1071,35 @@ void Shell::renderAmbient(Canvas& c) {
     } else {
         c.text(30, 78, dates::weekdayName(d.date), r24, B);
         c.text(30, 140, dates::dayMonth(d.date), b58, B);
+        int top = 180;  // the task summary's baseline
+        const Weather& w = status_.weather;
+        if (w.valid) {
+            wmo::icon(c, w.code, 30, 162, 96);
+            c.text(146, 214, std::to_string(w.temperature) + "°", b58, B);
+            c.text(146, 246, Canvas::ellipsize(wmo::label(w.code), r22, 304), r22, B);
+            std::string where = w.place;
+            if (!w.updatedAt.empty()) where += (where.empty() ? "" : " · ") + std::string("relevé à ") + w.updatedAt;
+            c.text(146, 272, Canvas::ellipsize(where, r16, 304), r16, B);
+            auto day = [](const char* name, const DayForecast& f) {
+                return std::string(name) + std::to_string(f.min) + "° / " + std::to_string(f.max) + "° · " +
+                       wmo::label(f.code) + (f.rain >= 10 ? " · pluie " + std::to_string(f.rain) + " %" : "");
+            };
+            c.text(30, 306, Canvas::ellipsize(day("Aujourd'hui ", w.today), r18, 420), r18, B);
+            c.text(30, 332, Canvas::ellipsize(day("Demain ", w.tomorrow), r18, 420), r18, B);
+            top = 376;
+        }
         int n = d.todayCount();
         std::string summary = n == 0 ? "Rien pour aujourd'hui" : plural(n, "tâche aujourd'hui", "tâches aujourd'hui");
         if (!d.overdue.empty()) summary += ", dont " + std::to_string(d.overdue.size()) + " en retard";
-        c.text(30, 180, summary, r22, B);
-        c.hline(30, 200, 420, 3, B);
+        c.text(30, top, summary, r22, B);
+        c.hline(30, top + 20, 420, 3, B);
         std::vector<const Task*> list;
         for (auto* v : {&d.overdue, &d.today})
             for (auto& t : *v) list.push_back(&t);
-        int y = 228;
+        int y = top + 46;
+        int step = w.valid ? 50 : 56;
         size_t shown = 0;
-        for (; shown < list.size() && y + 30 < 700; shown++, y += 56) {
+        for (; shown < list.size() && y + 30 < 680; shown++, y += step) {
             const Task& t = *list[shown];
             std::string right = t.dueDate < d.date ? "! " + (t.dueDate == dates::addDays(d.date, -1)
                                                                  ? std::string("hier")
@@ -1081,17 +1110,19 @@ void Shell::renderAmbient(Canvas& c) {
             c.text(72, y + 22, Canvas::ellipsize(t.title, r24, 378 - rw), r24, B);
             if (!right.empty()) c.textRight(450, y + 22, right, r18, B);
         }
-        if (shown < list.size()) c.text(72, 690, "+ " + std::to_string(list.size() - shown) + " autres", r16, B);
+        if (shown < list.size()) {
+            int more = static_cast<int>(list.size() - shown);
+            c.text(72, 690, "+ " + plural(more, "autre", "autres"), r16, B);
+        }
     }
     c.hline(30, 700, 420, 2, B);
     std::string line = status_.syncedAt.empty() ? "Pas encore synchronisé" : "Synchronisé à " + status_.syncedAt;
     if (status_.battery >= 0) line += " · batterie " + std::to_string(status_.battery) + " %";
     c.text(30, 736, line, r16, B);
-    int playing = services_.playingSound();
     c.text(30, 764,
-           playing >= 0 ? std::string("▶ ") + sounds::name(playing) + " · volume " + std::to_string(services_.volume()) +
-                              " % · un bouton pour réveiller"
-                        : "Un bouton pour réveiller · BOOT maintenu pour dicter",
+           Canvas::ellipsize(services_.playingSound() >= 0 ? soundLine(services_, "") + " · un bouton pour réveiller"
+                                                           : "Un bouton pour réveiller · BOOT maintenu pour dicter",
+                             r16, 420),
            r16, B);
 }
 

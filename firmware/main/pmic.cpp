@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "board.h"
+#include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_log.h"
 
@@ -43,6 +44,33 @@ bool init() {
 int batteryPercent() {
     int v = reg(0xA4);  // fuel gauge, %
     return v < 0 || v > 100 ? -1 : v;
+}
+
+void enableKeyIrq() {
+    gpio_config_t io = {};
+    io.pin_bit_mask = 1ULL << board::kPmicIrq;
+    io.mode = GPIO_MODE_INPUT;
+    io.pull_up_en = GPIO_PULLUP_ENABLE;
+    gpio_config(&io);
+    int en = reg(0x41);  // IRQ enable 2: bit 3 short press, bit 2 long press
+    if (en >= 0) {
+        uint8_t w[2] = {0x41, static_cast<uint8_t>(en | 0x08)};
+        i2c_master_transmit(dev, w, 2, 100);
+    }
+    for (uint8_t r : {0x48, 0x49, 0x4A}) {  // clear pending IRQs (write 1 to clear)
+        uint8_t w[2] = {r, 0xFF};
+        i2c_master_transmit(dev, w, 2, 100);
+    }
+}
+
+bool takeShortPress() {
+    if (!dev || gpio_get_level(board::kPmicIrq) != 0) return false;  // IRQ line idle (high)
+    int st = reg(0x49);
+    for (uint8_t r : {0x48, 0x49, 0x4A}) {
+        uint8_t w[2] = {r, 0xFF};
+        i2c_master_transmit(dev, w, 2, 100);
+    }
+    return st >= 0 && (st & 0x08);
 }
 
 bool usbPowered() {

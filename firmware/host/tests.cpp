@@ -202,6 +202,25 @@ static void testSounds2() {
     CHECK(!r.shell.keepAwake());
 }
 
+static void testWeather() {
+    Weather w;
+    w.place = "Ville";
+    CHECK(parseWeather(R"({"current":{"time":"2026-12-22T19:15","temperature_2m":6.9,"weather_code":2},
+        "daily":{"time":["2026-12-22","2026-12-23"],"weather_code":[61,3],"temperature_2m_max":[12.3,11.6],
+        "temperature_2m_min":[6.0,4.4],"precipitation_probability_max":[75,3]}})", w));
+    CHECK(w.valid);
+    CHECK_EQ(w.temperature, 7);
+    CHECK_EQ(w.updatedAt, std::string("19:15"));
+    CHECK_EQ(w.place, std::string("Ville"));
+    CHECK_EQ(w.today.max, 12);
+    CHECK_EQ(w.tomorrow.min, 4);
+    CHECK_EQ(w.tomorrow.rain, 3);
+    CHECK_EQ(std::string(wmo::label(61)), std::string("Pluie faible"));
+    CHECK(weatherPath("48.85", "2.35").find("latitude=48.85&longitude=2.35") != std::string::npos);
+    Weather bad;
+    CHECK(!parseWeather("{}", bad) && !bad.valid);
+}
+
 static void testPairing() {
     Rig r;
     for (int i = 0; i < 3; i++) r.press(Key::Down);  // Réglages
@@ -252,6 +271,7 @@ int main() {
     testDictation();
     testPairing();
     testSounds2();
+    testWeather();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     static uint8_t frame[Canvas::kBytes];
     FakeServices fake;
     TodayData data = sampleData();
-    Status status{"14:32", "14:30", true, 82, 0};
+    Status status{"14:32", "14:30", true, 82, 0, {}};
     Shell shell(fake, data, status);
     Canvas canvas(frame, false);
     uint32_t now = 1000;
@@ -75,6 +75,18 @@ int main(int argc, char** argv) {
     ok &= shot("08-jumelage");
     shell.renderAmbient(canvas);
     ok &= writePng(canvas, out + "/06-veille.png");
+    // With the weather (a captured Open-Meteo answer).
+    status.weather.place = "Ville";
+    parseWeather(R"({"current":{"time":"2026-12-22T19:15","temperature_2m":6.9,"weather_code":61},"daily":{
+        "time":["2026-12-22","2026-12-23"],"weather_code":[61,3],"temperature_2m_max":[12.3,11.6],
+        "temperature_2m_min":[6.0,4.4],"precipitation_probability_max":[75,3]}})", status.weather);
+    shell.renderAmbient(canvas);
+    ok &= writePng(canvas, out + "/06b-veille-meteo.png");
+    for (int code : {0, 2, 3, 45, 63, 73, 95}) {
+        status.weather.code = code;
+        shell.renderAmbient(canvas);
+        ok &= writePng(canvas, out + "/06c-meteo-" + std::to_string(code) + ".png");
+    }
     fake.playing = -1;
     std::printf("%s/06-veille.png\n", out.c_str());
     return ok ? 0 : 1;

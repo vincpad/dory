@@ -48,7 +48,7 @@ std::string url(const std::string& path) {
 }
 
 esp_http_client_handle_t open(const char* method, const std::string& path, bool auth, int timeoutMs) {
-    std::string u = url(path);
+    std::string u = path.rfind("https://", 0) == 0 ? path : url(path);
     esp_http_client_config_t cfg = {};
     cfg.url = u.c_str();
     cfg.timeout_ms = timeoutMs;
@@ -153,6 +153,17 @@ Response request(const char* method, const std::string& path, const std::string&
         return {};
     }
     if (!body.empty() && esp_http_client_write(c, body.data(), static_cast<int>(body.size())) < 0) {
+        esp_http_client_cleanup(c);
+        return {};
+    }
+    return finish(c);
+}
+
+Response get(const std::string& absoluteUrl) {
+    if (!connected) return {};
+    esp_http_client_handle_t c = open("GET", absoluteUrl, false, 15000);
+    if (!c) return {};
+    if (esp_http_client_open(c, 0) != ESP_OK) {
         esp_http_client_cleanup(c);
         return {};
     }

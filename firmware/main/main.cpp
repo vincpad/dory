@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 #include "net.h"
 #include "platform.h"
+#include "sdcard.h"
 #include "settings.h"
 #include "audio.h"
 #include "board.h"
@@ -31,9 +32,19 @@ constexpr uint64_t kSleepSyncUs = 30ULL * 60 * 1000 * 1000;
 
 uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 
+
 Platform platform;
 uint8_t* frame;
 QueueHandle_t events, commands;
+bool powerSleep = false;  // PWR pressed (or « sleep » on the console)
+bool showAmbient = false;  // « ambient » on the console: show it and stay awake
+constexpr uint32_t kWeatherEveryMs = 20 * 60 * 1000;
+
+uint32_t nowMs();
+void freshWeather() {
+    if (net::online() && (platform.weatherAtMs == 0 || nowMs() - platform.weatherAtMs > kWeatherEveryMs))
+        platform.refreshWeather();
+}
 
 void render(dory::Shell& shell, dory::Refresh mode) {
     dory::Canvas canvas(frame, platform.flipped());
@@ -87,16 +98,41 @@ void command(const char* line, dory::Shell& shell) {
         shell.markFull();
         std::printf("OK flipped=%d\n", platform.flipped());
     } else if (l == "ambient") {
-        dory::Canvas canvas(frame, platform.flipped());
-        shell.renderAmbient(canvas);
-        display::show(frame, dory::Refresh::Full);
-        shell.markFull();  // the next render brings the current screen back
+        showAmbient = true;  // a key brings the screens back
         std::printf("OK ambient\n");
     } else if (l == "wav") {
         size_t size = 0;
         const uint8_t* w = audio::wav(size);
         if (w) console::printShot(w, size);  // same base64 framing
         else std::printf("no recording\n");
+    } else if (l.rfind("meteo ", 0) == 0) {
+        // meteo <lat> <lon> <place>, or meteo off
+        std::string rest = arg(6);
+        if (rest == "off") {
+            settings::erase(settings::kMeteoLat);
+            settings::erase(settings::kMeteoLon);
+            settings::erase(settings::kMeteoPlace);
+            settings::erase(settings::kMeteoCache);
+            platform.status.weather = {};
+            std::printf("OK meteo off\n");
+        } else {
+            size_t a = rest.find(' '), b = a == std::string::npos ? a : rest.find(' ', a + 1);
+            settings::set(settings::kMeteoLat, rest.substr(0, a));
+            settings::set(settings::kMeteoLon, a == std::string::npos ? "" : rest.substr(a + 1, b - a - 1));
+            settings::set(settings::kMeteoPlace, b == std::string::npos ? "" : rest.substr(b + 1));
+            bool ok = platform.refreshWeather();
+            std::printf("OK meteo %s fetched=%d temp=%d code=%d\n", settings::get(settings::kMeteoPlace).c_str(), ok,
+                        platform.status.weather.temperature, platform.status.weather.code);
+        }
+    } else if (l == "sd") {
+        if (!sdcard::mounted()) sdcard::mount();
+        platform.scanSounds();
+        for (auto& s : platform.soundList()) std::printf("SOUND %s · %s\n", s.name.c_str(), s.detail.c_str());
+        shell.markFull();
+    } else if (l == "sleep") {
+        std::printf("OK sleep\n");
+        std::fflush(stdout);
+        powerSleep = true;
     } else if (l == "pmic") {
         std::printf("%s\n", pmic::dump().c_str());
     } else if (l == "reboot") {
@@ -115,19 +151,22 @@ void sleepCycle(dory::Shell& shell) {
         shell.renderAmbient(canvas);
         display::showAndSleep(frame);
         net::stop();
-        for (gpio_num_t pin : {board::kKeyUp, board::kKeyOk, board::kKeyDown, board::kKeyBoot})
+        pmic::takeShortPress();  // release the IRQ line, or it would wake us at once
+        for (gpio_num_t pin : {board::kKeyUp, board::kKeyOk, board::kKeyDown, board::kKeyBoot, board::kPmicIrq})
             gpio_wakeup_enable(pin, GPIO_INTR_LOW_LEVEL);
         esp_sleep_enable_gpio_wakeup();
         esp_sleep_enable_timer_wakeup(kSleepSyncUs);
         ESP_LOGI(TAG, "sleep");
         esp_light_sleep_start();
         bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
-        for (gpio_num_t pin : {board::kKeyUp, board::kKeyOk, board::kKeyDown, board::kKeyBoot})
+        for (gpio_num_t pin : {board::kKeyUp, board::kKeyOk, board::kKeyDown, board::kKeyBoot, board::kPmicIrq})
             gpio_wakeup_disable(pin);
+        pmic::takeShortPress();  // the PWR press that woke us
         net::start();
         // Up to 10 s for Wi-Fi, then sync.
         for (int i = 0; i < 100 && !net::online(); i++) vTaskDelay(pdMS_TO_TICKS(100));
         platform.sync();
+        freshWeather();
         if (!timer) break;  // a key: back to the screens
     }
     shell.markFull();
@@ -141,6 +180,7 @@ extern "C" void app_main() {
     commands = xQueueCreate(4, sizeof(console::Command));
     console::start(events, commands);
     ESP_LOGI(TAG, "pmic: %s", pmic::init() ? "ok" : "absent");
+    pmic::enableKeyIrq();
     ESP_LOGI(TAG, "%s", pmic::dump().c_str());
     frame = static_cast<uint8_t*>(heap_caps_malloc(dory::Canvas::kBytes, MALLOC_CAP_SPIRAM));
     ESP_LOGI(TAG, "display init, BUSY=%d", gpio_get_level(board::kEpdBusy));
@@ -156,6 +196,8 @@ extern "C" void app_main() {
     buttons::setSwapUpDown(platform.flipped());
     net::start();
     platform.loadCache();
+    sdcard::mount();
+    platform.scanSounds();
 
     dory::Shell shell(platform, platform.data, platform.status);
     uint32_t lastInput = nowMs(), lastSync = 0;
@@ -203,11 +245,36 @@ extern "C" void app_main() {
         }
         shell.tick(nowMs());
 
+        // PWR: the ambient screen with the weather, then sleep (awake while a
+        // sound plays: light sleep would stop it).
+        if (pmic::takeShortPress()) powerSleep = true;
+        if (showAmbient) powerSleep = true;
+        if (powerSleep) {
+            powerSleep = false;
+            freshWeather();
+            if (platform.playingSound() >= 0 || showAmbient) {
+                platform.status.time = net::timeHHMM();
+                dory::Canvas canvas(frame, platform.flipped());
+                shell.renderAmbient(canvas);
+                display::show(frame, dory::Refresh::Full);
+                ambient = true;
+                showAmbient = false;
+            } else {
+                sleepCycle(shell);
+                ambient = false;
+            }
+            lastInput = nowMs();
+            lastSync = nowMs();
+            continue;
+        }
+        if (ambient && pmic::usbPowered() && nowMs() - lastInput > kIdleMs) freshWeather();
+
         bool idle = nowMs() - lastInput > kIdleMs && !shell.keepAwake() && !buttons::anyDown();
         if (idle && !ambient) {
             // On USB power (or nosleep): the ambient screen, but stay awake, so
             // the USB console and flashing keep working. On battery: light sleep.
             if (pmic::usbPowered() || settings::get(settings::kNoSleep) == "1") {
+                freshWeather();
                 platform.status.time = net::timeHHMM();
                 dory::Canvas canvas(frame, platform.flipped());
                 shell.renderAmbient(canvas);

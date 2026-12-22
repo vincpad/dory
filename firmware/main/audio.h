@@ -14,6 +14,8 @@ const uint8_t* wav(size_t& size);
 
 // Sounds (core/sounds.h presets) on the speaker, until stopped.
 bool play(int preset, int volume);
+// A 16-bit PCM WAV file (microSD), looped: data at [offset, offset + size).
+bool playFile(const char* path, long offset, long size, int rate, int channels, int volume);
 void stopPlay();  // short fade-out
 int playing();    // preset, -1 when silent
 void setVolume(int volume);  // 0..100

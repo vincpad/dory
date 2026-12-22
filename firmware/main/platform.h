@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "sdcard.h"
 #include "ui.h"
 
 class Platform : public dory::Services {
@@ -15,6 +16,9 @@ public:
     // Replays queued actions, then fetches the list (ETag). True if it changed.
     bool sync();
     bool flushQueue();
+    // Weather from Open-Meteo for the saved place (none: no weather). True if fetched.
+    bool refreshWeather();
+    uint32_t weatherAtMs = 0;
 
     bool completeTask(const dory::Task& t) override;
     bool postpone(const dory::Task& t, const std::string& date) override;
@@ -36,7 +40,8 @@ public:
     void setFlipped(bool f) override;
     std::string space() override;
     void setSpace(const std::string& id) override;
-    bool playSound(int preset) override;
+    std::vector<SoundItem> soundList() override;
+    bool playSound(int index) override;
     void stopSound() override;
     int playingSound() override;
     int volume() override;
@@ -53,5 +58,10 @@ private:
     std::vector<Action> queue_;
     std::string etag_, pairingId_, pairingSecret_;
     int resumeSound_ = -1;  // sound paused by a dictation
+    int playing_ = -1;      // index in soundList()
+public:
+    void scanSounds();  // microSD files (at boot, and the « sd » console command)
+private:
+    std::vector<sdcard::WavInfo> files_;
     void resumeSound();
 };

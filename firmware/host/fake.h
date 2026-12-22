@@ -39,6 +39,11 @@ struct FakeServices : dory::Services {
     std::string space() override { return spaceId; }
     void setSpace(const std::string& id) override { spaceId = id; }
     int playing = -1, vol = 50;
+    std::vector<SoundItem> soundList() override {
+        return {{"Aspirateur", "Carte SD · 2 min 14 s"}, {"Aspirateur (généré)", "Généré sur l'écran"},
+                {"Bruit blanc", "Généré sur l'écran"}, {"Bruit rose", "Généré sur l'écran"},
+                {"Bruit brun", "Généré sur l'écran"}};
+    }
     bool playSound(int p) override { calls.push_back("play " + std::to_string(p)); playing = p; return true; }
     void stopSound() override { calls.push_back("stop sound"); playing = -1; }
     int playingSound() override { return playing; }

@@ -8,8 +8,10 @@
 #include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "net.h"
 #include "settings.h"
+#include "sounds.h"
 
 namespace {
 
@@ -27,6 +29,26 @@ std::string jsonString(const std::string& body, const char* key) {
 void Platform::loadCache() {
     std::string cached = settings::get(settings::kTodayCache);
     if (!cached.empty()) dory::parseToday(cached, data);
+    status.weather.place = settings::get(settings::kMeteoPlace);
+    std::string meteo = settings::get(settings::kMeteoCache);
+    if (!meteo.empty() && !settings::get(settings::kMeteoLat).empty()) dory::parseWeather(meteo, status.weather);
+}
+
+bool Platform::refreshWeather() {
+    std::string lat = settings::get(settings::kMeteoLat), lon = settings::get(settings::kMeteoLon);
+    if (lat.empty() || lon.empty()) {
+        status.weather = {};
+        return false;
+    }
+    status.weather.place = settings::get(settings::kMeteoPlace);
+    net::Response r = net::get("https://api.open-meteo.com" + dory::weatherPath(lat, lon));
+    if (r.status != 200 || !dory::parseWeather(r.body, status.weather)) {
+        ESP_LOGW(TAG, "weather: HTTP %d", r.status);
+        return false;
+    }
+    settings::set(settings::kMeteoCache, r.body);
+    weatherAtMs = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+    return true;
 }
 
 bool Platform::act(const char* method, const std::string& path, const std::string& body) {
@@ -93,9 +115,10 @@ bool Platform::deleteTask(const dory::Task& t) {
 
 bool Platform::startRecording() {
     // The speaker would be heard by the microphone: pause the sound.
-    if (audio::playing() >= 0) {
-        resumeSound_ = audio::playing();
+    if (playingSound() >= 0) {
+        int was = playing_;
         audio::stopPlay();
+        resumeSound_ = was;
     }
     if (audio::start()) return true;
     resumeSound();
@@ -110,21 +133,53 @@ void Platform::cancelRecording() {
 }
 
 void Platform::resumeSound() {
-    if (resumeSound_ >= 0) audio::play(resumeSound_, volume());
+    int r = resumeSound_;
     resumeSound_ = -1;
+    if (r >= 0) playSound(r);
 }
 
-bool Platform::playSound(int preset) {
+void Platform::scanSounds() {
+    files_ = sdcard::mounted() ? sdcard::sounds() : std::vector<sdcard::WavInfo>{};
+    ESP_LOGI(TAG, "%u sound file(s) on the microSD", static_cast<unsigned>(files_.size()));
+}
+
+std::vector<dory::Services::SoundItem> Platform::soundList() {
+    std::vector<SoundItem> out;
+    for (auto& f : files_) {
+        int s = f.seconds();
+        std::string len = s >= 60 ? std::to_string(s / 60) + " min " + std::to_string(s % 60) + " s" : std::to_string(s) + " s";
+        out.push_back({f.name, "Carte SD · " + len});
+    }
+    static const char* blurbs[] = {"Généré : moteur, souffle et grondement", "Généré : toutes les fréquences",
+                                   "Généré : plus doux, comme la pluie", "Généré : grave, comme une cascade"};
+    for (int p = 0; p < dory::sounds::kCount; p++) out.push_back({dory::sounds::name(p), blurbs[p]});
+    return out;
+}
+
+bool Platform::playSound(int index) {
     resumeSound_ = -1;
-    return audio::play(preset, volume());
+    int nf = static_cast<int>(files_.size());
+    bool ok = false;
+    if (index >= 0 && index < nf) {
+        const auto& f = files_[index];
+        ok = audio::playFile(f.path.c_str(), f.dataOffset, f.dataSize, f.rate, f.channels, volume());
+    } else if (index >= nf) {
+        ok = audio::play(index - nf, volume());
+    }
+    playing_ = ok ? index : -1;
+    return ok;
 }
 
 void Platform::stopSound() {
     resumeSound_ = -1;
     audio::stopPlay();
+    playing_ = -1;
 }
 
-int Platform::playingSound() { return resumeSound_ >= 0 ? resumeSound_ : audio::playing(); }
+int Platform::playingSound() {
+    if (resumeSound_ >= 0) return resumeSound_;
+    return audio::playing() >= 0 ? playing_ : -1;
+}
 
 int Platform::volume() {
     std::string v = settings::get(settings::kVolume);

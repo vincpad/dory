@@ -4,7 +4,10 @@
 #include "audio.h"
 
 #include <cmath>
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "board.h"
 #include "driver/i2c_master.h"
@@ -32,6 +35,11 @@ constexpr float kMicGainDb = 18.0f;
 i2s_chan_handle_t tx = nullptr, rx = nullptr;
 esp_codec_dev_handle_t mic = nullptr, speaker = nullptr;
 volatile int playPreset = -1, playVolume = 50;
+// File playback (playPreset = kFilePreset).
+constexpr int kFilePreset = 1000;
+std::string filePath;
+long fileOffset = 0, fileSize = 0;
+int fileRate = 0, fileChannels = 0;
 volatile bool playStop = false, volumeChanged = false;
 TaskHandle_t playTask = nullptr;
 uint8_t* buffer = nullptr;
@@ -150,6 +158,61 @@ void recordTask(void*) {
 }
 
 
+// Looped WAV file, with a 0.5 s fade-in and a 0.3 s fade-out.
+void fileLoop(void*) {
+    FILE* f = std::fopen(filePath.c_str(), "rb");
+    esp_codec_dev_sample_info_t fs = {};
+    fs.sample_rate = static_cast<uint32_t>(fileRate);
+    fs.channel = static_cast<uint8_t>(fileChannels);
+    fs.bits_per_sample = 16;
+    if (!f || esp_codec_dev_open(speaker, &fs) != ESP_CODEC_DEV_OK) {
+        ESP_LOGE(TAG, "cannot play %s", filePath.c_str());
+        if (f) std::fclose(f);
+        playPreset = -1;
+        playTask = nullptr;
+        vTaskDelete(nullptr);
+    }
+    esp_codec_dev_set_out_vol(speaker, playVolume);
+    static int16_t chunk[2048];
+    static char ioBuf[16384];
+    setvbuf(f, ioBuf, _IOFBF, sizeof ioBuf);
+    std::fseek(f, fileOffset, SEEK_SET);
+    long left = fileSize;
+    const float step = 1.0f / (fileRate * fileChannels * 0.5f);
+    float gain = 0, fadeStep = step;
+    bool fading = false;
+    while (true) {
+        if (playStop && !fading) {
+            fading = true;
+            fadeStep = -(gain / (fileRate * fileChannels * 0.3f) + 1e-6f);
+        }
+        if (volumeChanged) {
+            volumeChanged = false;
+            esp_codec_dev_set_out_vol(speaker, playVolume);
+        }
+        size_t want = std::min<long>(sizeof chunk, left) & ~1L;
+        size_t got = std::fread(chunk, 1, want, f);
+        if (got == 0) {  // end of the data: loop
+            std::fseek(f, fileOffset, SEEK_SET);
+            left = fileSize;
+            continue;
+        }
+        left -= static_cast<long>(got);
+        size_t n = got / 2;
+        for (size_t i = 0; i < n; i++) {
+            gain = std::fmin(1.0f, std::fmax(0.0f, gain + fadeStep));
+            chunk[i] = static_cast<int16_t>(chunk[i] * gain);
+        }
+        if (esp_codec_dev_write(speaker, chunk, static_cast<int>(got)) != ESP_CODEC_DEV_OK) break;
+        if (fading && gain <= 0) break;
+    }
+    std::fclose(f);
+    esp_codec_dev_close(speaker);
+    playPreset = -1;
+    playTask = nullptr;
+    vTaskDelete(nullptr);
+}
+
 void playLoop(void*) {
     esp_codec_dev_sample_info_t fs = {};
     fs.sample_rate = kRate;
@@ -197,6 +260,26 @@ bool play(int preset, int volume) {
         return false;
     }
     ESP_LOGI(TAG, "playing %s at %d %%", dory::sounds::name(preset), volume);
+    return true;
+}
+
+bool playFile(const char* path, long offset, long size, int rate, int channels, int volume) {
+    if (!init()) return false;
+    if (playTask) stopPlay();
+    filePath = path;
+    fileOffset = offset;
+    fileSize = size;
+    fileRate = rate;
+    fileChannels = channels;
+    playVolume = volume;
+    playStop = false;
+    volumeChanged = false;
+    playPreset = kFilePreset;
+    if (xTaskCreatePinnedToCore(fileLoop, "sound", 6144, nullptr, 11, &playTask, 1) != pdPASS) {
+        playPreset = -1;
+        return false;
+    }
+    ESP_LOGI(TAG, "playing %s (%d Hz, %d ch) at %d %%", path, rate, channels, volume);
     return true;
 }
 

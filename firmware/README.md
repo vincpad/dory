@@ -35,11 +35,23 @@ Avec `make firmware-console` lancé dans un terminal, depuis un autre :
 | `btn up\|down\|ok\|okl\|back\|hold\|release` | simule un bouton (`okl` : ● maintenu ; `hold`/`release` : BOOT maintenu puis relâché) |
 | `shot` | image de l'écran (utilisée par `make firmware-shot`) |
 | `flip` | retourne l'écran de 180° |
-| `ambient` | affiche l'écran de veille |
+| `ambient` | affiche l'écran de veille (un bouton ramène les écrans) |
+| `sleep` | comme un appui court sur PWR : écran de veille, puis veille légère |
+| `meteo <lat> <lon> <lieu>` · `meteo off` | météo de l'écran de veille (Open-Meteo, sans clé), enregistrée sur la carte seulement |
+| `sd` | relit la carte microSD et liste les sons |
 | `unpair` · `nosleep 0\|1` · `pmic` · `reboot` | divers |
 
 Sur batterie, la carte se met en veille légère après une minute sans action ; sur USB, elle affiche l'écran de veille
-mais reste éveillée (console et flashage disponibles).
+mais reste éveillée (console et flashage disponibles). Un appui court sur PWR affiche l'écran de veille
+(date, météo, tâches) puis met la carte en veille, même sur USB ; elle se réveille toutes les 30 minutes pour
+rafraîchir tâches et météo, ou à l'appui d'un bouton. Si un son joue, elle reste éveillée.
+
+## Sons sur la carte microSD
+
+Carte formatée en FAT32 (« MS-DOS (FAT) » dans Utilitaire de disque ; exFAT n'est pas géré), fichiers WAV PCM
+16 bits (8 à 48 kHz, mono ou stéréo) dans un dossier `sons/` à la racine. Ils apparaissent en tête de l'app Sons,
+lus en boucle. Conversion sur Mac : `afconvert -f WAVE -d LEI16@44100 entree.mp3 sons/aspirateur.wav`.
+Pour une boucle sans à-coup, choisir un enregistrement prévu pour boucler (« loop »), par exemple sous licence CC0.
 
 La mémoire flash d'origine de la carte est sauvegardée dans `firmware/.backup/` (non versionné) :
 `esptool --chip esp32s3 write-flash 0 firmware/.backup/factory-*.bin` la restaure.

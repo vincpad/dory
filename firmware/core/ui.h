@@ -10,6 +10,7 @@
 
 #include "canvas.h"
 #include "model.h"
+#include "weather.h"
 
 namespace dory {
 
@@ -31,6 +32,7 @@ struct Status {
     bool online = false;
     int battery = -1;  // %, -1 unknown
     int pendingVoice = 0;
+    Weather weather;  // ambient screen
 };
 
 // What the core asks of the platform. Network calls block (the UI shows a
@@ -62,10 +64,15 @@ public:
     virtual void setFlipped(bool f) = 0;
     virtual std::string space() = 0;  // "" = every space
     virtual void setSpace(const std::string& id) = 0;
-    // Sounds (core/sounds.h presets), played until stopped.
-    virtual bool playSound(int preset) = 0;
+    // Sounds: the microSD's files, then the generated ones (core/sounds.h),
+    // by index in soundList(); played until stopped.
+    struct SoundItem {
+        std::string name, detail;
+    };
+    virtual std::vector<SoundItem> soundList() = 0;
+    virtual bool playSound(int index) = 0;
     virtual void stopSound() = 0;
-    virtual int playingSound() = 0;  // preset, -1 when silent
+    virtual int playingSound() = 0;  // index, -1 when silent
     virtual int volume() = 0;        // 0..100
     virtual void setVolume(int v) = 0;
 };
