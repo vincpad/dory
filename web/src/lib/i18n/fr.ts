@@ -211,6 +211,20 @@ export const t = {
 		empty: 'Les tâches apparaîtront ici au fur et à mesure.',
 		subtasks: (n: number) => `${n} sous-tâche${n > 1 ? 's' : ''}`
 	},
+	displays: {
+		title: 'Écrans e-ink',
+		hint: 'Sur l’écran : Réglages → Associer à Dory, puis saisissez le code affiché.',
+		code: 'Code affiché sur l’écran',
+		pair: 'Associer',
+		paired: (name: string) => `« ${name} » est associé.`,
+		unknownCode: 'Code inconnu ou expiré : demandez-en un nouveau sur l’écran.',
+		none: 'Aucun écran associé.',
+		lastSeen: (when: string) => `Vu le ${when}`,
+		neverSeen: 'Jamais connecté',
+		revoke: 'Révoquer',
+		confirmRevoke: (name: string) =>
+			`Révoquer « ${name} » ? Il ne pourra plus afficher vos tâches avant d’être associé à nouveau.`
+	},
 	settings: {
 		open: 'Réglages',
 		title: 'Réglages',

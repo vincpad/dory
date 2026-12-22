@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DisplaysSection from './DisplaysSection.svelte';
 	import { t } from '#lib/i18n/fr.ts';
 	import { disablePush, enablePush, pushState, type PushState } from '#lib/push.ts';
 	import { store } from '#lib/store.svelte.ts';
@@ -100,6 +101,8 @@
 			</label>
 		</section>
 	{/if}
+
+	<DisplaysSection />
 
 	<div class="actions">
 		<button class="btn" onclick={() => dialog?.close()}>{t.common.close}</button>
