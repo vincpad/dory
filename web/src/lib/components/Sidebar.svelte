@@ -484,10 +484,12 @@
 		text-overflow: ellipsis;
 	}
 
+	/* Phone: inside the drawer (routes/+layout.svelte), full height. */
 	@media (max-width: 720px) {
 		nav {
-			min-height: auto;
+			min-height: 100%;
 			position: static;
+			border-right: none;
 		}
 	}
 </style>

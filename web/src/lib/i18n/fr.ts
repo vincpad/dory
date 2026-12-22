@@ -23,7 +23,9 @@ export const t = {
 		all: 'Toutes les tâches',
 		projects: 'Projets',
 		allSpaces: 'Tous',
-		spaceFilter: 'Espace'
+		spaceFilter: 'Espace',
+		openMenu: 'Ouvrir le menu',
+		closeMenu: 'Fermer le menu'
 	},
 	projects: {
 		add: 'Nouveau projet',
