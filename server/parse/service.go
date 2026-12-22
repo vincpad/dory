@@ -150,6 +150,35 @@ func (s *Service) RunMany(ctx context.Context, req Request) ManyResponse {
 	return resp
 }
 
+// RunAudio transcribes and parses a recording. On provider failure the
+// response says so ("to_parse"): the device keeps the audio and retries.
+func (s *Service) RunAudio(ctx context.Context, req Request) AudioResponse {
+	ctx, cancel := context.WithTimeout(ctx, AudioTimeout)
+	defer cancel()
+	req.Multiple = true
+	resp := AudioResponse{Provider: s.Provider.Name(), Items: []Item{}}
+	out, err := s.Provider.ParseAudio(ctx, req)
+	if err != nil {
+		resp.Status = "to_parse"
+		resp.Error = "unavailable"
+		resp.Detail = err.Error()
+		if errors.Is(err, ErrQuota) {
+			resp.Error = "quota"
+		}
+		return resp
+	}
+	resp.Status = "ok"
+	resp.Transcript = strings.TrimSpace(out.Transcript)
+	for i, res := range out.Tasks {
+		if i >= maxTasks || res == nil {
+			break
+		}
+		draft, warnings := Validate(res, req)
+		resp.Items = append(resp.Items, Item{Draft: draft, Warnings: warnings, Raw: res})
+	}
+	return resp
+}
+
 // parseNow accepts RFC 3339, or a local "2006-01-02T15:04:05" in loc.
 func parseNow(s string, loc *time.Location) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {

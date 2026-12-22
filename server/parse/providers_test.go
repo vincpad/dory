@@ -297,3 +297,68 @@ func TestGeminiParseMany(t *testing.T) {
 		t.Error("single-task prompt contains the multi-task section")
 	}
 }
+
+func TestFakeParseAudio(t *testing.T) {
+	req := fixtureRequest(t, "")
+	req.Audio = append([]byte("RIFF....WAVEdata"), []byte(FakeAudioMarker+"Acheter du pain demain. Appeler maman.\x00\x01\x02")...)
+	out, err := Fake{}.ParseAudio(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Transcript != "Acheter du pain demain. Appeler maman." || len(out.Tasks) != 2 || out.Tasks[1].Title != "Appeler maman" {
+		t.Fatalf("got %+v", out)
+	}
+	// A real recording (no marker) is "heard" as the default sentence.
+	req.Audio = []byte("RIFF....WAVEdata\x00\x10\x20")
+	out, err = Fake{}.ParseAudio(context.Background(), req)
+	if err != nil || out.Transcript != FakeAudioDefault || len(out.Tasks) != 2 {
+		t.Fatalf("default: %+v %v", out, err)
+	}
+	req.Audio = []byte(FakeAudioMarker + "__quota__")
+	if _, err := (Fake{}).ParseAudio(context.Background(), req); !errors.Is(err, ErrQuota) {
+		t.Fatalf("quota marker: %v", err)
+	}
+}
+
+func TestGeminiParseAudio(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &got)
+		answer := `{"transcript":"Acheter du pain demain.","tasks":[{"title":"Acheter du pain","due_date":"2026-12-20"}]}`
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]any{"text": answer}}}}},
+		})
+	}))
+	defer srv.Close()
+
+	req := fixtureRequest(t, "")
+	req.Audio = []byte("RIFFfake-wav")
+	out, err := NewGemini("k", "m", "").WithBaseURL(srv.URL).ParseAudio(context.Background(), req)
+	if err != nil || out.Transcript != "Acheter du pain demain." || len(out.Tasks) != 1 || out.Tasks[0].Model != "m" {
+		t.Fatalf("out %+v %v", out, err)
+	}
+	part := got["contents"].([]any)[0].(map[string]any)["parts"].([]any)[0].(map[string]any)
+	inline, ok := part["inline_data"].(map[string]any)
+	if !ok || inline["mime_type"] != "audio/wav" || inline["data"] != "UklGRmZha2Utd2F2" {
+		t.Fatalf("audio not sent inline: %v", part)
+	}
+	if _, hasText := part["text"]; hasText {
+		t.Error("empty text part sent next to the audio")
+	}
+	schema := got["generationConfig"].(map[string]any)["responseSchema"].(map[string]any)
+	if _, ok := schema["properties"].(map[string]any)["transcript"]; !ok {
+		t.Errorf("audio schema not used: %v", schema)
+	}
+	system := got["systemInstruction"].(map[string]any)["parts"].([]any)[0].(map[string]any)["text"].(string)
+	if !strings.Contains(system, "Enregistrement audio") || !strings.Contains(system, "Découpage") {
+		t.Error("audio instructions missing from the prompt")
+	}
+	// Text prompts are unchanged by the audio section.
+	req.Audio = nil
+	req.Multiple = true
+	text, _ := SystemPrompt(req)
+	if strings.Contains(text, "Enregistrement audio") {
+		t.Error("text dictation prompt contains the audio section")
+	}
+}

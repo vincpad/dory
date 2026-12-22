@@ -53,7 +53,8 @@ func SystemPrompt(req Request) (string, error) {
 		"Spaces":   spaces,
 		"Projects": projects,
 		"Labels":   labels,
-		"Multiple": req.Multiple,
+		"Multiple": req.Multiple || len(req.Audio) > 0,
+		"Audio":    len(req.Audio) > 0,
 	})
 	return b.String(), err
 }

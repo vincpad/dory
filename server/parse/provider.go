@@ -38,3 +38,7 @@ func FallbackModelFromEnv() string {
 
 // Timeout bounds a whole parse, retries and fallback included.
 const Timeout = 25 * time.Second
+
+// AudioTimeout bounds a whole audio parse (up to 60 s of recording to upload
+// and transcribe).
+const AudioTimeout = 60 * time.Second

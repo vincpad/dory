@@ -24,6 +24,8 @@ type LlmProvider interface {
 	Parse(ctx context.Context, req Request) (*Result, error)
 	// ParseMany extracts every task of a dictation, in order (possibly none).
 	ParseMany(ctx context.Context, req Request) ([]*Result, error)
+	// ParseAudio transcribes req.Audio and extracts its tasks.
+	ParseAudio(ctx context.Context, req Request) (*AudioResult, error)
 }
 
 // Request is what a provider receives.
@@ -35,6 +37,16 @@ type Request struct {
 	Context  UserContext
 	// Multiple asks for every task of the text (voice session).
 	Multiple bool
+	// Audio is a recording to transcribe and parse instead of Text (e-ink
+	// device, docs/decisions/0011-appareil-eink.md). It implies Multiple.
+	Audio     []byte
+	AudioMime string
+}
+
+// AudioResult is a transcribed and parsed recording.
+type AudioResult struct {
+	Transcript string    `json:"transcript"`
+	Tasks      []*Result `json:"tasks"`
 }
 
 // UserContext lists what the user can file a task into.
@@ -133,6 +145,18 @@ type Item struct {
 	Draft    *Draft   `json:"draft"`
 	Warnings []string `json:"warnings"`
 	Raw      *Result  `json:"-"`
+}
+
+// AudioResponse of POST /api/display/voice: like ManyResponse, plus what was
+// heard. On provider failure (Status "to_parse") the device keeps the
+// recording and retries later.
+type AudioResponse struct {
+	Status     string `json:"status"`
+	Provider   string `json:"provider"`
+	Transcript string `json:"transcript"`
+	Items      []Item `json:"items"`
+	Error      string `json:"error,omitempty"`
+	Detail     string `json:"-"`
 }
 
 // ManyResponse of POST /api/parse with "multiple": true.

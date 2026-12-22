@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"bytes"
 	"context"
 	"regexp"
 	"strings"
@@ -199,4 +200,39 @@ func (f Fake) ParseMany(ctx context.Context, req Request) ([]*Result, error) {
 		out = append(out, res)
 	}
 	return out, nil
+}
+
+// FakeAudioMarker starts the transcript embedded in a fake recording (tests):
+// the bytes after it, up to the end or a NUL byte, are "heard".
+const FakeAudioMarker = "FAKE:"
+
+// FakeAudioDefault is what the fake "hears" in a real recording without
+// marker, so the e-ink device can be tried against the dev stack.
+const FakeAudioDefault = "Appeler le plombier mardi 9h. Acheter du pain demain."
+
+// ParseAudio "transcribes" the marker text (or FakeAudioDefault) and parses
+// it like a dictation. "__fail__" and "__quota__" work as for text.
+func (f Fake) ParseAudio(ctx context.Context, req Request) (*AudioResult, error) {
+	if len(req.Audio) == 0 {
+		return &AudioResult{Tasks: []*Result{}}, nil
+	}
+	transcript := FakeAudioDefault
+	if i := bytes.Index(req.Audio, []byte(FakeAudioMarker)); i >= 0 {
+		rest := req.Audio[i+len(FakeAudioMarker):]
+		if j := bytes.IndexByte(rest, 0); j >= 0 {
+			rest = rest[:j]
+		}
+		transcript = strings.TrimSpace(string(rest))
+	}
+	sub := req
+	sub.Text = transcript
+	sub.Audio = nil
+	tasks, err := f.ParseMany(ctx, sub)
+	if err != nil {
+		return nil, err
+	}
+	if tasks == nil {
+		tasks = []*Result{}
+	}
+	return &AudioResult{Transcript: transcript, Tasks: tasks}, nil
 }

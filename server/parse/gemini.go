@@ -26,7 +26,9 @@ const (
 	geminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
 	// Each HTTP call; the whole Parse is bounded by the caller's context.
 	attemptTimeout = 8 * time.Second
-	retryDelay     = 1500 * time.Millisecond
+	// An audio call uploads and transcribes up to 60 s of recording.
+	audioAttemptTimeout = 30 * time.Second
+	retryDelay          = 1500 * time.Millisecond
 )
 
 // Gemini calls the Gemini API generateContent endpoint with a JSON response
@@ -131,6 +133,18 @@ var responseSchema = map[string]any{
 		"labels", "recurrence", "reminders", "subtasks"},
 }
 
+// audioResponseSchema: what was heard, then the tasks (transcript first so the
+// model transcribes before it extracts).
+var audioResponseSchema = map[string]any{
+	"type": "OBJECT",
+	"properties": map[string]any{
+		"transcript": map[string]any{"type": "STRING"},
+		"tasks":      map[string]any{"type": "ARRAY", "items": responseSchema},
+	},
+	"required":         []string{"transcript", "tasks"},
+	"propertyOrdering": []string{"transcript", "tasks"},
+}
+
 // multiResponseSchema wraps the task schema for a multi-task dictation.
 var multiResponseSchema = map[string]any{
 	"type": "OBJECT",
@@ -141,7 +155,14 @@ var multiResponseSchema = map[string]any{
 }
 
 type geminiPart struct {
-	Text string `json:"text"`
+	Text       string        `json:"text,omitempty"`
+	InlineData *geminiInline `json:"inline_data,omitempty"`
+}
+
+// geminiInline carries a small file (the recording) in the request itself.
+type geminiInline struct {
+	MimeType string `json:"mime_type"`
+	Data     []byte `json:"data"` // base64 in JSON
 }
 
 type geminiContent struct {
@@ -187,6 +208,27 @@ func (g *Gemini) ParseMany(ctx context.Context, req Request) ([]*Result, error) 
 	return out.Tasks, nil
 }
 
+// ParseAudio sends the recording inline with the dictation prompt and reads
+// {"transcript", "tasks"}.
+func (g *Gemini) ParseAudio(ctx context.Context, req Request) (*AudioResult, error) {
+	req.Multiple = true
+	var out AudioResult
+	model, err := g.generate(ctx, req, audioResponseSchema, func(text string) error {
+		out = AudioResult{}
+		return json.Unmarshal([]byte(text), &out)
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range out.Tasks {
+		r.Model = model
+	}
+	if out.Tasks == nil {
+		out.Tasks = []*Result{}
+	}
+	return &out, nil
+}
+
 // generate runs the request with retry and fallback; decode validates the
 // model output (an unreadable answer counts as a transient failure).
 func (g *Gemini) generate(ctx context.Context, req Request, schema any, decode func(string) error) (string, error) {
@@ -194,9 +236,19 @@ func (g *Gemini) generate(ctx context.Context, req Request, schema any, decode f
 	if err != nil {
 		return "", err
 	}
+	user := []geminiPart{{Text: req.Text}}
+	timeout := attemptTimeout
+	if len(req.Audio) > 0 {
+		mime := req.AudioMime
+		if mime == "" {
+			mime = "audio/wav"
+		}
+		user = []geminiPart{{InlineData: &geminiInline{MimeType: mime, Data: req.Audio}}}
+		timeout = audioAttemptTimeout
+	}
 	body, err := json.Marshal(map[string]any{
 		"systemInstruction": geminiContent{Parts: []geminiPart{{Text: system}}},
-		"contents":          []geminiContent{{Role: "user", Parts: []geminiPart{{Text: req.Text}}}},
+		"contents":          []geminiContent{{Role: "user", Parts: user}},
 		"generationConfig": map[string]any{
 			"temperature":      0,
 			"responseMimeType": "application/json",
@@ -208,16 +260,16 @@ func (g *Gemini) generate(ctx context.Context, req Request, schema any, decode f
 	}
 
 	model := g.model
-	kind, err := g.call(ctx, model, body, decode)
+	kind, err := g.call(ctx, model, body, timeout, decode)
 	if kind == failTransient {
 		if sleep(ctx, g.delay) {
-			kind, err = g.call(ctx, model, body, decode)
+			kind, err = g.call(ctx, model, body, timeout, decode)
 		}
 	}
 	if (kind == failTransient || kind == failQuota) && g.fallback != "" && ctx.Err() == nil {
 		var fbErr error
 		model = g.fallback
-		kind, fbErr = g.call(ctx, model, body, decode)
+		kind, fbErr = g.call(ctx, model, body, timeout, decode)
 		if fbErr != nil {
 			err = fmt.Errorf("%v; fallback %s: %w", err, g.fallback, fbErr)
 		}
@@ -245,8 +297,8 @@ const (
 )
 
 // call performs one generateContent request with model and decodes its text.
-func (g *Gemini) call(ctx context.Context, model string, body []byte, decode func(string) error) (failure, error) {
-	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
+func (g *Gemini) call(ctx context.Context, model string, body []byte, timeout time.Duration, decode func(string) error) (failure, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	endpoint := fmt.Sprintf("%s/models/%s:generateContent", g.baseURL, url.PathEscape(model))
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))

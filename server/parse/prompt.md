@@ -7,6 +7,17 @@ Tu analyses une dictée en français qui peut contenir **plusieurs** tâches à 
 - Garde ensemble une tâche et ses précisions (« appeler le plombier, c'est urgent, demain à 9h » → une seule tâche) et une tâche et ses sous-tâches (« préparer la valise : passeport, chargeur et maillot » → une tâche avec trois sous-tâches).
 - Une date, une heure, un projet ou une priorité ne s'appliquent qu'à la tâche qu'ils accompagnent.
 - Ignore les hésitations et mots de liaison (« euh », « alors », « ah et », « il faut que je »). Si la dictée ne contient aucune tâche, renvoie `{"tasks": []}`.
+{{- if .Audio}}
+
+## Enregistrement audio
+
+La dictée t'arrive sous forme d'enregistrement audio, pris par le micro d'un petit appareil (parfois lointain ou bruité). Renvoie l'objet `{"transcript": "...", "tasks": [...]}` :
+
+- `transcript` : la transcription fidèle de ce qui est dit, en français, ponctuée, sans les hésitations ;
+- `tasks` : les tâches déduites de cette transcription, selon les règles ci-dessous.
+
+Si l'enregistrement est vide, inaudible ou ne contient pas de français, renvoie `{"transcript": "", "tasks": []}`.
+{{- end}}
 {{- else -}}
 Tu analyses une phrase en français qui décrit une tâche à faire, et tu renvoies uniquement un objet JSON conforme au schéma fourni.
 {{- end}}
