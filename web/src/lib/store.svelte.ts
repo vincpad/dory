@@ -506,8 +506,8 @@ class AppStore {
 	}
 
 	/** Back from the trash, with the subtasks deleted at the same time. */
-	async restore(task: Task, children: Task[]) {
-		for (const t of [task, ...children]) {
+	async restore(tasks: Task[]) {
+		for (const t of tasks) {
 			const record = await pb.collection('tasks').update<Task>(t.id, { deleted_at: '' });
 			this.#apply(record);
 		}

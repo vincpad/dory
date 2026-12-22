@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatLongDate } from '#lib/dates.ts';
-	import { completionDay, formatBytes, trashItems, type TrashItem } from '#lib/history.ts';
+	import { completionDay, formatBytes, restoreSet, trashItems, type TrashItem } from '#lib/history.ts';
 	import { t } from '#lib/i18n/fr.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import type { Task } from '#lib/types.ts';
@@ -32,7 +32,7 @@
 	async function restore(item: TrashItem) {
 		busy = true;
 		try {
-			await store.restore(item.task, item.children);
+			await store.restore(restoreSet(item));
 			await load();
 		} finally {
 			busy = false;

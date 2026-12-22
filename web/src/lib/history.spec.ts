@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doneDays, formatBytes, trashItems } from './history';
+import { doneDays, formatBytes, restoreSet, trashItems } from './history';
 import type { Task } from './types';
 
 function task(id: string, over: Partial<Task> = {}): Task {
@@ -62,8 +62,12 @@ describe('trash', () => {
 		const items = trashItems([lone, sub, parent, earlier]);
 		expect(items.map((i) => [i.task.id, i.children.map((c) => c.id)])).toEqual([
 			['P', ['S']],
+			['E', []],
 			['L', []]
 		]);
+		// E was deleted before its parent: restoring it brings the parent back too.
+		expect(restoreSet(items[1]).map((t) => t.id)).toEqual(['P', 'E']);
+		expect(restoreSet(items[0]).map((t) => t.id)).toEqual(['P', 'S']);
 	});
 
 	it('formats sizes in French', () => {

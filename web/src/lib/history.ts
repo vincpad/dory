@@ -51,17 +51,27 @@ export interface TrashItem {
 	task: Task;
 	/** Subtasks deleted with it (same deletion time), restored with it. */
 	children: Task[];
+	/** Its parent, when still in the trash: restored too, or the task would stay hidden. */
+	parent?: Task;
+}
+
+/** Tasks to un-delete for [item], parent first. */
+export function restoreSet(item: TrashItem): Task[] {
+	return [...(item.parent ? [item.parent] : []), item.task, ...item.children];
 }
 
 /** Deleted tasks as restorable items: a task and the subtasks deleted with it. */
 export function trashItems(deleted: Task[]): TrashItem[] {
-	const ids = new Set(deleted.map((t) => t.id));
+	const byId = new Map(deleted.map((t) => [t.id, t]));
+	// A subtask is listed under its parent only when deleted with it (same time).
+	const withParent = (t: Task) => byId.get(t.parent_id)?.deleted_at === t.deleted_at;
 	return deleted
-		.filter((t) => !t.parent_id || !ids.has(t.parent_id))
+		.filter((t) => !t.parent_id || !withParent(t))
 		.sort((a, b) => (a.deleted_at < b.deleted_at ? 1 : -1))
 		.map((task) => ({
 			task,
-			children: deleted.filter((c) => c.parent_id === task.id && c.deleted_at === task.deleted_at)
+			children: deleted.filter((c) => c.parent_id === task.id && c.deleted_at === task.deleted_at),
+			parent: byId.get(task.parent_id)
 		}));
 }
 
