@@ -37,6 +37,7 @@ Platform platform;
 uint8_t* frame;
 QueueHandle_t events, commands;
 bool powerSleep = false;  // PWR pressed (or « sleep » on the console)
+uint32_t swallowUntil = 0;  // keys before this are ignored (after a wake)
 bool showAmbient = false;  // « ambient » on the console: show it and stay awake
 constexpr uint32_t kWeatherEveryMs = 20 * 60 * 1000;
 
@@ -163,13 +164,17 @@ void sleepCycle(dory::Shell& shell) {
             gpio_wakeup_disable(pin);
         pmic::takeShortPress();  // the PWR press that woke us
         net::start();
-        // Up to 10 s for Wi-Fi, then sync.
+        // A key: back to the screens at once (from the cache); the main loop
+        // syncs when Wi-Fi is up.
+        if (!timer) break;
+        // Timer: up to 10 s for Wi-Fi, sync, then sleep again.
         for (int i = 0; i < 100 && !net::online(); i++) vTaskDelay(pdMS_TO_TICKS(100));
         platform.sync();
         freshWeather();
-        if (!timer) break;  // a key: back to the screens
     }
     shell.markFull();
+    xQueueReset(events);
+    swallowUntil = nowMs() + 300;  // the waking key is not a command
 }
 
 }  // namespace
@@ -205,18 +210,24 @@ extern "C" void app_main() {
     bool firstSync = false;
     bool ambient = false;  // the ambient screen is shown (awake, on USB power)
     for (;;) {
+        // Every queued key is handled before the next render: presses made
+        // during a refresh move the selection several rows at once.
         dory::Event e;
-        if (xQueueReceive(events, &e, pdMS_TO_TICKS(50)) == pdTRUE) {
+        bool woke = false;
+        for (TickType_t wait = pdMS_TO_TICKS(50); xQueueReceive(events, &e, wait) == pdTRUE; wait = 0) {
             lastInput = nowMs();
+            if (nowMs() < swallowUntil) continue;  // the key that woke the board
             if (ambient) {
                 // A key on the ambient screen brings the screens back
                 // (BOOT held still starts a dictation).
                 ambient = false;
+                woke = true;
                 shell.markFull();
                 if (!(e.key == dory::Key::Back && e.press == dory::Press::HoldStart)) continue;
             }
             shell.handle(e, nowMs());
         }
+        if (woke) xQueueReset(events);
         console::Command c;
         if (xQueueReceive(commands, &c, 0) == pdTRUE) {
             command(c.line, shell);
@@ -262,9 +273,9 @@ extern "C" void app_main() {
             } else {
                 sleepCycle(shell);
                 ambient = false;
+                firstSync = false;  // sync as soon as Wi-Fi is back
             }
             lastInput = nowMs();
-            lastSync = nowMs();
             continue;
         }
         if (ambient && pmic::usbPowered() && nowMs() - lastInput > kIdleMs) freshWeather();
@@ -283,7 +294,7 @@ extern "C" void app_main() {
             } else {
                 sleepCycle(shell);
                 lastInput = nowMs();
-                lastSync = nowMs();
+                firstSync = false;
             }
         }
     }
