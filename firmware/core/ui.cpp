@@ -760,7 +760,7 @@ public:
         if (!s.services().paired()) tasksSub = "Non associé";
         else if (d.valid) {
             tasksSub = std::to_string(d.todayCount()) + " aujourd'hui";
-            if (!d.overdue.empty()) tasksSub += " · " + std::to_string(d.overdue.size()) + " en retard";
+            if (!d.overdue.empty()) tasksSub += ", dont " + std::to_string(d.overdue.size()) + " en retard";
         }
         std::vector<Entry> entries = {
             {"Tâches", tasksSub, icons::tasks},
