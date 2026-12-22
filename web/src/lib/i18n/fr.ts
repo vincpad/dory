@@ -52,6 +52,15 @@ export const t = {
 		remove: 'Retirer',
 		onlyOwnerShares: 'Seul le propriétaire du projet peut inviter ou retirer des membres.'
 	},
+	photos: {
+		title: 'Photos',
+		add: 'Ajouter une photo',
+		sending: 'Envoi…',
+		open: 'Ouvrir la photo',
+		remove: 'Retirer la photo',
+		confirmRemove: 'Retirer cette photo ?',
+		failed: "La photo n'a pas pu être envoyée."
+	},
 	select: {
 		start: 'Sélectionner',
 		done: 'Terminer la sélection',

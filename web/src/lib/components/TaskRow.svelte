@@ -134,6 +134,9 @@
 						{#if task.rrule}<span title={t.task.recurring}>↻</span>{/if}
 					</span>
 				{/if}
+				{#if task.photos?.length}
+					<span class="chip" title={t.photos.title}>📷 {task.photos.length}</span>
+				{/if}
 				{#if progress && progress.total > 0}
 					<span class="chip" data-testid="progress">☑ {progress.done}/{progress.total}</span>
 				{/if}

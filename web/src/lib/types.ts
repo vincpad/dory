@@ -60,6 +60,8 @@ export interface Task extends BaseRecord {
 	position: string;
 	completed_at: string;
 	catch_up: boolean;
+	/** File names (protected: read with a file token). */
+	photos?: string[];
 }
 
 export interface Label extends BaseRecord {

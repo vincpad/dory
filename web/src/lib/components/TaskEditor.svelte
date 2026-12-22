@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DueField from './DueField.svelte';
+	import TaskPhotos from './TaskPhotos.svelte';
 	import AddTask from './AddTask.svelte';
 	import { formatDue } from '#lib/dates.ts';
 	import { nextOccurrence } from '#lib/occurrence.ts';
@@ -197,6 +198,8 @@
 					</label>
 				</div>
 			{/if}
+
+			{#if task}<TaskPhotos {task} />{/if}
 
 			{#if !isSubtask}
 				<section aria-label={t.task.subtasks}>

@@ -489,6 +489,18 @@ class AppStore {
 		else this.members = this.members.filter((m) => m.id !== member.id);
 	}
 
+	// --- Photos ------------------------------------------------------------------
+
+	async addPhotos(taskId: string, files: File[]) {
+		const record = await pb.collection('tasks').update<Task>(taskId, { 'photos+': files });
+		this.#apply(record);
+	}
+
+	async removePhoto(taskId: string, name: string) {
+		const record = await pb.collection('tasks').update<Task>(taskId, { 'photos-': [name] });
+		this.#apply(record);
+	}
+
 	// --- Bulk actions (selection) ---------------------------------------------
 
 	/** Same date (and time) for every selected task; '' clears it. */
