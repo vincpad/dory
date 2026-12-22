@@ -78,9 +78,11 @@ type Today struct {
 	Date     string           `json:"date"`
 	Timezone string           `json:"timezone"`
 	Spaces   []parse.SpaceRef `json:"spaces"`
-	Overdue  []Task           `json:"overdue"`
-	Today    []Task           `json:"today"`
-	Upcoming []Task           `json:"upcoming"`
+	// Projects names the projects of dictated drafts (they carry an id).
+	Projects []parse.ProjectRef `json:"projects"`
+	Overdue  []Task             `json:"overdue"`
+	Today    []Task             `json:"today"`
+	Upcoming []Task             `json:"upcoming"`
 }
 
 // GET /api/display/today?space=&tz=: open dated tasks, overdue, today and the
@@ -130,8 +132,11 @@ func (s *Service) today(e *core.RequestEvent) error {
 		}
 	}
 
-	out := Today{Date: today, Timezone: loc.String(), Spaces: userCtx.Spaces,
+	out := Today{Date: today, Timezone: loc.String(), Spaces: userCtx.Spaces, Projects: userCtx.Projects,
 		Overdue: []Task{}, Today: []Task{}, Upcoming: []Task{}}
+	if out.Projects == nil {
+		out.Projects = []parse.ProjectRef{}
+	}
 	if out.Spaces == nil {
 		out.Spaces = []parse.SpaceRef{}
 	}

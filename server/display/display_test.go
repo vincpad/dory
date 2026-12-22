@@ -208,6 +208,7 @@ func TestToday(t *testing.T) {
 				`"date":"2026-12-19"`, `"overdue":[{"id":"` + overdueID + `","title":"Payer le loyer"`,
 				`"today":[{"id":"` + todayID + `","title":"Vider la machine","due_date":"2026-12-19","due_time":"09:00"`,
 				`"title":"Courses"`, `"project":"Maison"`, `"title":"Réserver le resto"`, `"name":"Perso"`,
+				`"projects":[`, `"name":"Boîte de réception"`,
 			},
 			NotExpectedContent: []string{"Secret de Bob", "Bien plus tard", "Sans date", "Déjà fait"},
 			TestAppFactory:     newApp,
