@@ -103,7 +103,7 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
 | **Gemini avec l'audio, via le serveur Dory** (recommandé) | Oui | Un seul appel fait la transcription et l'analyse, avec le même prompt et le même schéma que `/api/parse`. Offre gratuite. La clé reste sur le serveur. | Il faut une connexion. Le quota est partagé avec l'analyse de texte. |
 | Whisper auto-hébergé sur le NAS (faster-whisper), puis l'analyse de texte actuelle | Oui | Transcription locale et privée, sans quota | Un conteneur de plus, et la charge processeur du NAS. Il faut quand même un appel LLM pour l'analyse. À garder comme option plus tard, comme le fournisseur `ollama`. |
 
-**Choix proposé : Gemini via le serveur.** Il respecte la règle existante : la clé API ne quitte jamais le serveur, et l'appareil ne parle qu'à Dory.
+**Choix retenu (décidé le 2026-12-22) : Gemini avec l'audio, via le serveur.** Il respecte la règle existante : la clé API ne quitte jamais le serveur, et l'appareil ne parle qu'à Dory.
 
 **Chemin d'une dictée**
 1. L'ESP32 enregistre en PCM 16 kHz, mono, 16 bits (≈ 32 Ko/s), dans un WAV en PSRAM.
