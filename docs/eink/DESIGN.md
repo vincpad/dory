@@ -1,6 +1,6 @@
 # Dory sur écran e-ink (ESP32) — conception
 
-Date : 2026-12-22 · Statut : proposition, à valider avant d'écrire le firmware
+Date : 2026-12-22 · Statut : validé (carte, mode portrait, ● coche directement, firmware dans ce dépôt)
 
 Un petit appareil à poser sur un bureau ou une étagère. Il affiche les tâches du jour sans consommer d'énergie et permet de les cocher. On peut aussi ajouter des tâches en parlant. C'est un lanceur d'apps : « Tâches » d'abord, puis une liseuse et un lecteur de sons.
 
@@ -8,11 +8,11 @@ Projet de référence : [alxv2016/folloup-sticky, branche folloup-waveshare](htt
 
 ## 1. Matériel visé
 
-**Waveshare ESP32-S3-ePaper-3.97**, comme le projet de référence. À confirmer.
+**Waveshare ESP32-S3-ePaper-3.97**, comme le projet de référence (confirmé).
 
 | Élément | Caractéristique | Ce qu'on en fait |
 | --- | --- | --- |
-| Écran | 3,97″, 800 × 480, noir et blanc, contrôleur SSD1677 | Interface en 1 bit. Rafraîchissement partiel (~0,6 s) pour la sélection, complet (~3 s) en changeant d'écran. Le mode 4 gris est réservé à la liseuse. |
+| Écran | 3,97″, 800 × 480, noir et blanc, contrôleur SSD1677 | **Utilisé en portrait, 480 × 800.** Interface en 1 bit. Rafraîchissement partiel (~0,6 s) pour la sélection, complet (~3 s) en changeant d'écran. Le mode 4 gris est réservé à la liseuse. |
 | Contrôles | Bascule 3 positions (▲ haut GPIO4, ● appui GPIO5, ▼ bas GPIO6), bouton BOOT (GPIO0), bouton PWR (via le PMIC AXP2101) | Voir § 3 |
 | Audio | Codec ES8311, micro intégré, ampli NS4150B et sortie haut-parleur | Dictée, et plus tard l'app « Sons » |
 | Mémoire | 8 Mo de PSRAM, 16 Mo de flash, microSD | 1 min d'audio ≈ 1,9 Mo, qui tient en PSRAM. Le cache et la file d'attente vont sur la carte. |
@@ -21,6 +21,10 @@ Projet de référence : [alxv2016/folloup-sticky, branche folloup-waveshare](htt
 
 ## 2. Principes d'interface
 
+- **Portrait, 480 × 800.** L'image est dessinée tournée de 90° dans le tampon d'écran.
+  - Le sens (90° ou 270°) se choisit dans Réglages, pour que ▲ remonte toujours la liste quelle que soit la position de la bascule une fois l'appareil posé.
+  - Ce sens est à vérifier sur la carte au premier essai.
+  - Avec 480 px de large, la barre d'aide tient sur deux lignes, et les titres longs sont coupés avec « … ».
 - **Noir sur blanc, gros texte** : 22 px pour les titres de tâches, 16 px pour les métadonnées. Sans couleur, le retard s'écrit « ! » devant la date.
 - **Sélection = ligne inversée** (fond noir, texte blanc). C'est très lisible et se redessine en rafraîchissement partiel.
 - **Une barre d'état en haut** : app ou vue courante, heure, état de synchro, Wi-Fi, batterie.
@@ -50,8 +54,8 @@ Points de conception :
 
 ![Menu d'apps](mockups/01-accueil.svg)
 
-- Une liste verticale plutôt qu'une grille, parce que la bascule ne va que vers le haut et le bas.
-- À droite, un aperçu de l'app sélectionnée. Pour « Tâches », ce sont les prochaines tâches du jour.
+- Une liste verticale pleine largeur, parce que la bascule ne va que vers le haut et le bas.
+- En dessous, un aperçu de l'app sélectionnée. Pour « Tâches », ce sont les prochaines tâches du jour.
 - Les apps pas encore disponibles s'affichent « Bientôt », sans pouvoir s'ouvrir.
 
 ### 4.2 Tâches : Aujourd'hui, À venir, Projets
@@ -59,7 +63,7 @@ Points de conception :
 ![Tâches, aujourd'hui](mockups/02-taches-aujourdhui.svg)
 
 - **Les mêmes vues que l'app.** « Aujourd'hui » a deux sections, En retard et Aujourd'hui. « À venir » est groupée par jour. « Projets » liste les projets, et ● ouvre un projet.
-- **● coche la tâche sélectionnée**, avec le bandeau d'annulation de 5 s. Cocher est l'action la plus fréquente sur un écran posé sur un bureau.
+- **● coche directement la tâche sélectionnée** (décidé), avec le bandeau d'annulation de 5 s visible sur la maquette. Cocher est l'action la plus fréquente sur un écran posé sur un bureau.
 - **Onglets** : ▲ depuis la première ligne donne le focus à la barre d'onglets. ● passe alors à l'onglet suivant, et ● long choisit l'espace affiché (Tous, Pro ou Perso).
 - **Récurrence** : cocher une tâche récurrente la fait passer à sa prochaine occurrence, côté serveur, comme dans l'app.
 
@@ -176,8 +180,13 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
 - **Veille** : veille légère de l'ESP32. Réveil par BOOT, par PWR ou par le minuteur de synchro (30 min).
 - **Autonomie** : à mesurer sur la carte. La capacité de la batterie n'est pas connue.
 
-## 9. Questions ouvertes
+## 9. Décisions
 
-1. La carte est-elle bien la Waveshare ESP32-S3-ePaper-3.97 ?
-2. Faut-il que ● coche directement la tâche (avec annulation), comme proposé, ou qu'il ouvre d'abord le menu d'actions ?
-3. Où mettre le firmware : un dossier `firmware/` dans ce dépôt (routes serveur, tests et CI au même endroit) ou un dépôt séparé ?
+Toutes prises le 2026-12-22 :
+
+1. **Carte** : Waveshare ESP32-S3-ePaper-3.97.
+2. **Orientation** : portrait, 480 × 800.
+3. **● dans la liste** : coche directement, avec 5 s pour annuler avec BOOT. Le menu d'actions est sur ● maintenu.
+4. **Emplacement du firmware** : un dossier `firmware/` dans ce dépôt. Les routes serveur (`/api/device/*`), leurs tests et la CI évoluent ainsi ensemble, ce qui simplifie les premières améliorations de l'app Tâches.
+   - Compilation reproductible dans l'image Docker officielle `espressif/idf`, en suivant le modèle des commandes `make`.
+   - Cibles prévues : `make firmware` (compilation) et `make firmware-flash` (flash par USB).

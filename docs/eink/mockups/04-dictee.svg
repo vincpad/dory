@@ -1,15 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="800" height="480" fill="#fff"/>
-<g><text x="20" y="27" font-size="19" font-weight="700">Dictée</text><text x="780" y="27" font-size="18" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ à jour · Wi‑Fi · batterie 82 %</text><rect x="0" y="40" width="800" height="2" fill="#000"/></g>
-<g transform="translate(400 170)">
-  <circle r="74" fill="#000"/>
-  <rect x="-18" y="-46" width="36" height="62" rx="18" fill="#fff"/>
-  <path d="M-32 0 q0 36 32 36 q32 0 32 -36 M0 36 v18 M-18 54 h36" fill="none" stroke="#fff" stroke-width="7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800" viewBox="0 0 480 800" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="480" height="800" fill="#fff"/>
+<g><text x="18" y="28" font-size="20" font-weight="700">Dictée</text><text x="462" y="28" font-size="17" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ · Wi‑Fi · 82 %</text><rect x="0" y="42" width="480" height="2"/></g>
+<g transform="translate(240 270)">
+  <circle r="90"/>
+  <rect x="-22" y="-56" width="44" height="76" rx="22" fill="#fff"/>
+  <path d="M-40 0 q0 44 40 44 q40 0 40 -44 M0 44 v22 M-22 66 h44" fill="none" stroke="#fff" stroke-width="8"/>
 </g>
-<text x="400" y="290" font-size="32" font-weight="700" text-anchor="middle">J'écoute…</text>
-<text x="400" y="326" font-size="22" text-anchor="middle">0:07 / 1:00</text>
-<g transform="translate(250 352)">
-  <rect width="300" height="22" rx="11" fill="none" stroke="#000" stroke-width="2.5"/><rect x="4" y="4" width="170" height="14" rx="7"/>
-</g>
-<text x="400" y="420" font-size="18" text-anchor="middle">Une phrase peut contenir plusieurs tâches : « … et … »</text>
-<g><rect x="0" y="444" width="800" height="2" fill="#000"/><text x="20" y="469" font-size="16">Relâcher BOOT : envoyer · ● pendant l'écoute : annuler</text></g>
+<text x="240" y="430" font-size="34" font-weight="700" text-anchor="middle">J'écoute…</text>
+<text x="240" y="470" font-size="24" text-anchor="middle">0:07 / 1:00</text>
+<rect x="90" y="500" width="300" height="24" rx="12" fill="none" stroke="#000" stroke-width="2.5"/><rect x="94" y="504" width="170" height="16" rx="8"/>
+<text x="240" y="590" font-size="18" text-anchor="middle">Plusieurs tâches d'un coup :</text>
+<text x="240" y="616" font-size="18" text-anchor="middle" font-style="italic">« … et … »</text>
+<g><rect x="0" y="734" width="480" height="2"/><text x="18" y="760" font-size="16">Relâcher BOOT : envoyer</text><text x="18" y="784" font-size="16">● pendant l'écoute : annuler</text></g>
 </svg>

@@ -1,17 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="800" height="480" fill="#fff"/>
-<g><text x="20" y="27" font-size="19" font-weight="700">Dictée · 3 tâches comprises</text><text x="780" y="27" font-size="18" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ à jour · Wi‑Fi · batterie 82 %</text><rect x="0" y="40" width="800" height="2" fill="#000"/></g>
-<rect x="20" y="56" width="760" height="58" rx="8" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="5 4"/>
-<text x="36" y="80" font-size="16" font-style="italic">« appeler le plombier mardi 9h urgent, acheter du pain demain</text>
-<text x="36" y="102" font-size="16" font-style="italic">et réserver le resto pour samedi soir »</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="800" viewBox="0 0 480 800" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="480" height="800" fill="#fff"/>
+<g><text x="18" y="28" font-size="20" font-weight="700">3 tâches comprises</text><text x="462" y="28" font-size="17" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ · Wi‑Fi · 82 %</text><rect x="0" y="42" width="480" height="2"/></g>
+<rect x="14" y="58" width="452" height="96" rx="8" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="5 4"/>
+<g font-size="16" font-style="italic"><text x="30" y="84">« appeler le plombier mardi 9h urgent,</text><text x="30" y="108">acheter du pain demain et réserver</text><text x="30" y="132">le resto pour samedi soir »</text></g>
 <g font-size="22">
-  <rect x="12" y="128" width="776" height="62" rx="8" fill="#000"/>
-  <text x="28" y="156" fill="#fff" font-weight="700">Appeler le plombier</text>
-  <text x="28" y="180" fill="#fff" font-size="16">mar. 29 déc. 09:00  ·  Boîte de réception  ·  P1</text>
-  <text x="28" y="222">Acheter du pain</text><text x="28" y="246" font-size="16">mer. 23 déc.  ·  Boîte de réception</text>
-  <text x="28" y="288">Réserver le resto</text><text x="28" y="312" font-size="16">sam. 26 déc. 19:00  ·  Boîte de réception</text>
+  <rect x="8" y="170" width="464" height="66" rx="8"/>
+  <text x="24" y="199" fill="#fff" font-weight="700">Appeler le plombier</text>
+  <text x="24" y="224" fill="#fff" font-size="16">mar. 29 déc. 09:00 · Boîte de réception · P1</text>
+  <text x="24" y="270">Acheter du pain</text><text x="24" y="295" font-size="16">mer. 23 déc. · Boîte de réception</text>
+  <text x="24" y="340">Réserver le resto</text><text x="24" y="365" font-size="16">sam. 26 déc. 19:00 · Boîte de réception</text>
 </g>
-<rect x="20" y="340" width="760" height="2"/>
-<rect x="20" y="360" width="372" height="64" rx="10" fill="#000"/><text x="206" y="400" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">● Tout enregistrer</text>
-<rect x="408" y="360" width="372" height="64" rx="10" fill="none" stroke="#000" stroke-width="3"/><text x="594" y="400" font-size="22" text-anchor="middle">BOOT  Annuler</text>
-<g><rect x="0" y="444" width="800" height="2" fill="#000"/><text x="20" y="469" font-size="16">▲▼ Choisir · ● long : retirer cette tâche · BOOT maintenu : redicter</text></g>
+<rect x="14" y="560" width="452" height="64" rx="10"/><text x="240" y="600" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">● Tout enregistrer</text>
+<rect x="14" y="638" width="452" height="64" rx="10" fill="none" stroke="#000" stroke-width="3"/><text x="240" y="678" font-size="22" text-anchor="middle">BOOT : annuler</text>
+<g><rect x="0" y="734" width="480" height="2"/><text x="18" y="760" font-size="16">▲▼ Choisir · ● long : retirer cette tâche</text><text x="18" y="784" font-size="16">BOOT maintenu : redicter</text></g>
 </svg>
