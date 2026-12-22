@@ -28,7 +28,7 @@ Avec `make firmware-console` lancé dans un terminal, depuis un autre :
 
 | Commande | Effet |
 | --- | --- |
-| `wifi <ssid> <mot de passe>` | enregistre le Wi-Fi et s'y connecte |
+| `wifi <ssid> <mot de passe>` | enregistre le Wi-Fi et s'y connecte ; nom avec espaces : `wifi "Mon réseau" motdepasse` |
 | `server <url>` | adresse du serveur Dory (`make dev-device` affiche celle du Mac) |
 | `status` | état : Wi-Fi, association, heure, mémoire |
 | `sync` | synchronise les tâches |

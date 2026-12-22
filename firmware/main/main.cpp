@@ -44,12 +44,21 @@ void command(const char* line, dory::Shell& shell) {
     std::string l(line);
     auto arg = [&](size_t n) { return l.size() > n ? l.substr(n) : std::string(); };
     if (l.rfind("wifi ", 0) == 0) {
-        std::string rest = arg(5);
-        size_t sp = rest.find(' ');
-        settings::set(settings::kWifiSsid, rest.substr(0, sp));
-        settings::set(settings::kWifiPass, sp == std::string::npos ? "" : rest.substr(sp + 1));
+        // wifi <ssid> <password>, or wifi "name with spaces" <password>.
+        std::string rest = arg(5), ssid, pass;
+        if (!rest.empty() && rest[0] == '"') {
+            size_t end = rest.find('"', 1);
+            ssid = rest.substr(1, end == std::string::npos ? std::string::npos : end - 1);
+            if (end != std::string::npos && end + 2 <= rest.size()) pass = rest.substr(end + 2);
+        } else {
+            size_t sp = rest.find(' ');
+            ssid = rest.substr(0, sp);
+            if (sp != std::string::npos) pass = rest.substr(sp + 1);
+        }
+        settings::set(settings::kWifiSsid, ssid);
+        settings::set(settings::kWifiPass, pass);
         net::reconfigure();
-        std::printf("OK wifi %s\n", rest.substr(0, sp).c_str());
+        std::printf("OK wifi \"%s\"\n", ssid.c_str());
     } else if (l.rfind("server ", 0) == 0) {
         settings::set(settings::kServer, arg(7));
         std::printf("OK server %s\n", arg(7).c_str());
@@ -138,7 +147,7 @@ extern "C" void app_main() {
     }
     ESP_LOGI(TAG, "display ready");
     buttons::start(events);
-    buttons::setSwapUpDown(platform.flipped());
+    buttons::setSwapUpDown(!platform.flipped());
     net::start();
     platform.loadCache();
 

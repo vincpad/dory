@@ -170,7 +170,7 @@ bool Platform::flipped() { return settings::get(settings::kFlipped) == "1"; }
 
 void Platform::setFlipped(bool f) {
     settings::set(settings::kFlipped, f ? "1" : "");
-    buttons::setSwapUpDown(f);
+    buttons::setSwapUpDown(!f);
 }
 
 std::string Platform::space() { return settings::get(settings::kSpace); }
