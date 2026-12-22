@@ -123,6 +123,19 @@ Choix : Traefik et le stack Dockge du NAS plutôt que Cloudflare Tunnel, sauvega
 
 **Vérification** : image tirée de GHCR et `make smoke` contre elle ; restauration du dump `data.db` sur une stack vierge ; installation de l'APK de release sur l'émulateur avec l'URL HTTPS.
 
+## Phase 10 — Appareil e-ink (ESP32)
+
+Conception : [docs/eink/DESIGN.md](eink/DESIGN.md) ; choix techniques : [ADR 0011](decisions/0011-appareil-eink.md). Carte : Waveshare ESP32-S3-ePaper-3.97, en portrait.
+
+- [ ] Serveur : collections `displays` et `display_pairings`, jumelage par code, jeton d'appareil, routes `/api/display/*`, `ParseAudio` (fake et Gemini), fractional indexing en Go
+- [ ] Web : Réglages → Écrans (associer par code, lister, révoquer)
+- [ ] `make dev-device` : stack de dev joignable depuis le réseau local
+- [ ] Firmware (`firmware/`, ESP-IDF dans Docker, flash par `esptool` sur le Mac) : écran, boutons, menu d'apps, app Tâches, Wi-Fi et jumelage, veille
+- [ ] Dictée sur l'appareil : enregistrement, envoi, validation, file d'attente hors ligne
+- [ ] Cas audio d'évaluation (voix de synthèse `say`) et `make eval-parse` audio (manuel, après accord)
+
+**Vérification** : `make test-server` (jumelage, refus pour un autre utilisateur et pour un jeton révoqué, dictée avec `fake`) ; `make e2e` (jumelage depuis le web) ; `make firmware` ; sur la carte, jumelage, liste du jour affichée, une tâche cochée et une tâche dictée visibles côté serveur.
+
 ---
 
 ## Plus tard (hors MVP)

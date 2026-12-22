@@ -1,0 +1,38 @@
+# 0011 — Appareil e-ink (ESP32) : jumelage, routes, dictée audio
+
+Date : 2026-12-22 · Statut : adopté. Conception de l'interface : [docs/eink/DESIGN.md](../eink/DESIGN.md).
+
+## Choix
+
+- **Collection `displays`**, distincte de `devices` (abonnements de notifications) :
+  - champs : utilisateur, nom, empreinte SHA-256 du jeton, dernière connexion ;
+  - le jeton lui-même n'est jamais stocké ;
+  - l'utilisateur voit ses écrans et peut les supprimer, ce qui révoque le jeton ;
+  - il ne peut ni en créer ni en modifier par l'API générique : seul le jumelage en crée.
+- **Jumelage par code**, sans mot de passe sur l'appareil, en trois étapes :
+  1. L'appareil appelle `POST /api/display/pair` et reçoit un code de 6 caractères (sans 0/O ni 1/I) et un secret. Le code vit 10 minutes.
+  2. L'utilisateur saisit le code dans le web (`POST /api/displays/claim`). Le serveur crée l'écran et un jeton aléatoire de 32 octets.
+  3. L'appareil interroge `POST /api/display/pair/poll` avec son secret et reçoit le jeton une seule fois. La demande de jumelage est alors supprimée.
+  - Les demandes de jumelage sont dans la collection `display_pairings`, sans aucune règle d'API.
+- **Authentification** : en-tête `Authorization: Display <jeton>`.
+  - Le serveur retrouve l'écran par l'empreinte du jeton.
+  - Il agit au nom de l'utilisateur (`e.Auth`), donc les règles d'accès des tâches s'appliquent telles quelles.
+  - Le jeton ne sert que pour les routes `/api/display/*`.
+- **Routes de l'appareil**
+  - `GET /api/display/today` : tâches en retard, du jour et des 7 prochains jours, avec les noms de projets, les espaces et un ETag.
+  - `POST /api/display/tasks/{id}/complete` : même logique que la route de l'app.
+  - `PATCH /api/display/tasks/{id}` : reporter, changer la priorité ou supprimer (corbeille).
+  - `POST /api/display/voice` : un fichier audio WAV d'au plus 60 s.
+  - `POST /api/display/tasks` : crée les tâches validées sur l'appareil.
+- **Dictée audio** : l'interface `LlmProvider` gagne `ParseAudio`.
+  - **Gemini** reçoit l'audio en données incluses, avec le prompt habituel et une consigne de transcription. La réponse contient `transcript` et `tasks`.
+  - Le fournisseur **`fake`** sert aux tests : il prend pour transcription le texte qui suit l'en-tête `FAKE:` du fichier.
+  - L'audio n'est pas conservé sur le serveur.
+  - Offre gratuite acceptée par l'utilisateur, en sachant que Google peut utiliser ces contenus.
+- **Ordre manuel côté serveur** : un portage Go du fractional indexing (`server/order`), vérifié sur `shared/fixtures/fractional_index.json`, place les tâches créées par l'appareil en fin de projet.
+- **Développement avec la carte** : `make dev-device` publie le port 8090 de la stack de dev sur toutes les interfaces du Mac (`compose.device.yml`). C'est une exception voulue à la règle « dev sur 127.0.0.1 seulement », réservée au réseau domestique, pour que la carte joigne le serveur en Wi-Fi.
+
+## Limites
+
+- L'appareil ne gère ni les sous-tâches, ni la description, ni les photos. Il les laisse à l'app.
+- Un jeton volé donne accès aux tâches du compte jusqu'à la suppression de l'écran dans le web.
