@@ -1,0 +1,8 @@
+# E-ink device development (docs/decisions/0011-appareil-eink.md): the board
+# reaches the dev stack over Wi-Fi. Deliberate exception to "dev ports on
+# 127.0.0.1 only", for a trusted home network: used only by `make dev-device`.
+# A separate port (8092) keeps the loopback binding of compose.dev.yml intact.
+services:
+  pocketbase:
+    ports:
+      - "0.0.0.0:8092:8090"

@@ -30,7 +30,7 @@ Date : 2026-12-22 · Statut : adopté. Conception de l'interface : [docs/eink/DE
   - L'audio n'est pas conservé sur le serveur.
   - Offre gratuite acceptée par l'utilisateur, en sachant que Google peut utiliser ces contenus.
 - **Ordre manuel côté serveur** : un portage Go du fractional indexing (`server/order`), vérifié sur `shared/fixtures/fractional_index.json`, place les tâches créées par l'appareil en fin de projet.
-- **Développement avec la carte** : `make dev-device` publie le port 8090 de la stack de dev sur toutes les interfaces du Mac (`compose.device.yml`). C'est une exception voulue à la règle « dev sur 127.0.0.1 seulement », réservée au réseau domestique, pour que la carte joigne le serveur en Wi-Fi.
+- **Développement avec la carte** : `make dev-device` publie la stack de dev sur le port 8092, sur toutes les interfaces du Mac (`compose.device.yml`). C'est une exception voulue à la règle « dev sur 127.0.0.1 seulement », réservée au réseau domestique, pour que la carte joigne le serveur en Wi-Fi.
 
 ## Limites
 

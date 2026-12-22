@@ -33,7 +33,7 @@ define not_implemented
 	@echo "$(1) : pas encore implémenté"
 endef
 
-.PHONY: help ci dev down logs ps seed smoke web-dev test test-server test-web e2e \
+.PHONY: help ci dev dev-device down logs ps seed smoke web-dev test test-server test-web e2e \
 	android-test android-it emulator emulator-gui eval-parse lint lint-server lint-web lint-android
 
 help: ## List available targets
@@ -52,8 +52,12 @@ ci: ## Full local check: lint, tests, dev stack, smoke, e2e (same as the CI)
 dev: ## Build and start the dev stack (ports on 127.0.0.1)
 	$(COMPOSE_DEV) up -d --build --wait
 
+dev-device: ## Dev stack also reachable from the LAN on port 8092 (e-ink board; home network only)
+	$(COMPOSE_DEV) -f compose.device.yml up -d --build --wait
+	@echo "Serveur pour la carte : http://$$(ipconfig getifaddr en0):8092 (réseau local uniquement)"
+
 down: ## Stop the dev stack
-	$(COMPOSE_DEV) down
+	$(COMPOSE_DEV) -f compose.device.yml down
 
 logs: ## Follow container logs
 	$(COMPOSE_DEV) logs -f --tail=100

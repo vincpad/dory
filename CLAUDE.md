@@ -52,6 +52,7 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | Commande | Effet |
 | --- | --- |
 | `make dev` | `docker compose -f compose.yml -f compose.dev.yml up -d --build` |
+| `make dev-device` | comme `make dev`, plus le port 8092 ouvert sur le réseau local (`compose.device.yml`) pour la carte e-ink ; à n'utiliser que sur le réseau domestique |
 | `make down` | arrête la stack de dev |
 | `make logs` | logs des conteneurs |
 | `make seed` | `scripts/seed.sh` : données de dev idempotentes (alice@ et bob@example.com, mot de passe `password123`) dans la stack `make dev` |
@@ -97,7 +98,7 @@ Ports de dev : PocketBase `8090` (API, admin `/_/`, web buildé), Vite `5173`, n
 - `position` = clé de fractional indexing (chaîne). Même algorithme côté TS et Kotlin, couvert par des cas partagés.
 
 **Sécurité**
-- `compose.yml` ne publie aucun port ; seul `compose.dev.yml` le fait, et seulement sur `127.0.0.1`.
+- `compose.yml` ne publie aucun port ; seul `compose.dev.yml` le fait, et seulement sur `127.0.0.1`. Seule exception, voulue par l'utilisateur : `compose.device.yml` (`make dev-device`) ouvre le port 8092 sur le réseau local pour la carte e-ink ([ADR 0011](docs/decisions/0011-appareil-eink.md)).
 - Secrets uniquement dans `.env` (non commité) ; maintiens `.env.example` à jour avec des valeurs factices.
 - En debug Android, le trafic HTTP en clair n'est autorisé que vers `10.0.2.2` (émulateur) et `localhost`/`127.0.0.1` (téléphone réel via `adb reverse tcp:8090 tcp:8090`) ; la release n'accepte que HTTPS.
 
