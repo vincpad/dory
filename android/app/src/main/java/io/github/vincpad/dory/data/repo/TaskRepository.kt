@@ -89,6 +89,62 @@ class TaskRepository(
 
     fun observePendingPhotos(taskId: String) = outbox.observePendingPhotos(taskId)
 
+    // --- Selection (bulk actions) -------------------------------------------------
+
+    /** One date (time, repetition) for every selected task; no date clears them. */
+    suspend fun bulkSetDue(
+        ids: List<String>,
+        due: io.github.vincpad.dory.domain.Due,
+    ) {
+        for (id in ids) {
+            update(id) {
+                it.copy(
+                    dueDate = due.date?.toString().orEmpty(),
+                    dueTime = if (due.date == null) "" else due.time,
+                    rrule = if (due.date == null) "" else due.rrule,
+                )
+            }
+        }
+    }
+
+    /** Top-level tasks go to [projectId], after its tasks; their subtasks follow. */
+    suspend fun bulkMove(
+        ids: List<String>,
+        projectId: String,
+    ): Int {
+        val moving =
+            io.github.vincpad.dory.domain.BulkPlan
+                .movable(ids.mapNotNull { tasks.get(it) })
+        val last = tasks.siblings(projectId, "").maxOfOrNull { it.position }
+        val keys = if (moving.isEmpty()) emptyList() else FractionalIndex.keysBetween(last, null, moving.size)
+        moving.forEachIndexed { i, task ->
+            update(task.id) { it.copy(projectId = projectId, position = keys[i]) }
+            for (child in tasks.children(task.id)) update(child.id) { it.copy(projectId = projectId) }
+        }
+        return moving.size
+    }
+
+    /**
+     * Groups the selection under [parentId], or under a new task titled
+     * [newTitle] in the first selected task's project. Returns the tasks left
+     * in place (they already have subtasks).
+     */
+    suspend fun groupUnder(
+        ids: List<String>,
+        parentId: String,
+        newTitle: String,
+    ): List<TaskEntity> {
+        val selected = ids.mapNotNull { tasks.get(it) }
+        val parent =
+            tasks.get(parentId)
+                ?: create(TaskEntity(id = "", projectId = selected.firstOrNull()?.projectId ?: defaultInboxId(), title = newTitle.trim()))
+        val plan =
+            io.github.vincpad.dory.domain.BulkPlan
+                .group(selected, parent, tasks.all())
+        for (m in plan.moves) update(m.id) { it.copy(parentId = m.parentId, projectId = m.projectId, position = m.position) }
+        return plan.blocked
+    }
+
     /** Drag and drop: new parent ("" = top level) and a position between two siblings. */
     suspend fun moveTo(
         id: String,

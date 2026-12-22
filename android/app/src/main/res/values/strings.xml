@@ -129,4 +129,22 @@
     <string name="photo_pending">En attente d\'envoi</string>
     <string name="photo_remove">Retirer la photo</string>
     <string name="photo_failed">Image illisible.</string>
+    <!-- Multiple selection -->
+    <string name="select_start">Sélectionner</string>
+    <string name="select_done">Terminer la sélection</string>
+    <string name="select_hint">Touchez les tâches à sélectionner</string>
+    <string name="select_date">Date</string>
+    <string name="select_move">Projet</string>
+    <string name="select_group">Regrouper</string>
+    <string name="group_title">Regrouper la sélection</string>
+    <string name="group_under">Sous « %1$s »</string>
+    <string name="group_new">Sous une nouvelle tâche</string>
+    <string name="group_new_title">Titre de la nouvelle tâche</string>
+    <string name="group_confirm">Regrouper</string>
+    <string name="group_blocked">Déjà parent de sous-tâches, laissé en place : %1$s</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d tâche sélectionnée</item>
+        <item quantity="many">%d tâches sélectionnées</item>
+        <item quantity="other">%d tâches sélectionnées</item>
+    </plurals>
 </resources>

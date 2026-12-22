@@ -71,6 +71,7 @@ fun ProjectTaskList(
     onOpenTask: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
     onDrop: (String, Drop) -> Unit,
+    selection: TaskSelection? = null,
 ) {
     if (rows.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -161,7 +162,9 @@ fun ProjectTaskList(
             Modifier
                 .fillMaxSize()
                 .testTag("task-list")
-                .pointerInput(Unit) {
+                .pointerInput(selection?.active) {
+                    // No drag and drop while selecting.
+                    if (selection?.active == true) return@pointerInput
                     detectDragGesturesAfterLongPress(
                         onDragStart = { start ->
                             val info =
@@ -213,6 +216,7 @@ fun ProjectTaskList(
                 onOpen = { onOpenTask(line.task.id) },
                 indent = line.child,
                 collapsed = if (line.hasChildren) line.task.id in collapsed else null,
+                selected = selection?.has(line.task.id) == true,
                 onToggleCollapse = {
                     collapsed = if (line.task.id in collapsed) collapsed - line.task.id else collapsed + line.task.id
                 },

@@ -1,5 +1,6 @@
 package io.github.vincpad.dory.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +97,10 @@ fun HomeScreen(
     var menu by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val selection = remember { TaskSelection() }
+    // A selection belongs to the list it was made in.
+    LaunchedEffect(tab) { selection.clear() }
+    BackHandler(enabled = selection.active) { selection.clear() }
 
     Scaffold(
         topBar = {
@@ -112,6 +117,12 @@ fun HomeScreen(
                         }
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (tab != Tab.PROJECTS) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.select_start)) }, onClick = {
+                                    menu = false
+                                    selection.active = true
+                                }, modifier = Modifier.testTag("menu-select"))
+                            }
                             DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) }, onClick = {
                                 menu = false
                                 vm.refresh()
@@ -143,6 +154,10 @@ fun HomeScreen(
             }
         },
         bottomBar = {
+            if (selection.active) {
+                HomeSelectionBar(selection, state, vm) { scope.launch { snackbar.showSnackbar(it) } }
+                return@Scaffold
+            }
             NavigationBar {
                 for (t in Tab.entries) {
                     val icon =
@@ -162,6 +177,7 @@ fun HomeScreen(
             }
         },
         floatingActionButton = {
+            if (selection.active) return@Scaffold
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val context = LocalContext.current
                 SmallFloatingActionButton(
@@ -177,9 +193,9 @@ fun HomeScreen(
     ) { padding ->
         PullToRefreshBox(isRefreshing = syncing, onRefresh = vm::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.TODAY -> TaskSections(state.today, View.TODAY, state, onOpenTask, vm::toggle)
-                Tab.UPCOMING -> TaskSections(state.upcoming, View.UPCOMING, state, onOpenTask, vm::toggle)
-                Tab.ALL -> TaskSections(state.all, View.ALL, state, onOpenTask, vm::toggle)
+                Tab.TODAY -> TaskSections(state.today, View.TODAY, state, onOpenTask, vm::toggle, selection)
+                Tab.UPCOMING -> TaskSections(state.upcoming, View.UPCOMING, state, onOpenTask, vm::toggle, selection)
+                Tab.ALL -> TaskSections(state.all, View.ALL, state, onOpenTask, vm::toggle, selection)
                 Tab.PROJECTS ->
                     LazyColumn(Modifier.fillMaxSize()) {
                         item(key = "new-project") {
@@ -296,6 +312,7 @@ fun TaskSections(
     state: HomeState,
     onOpenTask: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
+    selection: TaskSelection? = null,
 ) {
     if (sections.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -304,7 +321,7 @@ fun TaskSections(
         return
     }
     LazyColumn(Modifier.fillMaxSize().testTag("task-list")) {
-        for (section in sections) taskSection(section, view, state, onOpenTask, onToggle)
+        for (section in sections) taskSection(section, view, state, selection.openOrSelect(onOpenTask), onToggle, selection)
     }
 }
 
@@ -314,6 +331,7 @@ private fun LazyListScope.taskSection(
     state: HomeState,
     onOpenTask: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
+    selection: TaskSelection?,
 ) {
     if (section.title.isNotEmpty()) {
         item(key = "h-${section.key}") {
@@ -334,6 +352,7 @@ private fun LazyListScope.taskSection(
                 progress = row.progress,
                 onToggle = { onToggle(row.task) },
                 onOpen = { onOpenTask(row.task.id) },
+                selected = selection?.has(row.task.id) == true,
             )
         }
         for (child in row.children) {
@@ -347,6 +366,7 @@ private fun LazyListScope.taskSection(
                     onToggle = { onToggle(child) },
                     onOpen = { onOpenTask(child.id) },
                     indent = true,
+                    selected = selection?.has(child.id) == true,
                 )
             }
         }
@@ -367,15 +387,29 @@ fun ProjectScreen(
     var quickAdd by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val selection = remember { TaskSelection() }
+    BackHandler(enabled = selection.active) { selection.clear() }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(state.projectTitles[projectId].orEmpty()) },
                 navigationIcon = { BackButton(onBack) },
+                actions = {
+                    if (!selection.active) {
+                        TextButton(onClick = { selection.active = true }, modifier = Modifier.testTag("menu-select")) {
+                            Text(stringResource(R.string.select_start))
+                        }
+                    }
+                },
             )
         },
+        bottomBar = {
+            if (selection.active) HomeSelectionBar(selection, state, vm) { scope.launch { snackbar.showSnackbar(it) } }
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = { quickAdd = true }) { Icon(Icons.Default.Add, stringResource(R.string.quick_add)) }
+            if (!selection.active) {
+                FloatingActionButton(onClick = { quickAdd = true }) { Icon(Icons.Default.Add, stringResource(R.string.quick_add)) }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -385,7 +419,7 @@ fun ProjectScreen(
                     ?.let { TaskViews.build(View.PROJECT, it.copy(spaceFilter = "", projectId = projectId)) }
                     .orEmpty()
                     .flatMap { it.rows }
-            ProjectTaskList(rows, state.todayDate, onOpenTask, vm::toggle, vm::drop)
+            ProjectTaskList(rows, state.todayDate, selection.openOrSelect(onOpenTask), vm::toggle, vm::drop, selection)
         }
     }
     if (quickAdd) {
@@ -402,5 +436,32 @@ private fun ProjectDot(color: String) {
         Modifier
             .size(10.dp)
             .background(parseColor(color) ?: MaterialTheme.colorScheme.outline, CircleShape),
+    )
+}
+
+/** In selection mode a tap selects the task instead of opening it. */
+fun TaskSelection?.openOrSelect(open: (String) -> Unit): (String) -> Unit = { id -> if (this?.active == true) toggle(id) else open(id) }
+
+/** Selection bar wired to the home view model (any task list screen). */
+@Composable
+fun HomeSelectionBar(
+    selection: TaskSelection,
+    state: HomeState,
+    vm: HomeViewModel,
+    onMessage: (String) -> Unit,
+) {
+    val dueCounts by vm.dueCounts.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    SelectionBar(
+        selection = selection,
+        tasks = state.context?.tasks.orEmpty(),
+        projects = state.projectsBySpace.flatMap { it.second },
+        projectTitles = state.projectTitles,
+        dueCounts = dueCounts,
+        onSetDue = vm::bulkSetDue,
+        onMove = vm::bulkMove,
+        onGroup = { ids, parent, title ->
+            vm.groupUnder(ids, parent, title) { onMessage(context.getString(R.string.group_blocked, it)) }
+        },
     )
 }

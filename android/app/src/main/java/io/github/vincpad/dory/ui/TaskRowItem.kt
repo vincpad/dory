@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -89,13 +90,15 @@ fun TaskRowItem(
     /** null: no subtasks to fold; else whether they are hidden. */
     collapsed: Boolean? = null,
     onToggleCollapse: () -> Unit = {},
+    /** In selection mode: whether this task is selected. */
+    selected: Boolean = false,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .padding(start = if (indent) 40.dp else 12.dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onOpen)
             .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             .testTag("task:${task.title}"),
@@ -115,6 +118,14 @@ fun TaskRowItem(
                 color = if (task.status == "done") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
             Meta(task, today, projectTitle, progress)
+        }
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                stringResource(R.string.select_start),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(end = 6.dp).testTag("selected:${task.title}"),
+            )
         }
         if (collapsed != null) {
             IconButton(onClick = onToggleCollapse, modifier = Modifier.size(32.dp).testTag("fold:${task.title}")) {

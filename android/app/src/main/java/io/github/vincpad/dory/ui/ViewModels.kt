@@ -214,6 +214,29 @@ class HomeViewModel
 
         fun refresh() = scheduler.syncNow()
 
+        val dueCounts = repo.observeDueCounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+        fun bulkSetDue(
+            ids: List<String>,
+            due: io.github.vincpad.dory.domain.Due,
+        ) = viewModelScope.launch { repo.bulkSetDue(ids, due) }
+
+        fun bulkMove(
+            ids: List<String>,
+            projectId: String,
+        ) = viewModelScope.launch { repo.bulkMove(ids, projectId) }
+
+        /** [onBlocked]: titles of the tasks left in place (they have subtasks). */
+        fun groupUnder(
+            ids: List<String>,
+            parentId: String,
+            newTitle: String,
+            onBlocked: (String) -> Unit,
+        ) = viewModelScope.launch {
+            val blocked = repo.groupUnder(ids, parentId, newTitle)
+            if (blocked.isNotEmpty()) onBlocked(blocked.joinToString { "« ${it.title} »" })
+        }
+
         /** Drag and drop in a project: new parent and place. */
         fun drop(
             taskId: String,
