@@ -78,8 +78,8 @@ int main(int argc, char** argv) {
     // With the weather (a captured Open-Meteo answer).
     status.weather.place = "Ville";
     parseWeather(R"({"current":{"time":"2026-12-22T19:15","temperature_2m":6.9,"weather_code":61},"daily":{
-        "time":["2026-12-22","2026-12-23"],"weather_code":[61,3],"temperature_2m_max":[12.3,11.6],
-        "temperature_2m_min":[6.0,4.4],"precipitation_probability_max":[75,3]}})", status.weather);
+        "time":["2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27"],"weather_code":[61,3,0,71,45,95],"temperature_2m_max":[12.3,11.6,9.2,3.1,6.0,14.4],
+        "temperature_2m_min":[6.0,4.4,1.0,-2.3,2.0,9.0],"precipitation_probability_max":[75,3,0,60,5,90]}})", status.weather);
     shell.renderAmbient(canvas);
     ok &= writePng(canvas, out + "/06b-veille-meteo.png");
     for (int code : {0, 2, 3, 45, 63, 73, 95}) {

@@ -206,15 +206,19 @@ static void testWeather() {
     Weather w;
     w.place = "Ville";
     CHECK(parseWeather(R"({"current":{"time":"2026-12-22T19:15","temperature_2m":6.9,"weather_code":2},
-        "daily":{"time":["2026-12-22","2026-12-23"],"weather_code":[61,3],"temperature_2m_max":[12.3,11.6],
-        "temperature_2m_min":[6.0,4.4],"precipitation_probability_max":[75,3]}})", w));
+        "daily":{"time":["2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27"],"weather_code":[61,3,0,71,45,95],"temperature_2m_max":[12.3,11.6,9.2,3.1,6.0,14.4],
+        "temperature_2m_min":[6.0,4.4,1.0,-2.3,2.0,9.0],"precipitation_probability_max":[75,3,0,60,5,90]}})", w));
     CHECK(w.valid);
     CHECK_EQ(w.temperature, 7);
     CHECK_EQ(w.updatedAt, std::string("19:15"));
     CHECK_EQ(w.place, std::string("Ville"));
-    CHECK_EQ(w.today.max, 12);
-    CHECK_EQ(w.tomorrow.min, 4);
-    CHECK_EQ(w.tomorrow.rain, 3);
+    CHECK_EQ(w.days.size(), size_t(5));  // capped at kForecastDays
+    CHECK_EQ(w.days[0].max, 12);
+    CHECK_EQ(w.days[1].min, 4);
+    CHECK_EQ(w.days[1].rain, 3);
+    CHECK_EQ(w.days[3].min, -2);
+    CHECK_EQ(w.days[4].date, std::string("2026-12-26"));
+    CHECK(weatherPath("1", "2").find("forecast_days=5") != std::string::npos);
     CHECK_EQ(std::string(wmo::label(61)), std::string("Pluie faible"));
     CHECK(weatherPath("48.85", "2.35").find("latitude=48.85&longitude=2.35") != std::string::npos);
     Weather bad;

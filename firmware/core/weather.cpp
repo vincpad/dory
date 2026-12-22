@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "weather.h"
 
 #include <cmath>
@@ -10,7 +11,7 @@ namespace dory {
 std::string weatherPath(std::string_view lat, std::string_view lon) {
     return "/v1/forecast?latitude=" + std::string(lat) + "&longitude=" + std::string(lon) +
            "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,"
-           "precipitation_probability_max&timezone=Europe%2FParis&forecast_days=2";
+           "precipitation_probability_max&timezone=Europe%2FParis&forecast_days=" + std::to_string(kForecastDays);
 }
 
 namespace {
@@ -32,19 +33,24 @@ bool parseWeather(std::string_view json, Weather& out) {
     const cJSON* t = cJSON_GetObjectItemCaseSensitive(cur, "temperature_2m");
     const cJSON* code = cJSON_GetObjectItemCaseSensitive(cur, "weather_code");
     const cJSON* time = cJSON_GetObjectItemCaseSensitive(cur, "time");
-    if (!cJSON_IsNumber(t) || !cJSON_IsNumber(code) || cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(daily, "time")) < 2)
+    if (!cJSON_IsNumber(t) || !cJSON_IsNumber(code) || cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(daily, "time")) < 1)
         return false;
     Weather w;
     w.place = out.place;
     w.temperature = static_cast<int>(std::lround(t->valuedouble));
     w.code = code->valueint;
     if (cJSON_IsString(time) && std::string(time->valuestring).size() >= 16) w.updatedAt = std::string(time->valuestring).substr(11, 5);
-    DayForecast* days[] = {&w.today, &w.tomorrow};
-    for (int i = 0; i < 2; i++) {
-        days[i]->code = static_cast<int>(at(daily, "weather_code", i));
-        days[i]->min = static_cast<int>(std::lround(at(daily, "temperature_2m_min", i)));
-        days[i]->max = static_cast<int>(std::lround(at(daily, "temperature_2m_max", i)));
-        days[i]->rain = static_cast<int>(std::lround(at(daily, "precipitation_probability_max", i)));
+    const cJSON* dates = cJSON_GetObjectItemCaseSensitive(daily, "time");
+    int n = std::min(cJSON_GetArraySize(dates), kForecastDays);
+    for (int i = 0; i < n; i++) {
+        DayForecast f;
+        const cJSON* d = cJSON_GetArrayItem(dates, i);
+        if (cJSON_IsString(d)) f.date = d->valuestring;
+        f.code = static_cast<int>(at(daily, "weather_code", i));
+        f.min = static_cast<int>(std::lround(at(daily, "temperature_2m_min", i)));
+        f.max = static_cast<int>(std::lround(at(daily, "temperature_2m_max", i)));
+        f.rain = static_cast<int>(std::lround(at(daily, "precipitation_probability_max", i)));
+        w.days.push_back(f);
     }
     w.valid = true;
     out = w;

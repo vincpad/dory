@@ -1080,13 +1080,22 @@ void Shell::renderAmbient(Canvas& c) {
             std::string where = w.place;
             if (!w.updatedAt.empty()) where += (where.empty() ? "" : " · ") + std::string("relevé à ") + w.updatedAt;
             c.text(146, 272, Canvas::ellipsize(where, r16, 304), r16, B);
-            auto day = [](const char* name, const DayForecast& f) {
-                return std::string(name) + std::to_string(f.min) + "° / " + std::to_string(f.max) + "° · " +
-                       wmo::label(f.code) + (f.rain >= 10 ? " · pluie " + std::to_string(f.rain) + " %" : "");
-            };
-            c.text(30, 306, Canvas::ellipsize(day("Aujourd'hui ", w.today), r18, 420), r18, B);
-            c.text(30, 332, Canvas::ellipsize(day("Demain ", w.tomorrow), r18, 420), r18, B);
-            top = 376;
+            // The next days in columns: day, icon, max / min, rain chance.
+            int cols = std::max<int>(1, static_cast<int>(w.days.size()));
+            int cw = 420 / std::max(cols, kForecastDays);
+            for (int i = 0; i < static_cast<int>(w.days.size()); i++) {
+                const DayForecast& f = w.days[i];
+                int cx = 30 + i * cw + cw / 2;
+                std::string name = i == 0 ? "Auj." : dates::weekdayName(f.date).substr(0, 3) + ".";
+                auto center = [&](int y, const std::string& s, const Font& font) {
+                    c.text(cx - Canvas::textWidth(s, font) / 2, y, s, font, B);
+                };
+                center(308, name, b15);
+                wmo::icon(c, f.code, cx - 22, 318, 44);
+                center(386, std::to_string(f.max) + "° " + std::to_string(f.min) + "°", r16);
+                if (f.rain >= 10) center(408, std::to_string(f.rain) + " %", r16);
+            }
+            top = 442;
         }
         int n = d.todayCount();
         std::string summary = n == 0 ? "Rien pour aujourd'hui" : plural(n, "tâche aujourd'hui", "tâches aujourd'hui");
@@ -1097,7 +1106,7 @@ void Shell::renderAmbient(Canvas& c) {
         for (auto* v : {&d.overdue, &d.today})
             for (auto& t : *v) list.push_back(&t);
         int y = top + 46;
-        int step = w.valid ? 50 : 56;
+        int step = w.valid ? 48 : 56;
         size_t shown = 0;
         for (; shown < list.size() && y + 30 < 680; shown++, y += step) {
             const Task& t = *list[shown];
