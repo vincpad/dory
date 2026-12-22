@@ -97,6 +97,42 @@ class SyncTest {
         }
 
     @Test
+    fun photosAreUploadedThenRemovedOneByOne() =
+        runTest {
+            val t = repo.create(task("Ticket de caisse"))
+            engine.sync()
+            server.requests.clear()
+            val file =
+                java.io.File
+                    .createTempFile("photo", ".jpg")
+                    .apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            repo.addPhoto(t.id, file)
+            engine.sync()
+            assertEquals(listOf("PATCH /api/collections/tasks/records/${t.id} multipart"), writes())
+            assertTrue("the local file is gone once sent", !file.exists())
+            // The pull brings the server's file name.
+            assertEquals(listOf("photo_0.jpg"), db.tasks().get(t.id)!!.photos)
+
+            server.requests.clear()
+            repo.removePhoto(t.id, "photo_0.jpg")
+            assertTrue(
+                db
+                    .tasks()
+                    .get(t.id)!!
+                    .photos
+                    .isEmpty(),
+            )
+            engine.push()
+            // Only this photo, never the whole list (a stale list could delete others).
+            assertEquals(listOf("PATCH /api/collections/tasks/records/${t.id} {\"photos-\":[\"photo_0.jpg\"]}"), writes())
+            // Other edits never carry the photos list.
+            server.requests.clear()
+            repo.update(t.id) { it.copy(title = "Ticket") }
+            engine.push()
+            assertTrue(writes().single(), !writes().single().contains("photos"))
+        }
+
+    @Test
     fun onlyChangedFieldsAreSentAndConsecutiveUpdatesMerge() =
         runTest {
             val t = repo.create(task("Courses"))

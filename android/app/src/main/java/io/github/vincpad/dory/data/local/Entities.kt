@@ -72,6 +72,8 @@ data class TaskEntity(
     val position: String = "",
     @SerialName("completed_at") @ColumnInfo(name = "completed_at") val completedAt: String = "",
     @SerialName("catch_up") @ColumnInfo(name = "catch_up") val catchUp: Boolean = false,
+    /** Photo file names on the server (protected files). */
+    val photos: List<String> = emptyList(),
     @SerialName("created_at") @ColumnInfo(name = "created_at") val createdAt: String = "",
     @SerialName("updated_at") @ColumnInfo(name = "updated_at") val updatedAt: String = "",
     @SerialName("deleted_at") @ColumnInfo(name = "deleted_at") val deletedAt: String = "",

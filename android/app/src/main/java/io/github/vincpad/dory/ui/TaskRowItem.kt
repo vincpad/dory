@@ -147,6 +147,7 @@ private fun Meta(
             }
         parts += label to if (task.status != "done" && date.isBefore(today)) Overdue else DueGreen
     }
+    if (task.photos.isNotEmpty()) parts += "📷 ${task.photos.size}" to null
     if (progress != null && progress.total > 0) parts += "☑ ${progress.done}/${progress.total}" to null
     projectTitle?.let { parts += it to null }
     if (parts.isEmpty()) return

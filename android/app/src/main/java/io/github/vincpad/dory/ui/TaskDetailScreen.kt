@@ -237,6 +237,7 @@ fun TaskDetailScreen(
                     }
                 }
             }
+            TaskPhotosCard(t, vm)
             if (t.parentId.isEmpty()) {
                 if (children.isNotEmpty()) {
                     Text(

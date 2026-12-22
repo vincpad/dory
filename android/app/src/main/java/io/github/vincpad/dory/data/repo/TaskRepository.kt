@@ -13,9 +13,12 @@ import io.github.vincpad.dory.domain.Recurrence
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.time.Clock
 import java.time.Instant
@@ -50,6 +53,41 @@ class TaskRepository(
                 .groupingBy { LocalDate.parse(it.dueDate) }
                 .eachCount()
         }
+
+    /** Photo prepared in the app's files: sent by the next sync (op photo_add). */
+    suspend fun addPhoto(
+        taskId: String,
+        file: java.io.File,
+    ) {
+        enqueue("tasks", taskId, "photo_add", buildJsonObject { put("path", file.absolutePath) })
+        requestSync()
+    }
+
+    /** Removes a server photo ("photos-": only this one, whatever the local list). */
+    suspend fun removePhoto(
+        taskId: String,
+        name: String,
+    ) {
+        db.withTransaction {
+            val task = tasks.get(taskId) ?: return@withTransaction
+            tasks.upsert(task.copy(photos = task.photos - name))
+            enqueue("tasks", taskId, "update", buildJsonObject { put("photos-", JsonArray(listOf(JsonPrimitive(name)))) })
+        }
+        requestSync()
+    }
+
+    /** A photo not sent yet: dropped from the queue, file deleted. */
+    suspend fun removePendingPhoto(change: PendingChange) {
+        outbox.delete(change.seq)
+        Json
+            .parseToJsonElement(change.payload)
+            .jsonObject["path"]
+            ?.jsonPrimitive
+            ?.content
+            ?.let { java.io.File(it).delete() }
+    }
+
+    fun observePendingPhotos(taskId: String) = outbox.observePendingPhotos(taskId)
 
     /** Drag and drop: new parent ("" = top level) and a position between two siblings. */
     suspend fun moveTo(
@@ -259,8 +297,12 @@ class TaskRepository(
     private fun pbNow(): String = PB_FORMAT.format(Instant.now(clock))
 
     companion object {
-        /** Managed by the server, never sent. */
-        val SERVER_FIELDS = setOf("created_at", "updated_at")
+        /**
+         * Never sent in JSON writes: managed by the server, or (photos) only
+         * through photo_add and "photos-", so a stale list cannot delete a
+         * photo added elsewhere.
+         */
+        val SERVER_FIELDS = setOf("created_at", "updated_at", "photos")
         val PB_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS'Z'").withZone(ZoneId.of("UTC"))
     }
 }

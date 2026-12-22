@@ -125,6 +125,10 @@ interface ReferenceDao {
 interface SyncDao {
     @Insert suspend fun insert(change: PendingChange): Long
 
+    /** Photos taken here and not sent yet (op photo_add, payload {"path": …}). */
+    @Query("SELECT * FROM pending_changes WHERE record_id = :taskId AND op = 'photo_add' ORDER BY seq")
+    fun observePendingPhotos(taskId: String): Flow<List<PendingChange>>
+
     @Query("SELECT * FROM pending_changes ORDER BY seq")
     suspend fun pending(): List<PendingChange>
 

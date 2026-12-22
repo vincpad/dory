@@ -20,6 +20,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 
 /** Outcome of a sync run. */
 enum class SyncResult { OK, OFFLINE, UNAUTHORIZED, RETRY }
@@ -115,6 +116,18 @@ class SyncEngine(
                 } catch (e: ApiException) {
                     if (!e.notFound) throw e // deleted or no longer shared
                 }
+            "photo_add" -> {
+                // A photo taken here: the file is sent, then forgotten locally.
+                val file = File(payload["path"]?.jsonPrimitive?.content.orEmpty())
+                if (file.exists()) {
+                    try {
+                        api.uploadPhoto(change.recordId, file.readBytes(), file.name)
+                    } catch (e: ApiException) {
+                        if (!e.notFound) throw e // task deleted meanwhile
+                    }
+                    file.delete()
+                }
+            }
             "delete" ->
                 try {
                     api.delete(change.collection, change.recordId)

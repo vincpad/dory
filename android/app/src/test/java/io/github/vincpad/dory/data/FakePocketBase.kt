@@ -5,12 +5,14 @@ import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
+import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -29,6 +31,7 @@ class FakePocketBase {
     /** HTTP status forced for the next write to a record id. */
     val failNextWrite = mutableMapOf<String, Int>()
     private var clock = 0
+    private var photoCount = 0
 
     private fun stamp() = "2026-12-19 10:00:%02d.%03dZ".format(clock / 1000, clock++ % 1000)
 
@@ -49,6 +52,20 @@ class FakePocketBase {
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath
+        if (request.body is MultiPartFormDataContent) {
+            // Photo upload: the record gains a file name.
+            requests += "${request.method.value} $path multipart"
+            val id = path.trim('/').split('/')[4]
+            val store = records.getOrPut("tasks") { mutableMapOf() }
+            val existing =
+                store[id] ?: return respond("{}", HttpStatusCode.NotFound, headersOf(HttpHeaders.ContentType, "application/json"))
+            val photos = (existing["photos"] as? JsonArray).orEmpty() + JsonPrimitive("photo_${photoCount++}.jpg")
+            return respond(
+                put("tasks", JsonObject(existing + ("photos" to JsonArray(photos)))).toString(),
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
         val body = (request.body as? TextContent)?.text?.let { Json.parseToJsonElement(it).jsonObject }
         requests += "${request.method.value} $path ${body ?: request.url.parameters["filter"] ?: ""}"
         val parts = path.trim('/').split('/') // api, collections, {c}, records, {id}

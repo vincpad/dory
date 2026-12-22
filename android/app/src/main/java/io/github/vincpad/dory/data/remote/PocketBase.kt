@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -13,6 +15,9 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
@@ -170,6 +175,56 @@ class PocketBase(
                 setBody(body.toString())
             }
         }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
+
+    /** Adds a photo to a task (multipart "photos+"). */
+    suspend fun uploadPhoto(
+        taskId: String,
+        bytes: ByteArray,
+        fileName: String,
+    ): JsonObject =
+        call({
+            http.submitFormWithBinaryData(
+                url = url("/api/collections/tasks/records/$taskId"),
+                formData =
+                    formData {
+                        append(
+                            "photos+",
+                            bytes,
+                            Headers.build {
+                                append(HttpHeaders.ContentType, "image/jpeg")
+                                append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                            },
+                        )
+                    },
+            ) {
+                method = HttpMethod.Patch
+                auth()
+            }
+        }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
+
+    /** Short-lived token to read protected files (task photos). */
+    suspend fun fileToken(): String =
+        call({ http.post(url("/api/files/token")) { auth() } }) {
+            json
+                .decodeFromString<JsonObject>(it.bodyAsText())["token"]
+                ?.jsonPrimitive
+                ?.content
+                .orEmpty()
+        }
+
+    /** A task photo (thumbnail when [thumb] is set, e.g. "240x240"). */
+    suspend fun photoBytes(
+        taskId: String,
+        name: String,
+        token: String,
+        thumb: String = "",
+    ): ByteArray =
+        call({
+            http.get(url("/api/files/tasks/$taskId/$name")) {
+                parameter("token", token)
+                if (thumb.isNotEmpty()) parameter("thumb", thumb)
+            }
+        }) { it.body<ByteArray>() }
 
     suspend fun delete(
         collection: String,

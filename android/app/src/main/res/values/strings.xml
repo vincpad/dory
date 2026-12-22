@@ -122,4 +122,11 @@
     <string name="hide_subtasks">Masquer les sous-tâches</string>
     <string name="action_indent">Mettre en sous-tâche</string>
     <string name="action_outdent">Remettre au premier niveau</string>
+    <!-- Photos -->
+    <string name="photos">Photos</string>
+    <string name="photo_take">Prendre une photo</string>
+    <string name="photo_pick">Choisir une image</string>
+    <string name="photo_pending">En attente d\'envoi</string>
+    <string name="photo_remove">Retirer la photo</string>
+    <string name="photo_failed">Image illisible.</string>
 </resources>

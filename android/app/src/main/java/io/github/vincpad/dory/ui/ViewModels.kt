@@ -246,6 +246,7 @@ class TaskDetailViewModel
         savedState: SavedStateHandle,
         db: AppDatabase,
         private val repo: TaskRepository,
+        val photoLoader: io.github.vincpad.dory.photos.PhotoLoader,
     ) : ViewModel() {
         val id: String = checkNotNull(savedState["id"])
         val task = repo.observeTask(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -261,6 +262,33 @@ class TaskDetailViewModel
         fun toggle(taskId: String) = viewModelScope.launch { repo.toggleComplete(taskId) }
 
         val dueCounts = repo.observeDueCounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+        /** Photos taken here, waiting for the next sync. */
+        val pendingPhotos =
+            repo.observePendingPhotos(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** Shrinks and turns the image upright off the main thread, then queues it. */
+        fun addPhoto(
+            context: android.content.Context,
+            source: android.net.Uri,
+            onFailed: () -> Unit,
+            deleteSource: java.io.File? = null,
+        ) = viewModelScope.launch {
+            val file =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        io.github.vincpad.dory.photos.Photos
+                            .prepare(context, source)
+                    }.getOrNull()
+                        .also { deleteSource?.delete() }
+                }
+            if (file == null) onFailed() else repo.addPhoto(id, file)
+        }
+
+        fun removePhoto(name: String) = viewModelScope.launch { repo.removePhoto(id, name) }
+
+        fun removePendingPhoto(change: io.github.vincpad.dory.data.local.PendingChange) =
+            viewModelScope.launch { repo.removePendingPhoto(change) }
 
         fun setDue(due: io.github.vincpad.dory.domain.Due) =
             update {

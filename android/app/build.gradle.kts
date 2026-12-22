@@ -87,6 +87,9 @@ android {
 
     // Shared cases (fractional indexing, recurrence) are read by unit tests.
     sourceSets["test"].resources.directories.add("../../shared/fixtures")
+    // Room schemas for the migration tests (MigrationTestHelper under
+    // Robolectric reads the app's assets): debug only, not in the release APK.
+    sourceSets["debug"].assets.directories.add("$projectDir/schemas")
 }
 
 kotlin {
@@ -125,6 +128,7 @@ dependencies {
 
     implementation(libs.unifiedpush.connector)
     implementation(libs.glance.appwidget)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
