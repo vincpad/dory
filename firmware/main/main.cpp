@@ -153,7 +153,7 @@ extern "C" void app_main() {
     }
     ESP_LOGI(TAG, "display ready");
     buttons::start(events);
-    buttons::setSwapUpDown(!platform.flipped());
+    buttons::setSwapUpDown(platform.flipped());
     net::start();
     platform.loadCache();
 
