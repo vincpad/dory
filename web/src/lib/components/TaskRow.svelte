@@ -39,6 +39,7 @@
 
 	const done = $derived(task.status === 'done');
 	const overdue = $derived(!done && isOverdue(task.due_date, store.today));
+	const dueToday = $derived(task.due_date === store.today);
 	const project = $derived(store.project(task.project_id));
 	const assignee = $derived(store.users.find((u) => u.id === task.assignee_id));
 	// In Today, "Aujourd'hui" on every row is noise: show only the time.
@@ -129,7 +130,7 @@
 			<span class="meta">
 				{#if task.status === 'to_parse'}<span class="chip warn">{t.task.toParse}</span>{/if}
 				{#if dueLabel}
-					<span class="chip due" class:overdue>
+					<span class="chip due" class:overdue class:today={dueToday && !overdue}>
 						{dueLabel}
 						{#if task.rrule}<span title={t.task.recurring}>↻</span>{/if}
 					</span>
@@ -171,26 +172,33 @@
 		list-style: none;
 	}
 
+	/* Frosted glass card, like the Android rows. */
 	.row {
 		display: flex;
 		align-items: flex-start;
 		gap: 10px;
-		padding: 8px 4px;
-		border-bottom: 1px solid var(--border);
-		border-top: 2px solid transparent;
+		padding: 10px 12px;
+		margin-bottom: 6px;
+		background: var(--glass);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
+
+	.row:hover {
+		background: var(--glass-strong);
 	}
 
 	.row.selected {
 		background: var(--bg-selected);
-		box-shadow: inset 3px 0 0 var(--accent);
+		border-color: rgb(103 201 207 / 0.55);
 	}
 
 	.row.drop-before {
-		border-top-color: var(--accent);
+		box-shadow: 0 -3px 0 var(--accent);
 	}
 
 	.row.drop-after {
-		border-bottom: 2px solid var(--accent);
+		box-shadow: 0 3px 0 var(--accent);
 	}
 
 	.handle {
@@ -200,7 +208,8 @@
 		padding-top: 2px;
 		user-select: none;
 		width: 12px;
-		margin-left: -16px;
+		margin-left: -8px;
+		margin-right: -6px;
 	}
 
 	.row:hover .handle {
@@ -219,7 +228,7 @@
 		place-items: center;
 		font-size: 12px;
 		padding: 0;
-		color: white;
+		color: var(--bg-abyss);
 	}
 
 	.check.p1 {
@@ -284,12 +293,17 @@
 		display: none;
 	}
 
+	/* Green means today only; later dates soft aqua, overdue coral. */
 	.chip.due {
-		color: #15803d;
+		color: var(--later);
+	}
+
+	.chip.due.today {
+		color: var(--today);
 	}
 
 	.chip.overdue {
-		color: var(--danger);
+		color: var(--overdue);
 	}
 
 	.chip.warn {

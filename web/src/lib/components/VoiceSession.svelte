@@ -390,7 +390,7 @@
 	}
 
 	.chip.due {
-		color: #15803d;
+		color: var(--later);
 	}
 
 	.chip.p1 {
@@ -466,9 +466,9 @@
 
 	.validate {
 		margin-left: auto;
-		background: var(--p1);
-		border-color: var(--p1);
-		color: white;
+		background: var(--accent-fill);
+		border-color: rgb(103 201 207 / 0.45);
+		color: var(--on-accent);
 		font-size: 1.3rem;
 	}
 

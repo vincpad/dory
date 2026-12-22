@@ -1,20 +1,41 @@
 :root {
-	--bg: #ffffff;
-	--bg-sidebar: #f7f7f5;
-	--bg-hover: #f0f0ee;
-	--bg-selected: #e8eefc;
-	--text: #1f1f1f;
-	--text-muted: #6b6b6b;
-	--border: #e5e5e3;
-	--accent: #2563eb;
-	--danger: #dc2626;
-	--p1: #dc2626;
-	--p2: #ea8a00;
-	--p3: #2563eb;
-	--p4: #9a9a9a;
-	--radius: 8px;
-	--shadow: 0 8px 30px rgb(0 0 0 / 0.12);
-	color-scheme: light dark;
+	/*
+	 * « Verre minéral », dark only (the user's choice), same palette as the
+	 * Android app (android/.../ui/theme/Theme.kt): translucent teal-slate glass
+	 * over a deep mineral background, teal accents, green kept for everything
+	 * « Aujourd'hui ». Text contrast on glass is at least 4.5:1.
+	 */
+	--bg-glow: #13292e;
+	--bg-deep: #0c1a1e;
+	--bg-abyss: #081215;
+	/* Opaque panel: inputs, menus, dialogs (drawn over content). */
+	--bg: #15282c;
+	--bg-raised: #1b3136;
+	--bg-sidebar: rgb(10 22 25 / 0.55);
+	--bg-hover: rgb(166 220 221 / 0.08);
+	--bg-selected: #1f5e66;
+	/* Frosted glass cards. */
+	--glass: rgb(166 220 221 / 0.07);
+	--glass-strong: rgb(166 220 221 / 0.12);
+	--border: rgb(255 255 255 / 0.12);
+	--text: #e4eeee;
+	--text-muted: #a3b8ba;
+	--accent: #67c9cf;
+	/* Filled buttons: white text on it is 4.7:1. */
+	--accent-fill: #1f7f89;
+	--accent-fill-hover: #23909b;
+	--on-accent: #ffffff;
+	--today: #5fd38d;
+	--overdue: #e8907f;
+	--later: #8fbfc3;
+	--danger: #e8907f;
+	--p1: #f08a7e;
+	--p2: #f2a65a;
+	--p3: #6bb8e8;
+	--p4: #8fa3a6;
+	--radius: 14px;
+	--shadow: 0 12px 36px rgb(0 0 0 / 0.45);
+	color-scheme: dark;
 	font-family:
 		system-ui,
 		-apple-system,
@@ -24,21 +45,15 @@
 	font-size: 15px;
 	line-height: 1.45;
 	color: var(--text);
-	background: var(--bg);
+	background: var(--bg-abyss);
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #1c1c1e;
-		--bg-sidebar: #232325;
-		--bg-hover: #2c2c2f;
-		--bg-selected: #23304d;
-		--text: #ececec;
-		--text-muted: #9a9a9a;
-		--border: #343437;
-		--accent: #6b9bff;
-		--shadow: 0 8px 30px rgb(0 0 0 / 0.5);
-	}
+body {
+	min-height: 100vh;
+	background:
+		radial-gradient(ellipse 80% 50% at 15% 0%, rgb(42 154 165 / 0.18), transparent 70%),
+		linear-gradient(160deg, var(--bg-glow), var(--bg-deep) 45%, var(--bg-abyss));
+	background-attachment: fixed;
 }
 
 * {
@@ -47,6 +62,10 @@
 
 body {
 	margin: 0;
+}
+
+::placeholder {
+	color: #7f9799;
 }
 
 button,
@@ -66,7 +85,7 @@ select,
 textarea {
 	background: var(--bg);
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: 10px;
 	padding: 6px 8px;
 }
 
@@ -80,19 +99,23 @@ button:focus-visible {
 
 .btn {
 	border: 1px solid var(--border);
-	background: var(--bg);
-	border-radius: 6px;
+	background: var(--glass);
+	border-radius: 10px;
 	padding: 6px 12px;
 }
 
 .btn:hover {
-	background: var(--bg-hover);
+	background: var(--glass-strong);
 }
 
 .btn.primary {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: white;
+	background: var(--accent-fill);
+	border-color: rgb(103 201 207 / 0.45);
+	color: var(--on-accent);
+}
+
+.btn.primary:hover:not(:disabled) {
+	background: var(--accent-fill-hover);
 }
 
 .btn.danger {

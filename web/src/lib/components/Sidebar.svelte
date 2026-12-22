@@ -98,7 +98,6 @@
 				role="radio"
 				aria-checked={store.spaceFilter === space.id}
 				class:selected={store.spaceFilter === space.id}
-				style:--space-color={space.color}
 				onclick={() => store.setSpaceFilter(space.id)}
 			>
 				{space.name}
@@ -108,7 +107,7 @@
 
 	<ul class="views">
 		<li>
-			<a href={resolve('/today')} class:active={isActive(resolve('/today'))}>
+			<a href={resolve('/today')} class="today" class:active={isActive(resolve('/today'))}>
 				<span>{t.nav.today}</span>
 				{#if todayCount > 0}<span class="count" data-testid="today-count">{todayCount}</span>{/if}
 			</a>
@@ -256,6 +255,7 @@
 <style>
 	nav {
 		background: var(--bg-sidebar);
+		backdrop-filter: blur(18px);
 		border-right: 1px solid var(--border);
 		padding: 20px 12px;
 		display: flex;
@@ -272,19 +272,24 @@
 		padding: 0 4px 12px;
 	}
 
+	/* Filter pills: glass when off, deep teal with a teal edge when on. */
 	.spaces button {
 		flex: 1;
 		border: 1px solid var(--border);
-		background: var(--bg);
-		border-radius: 999px;
-		padding: 3px 8px;
+		background: var(--glass);
+		border-radius: 10px;
+		padding: 4px 8px;
 		font-size: 0.85rem;
 	}
 
+	.spaces button:hover {
+		background: var(--glass-strong);
+	}
+
 	.spaces button.selected {
-		background: var(--space-color, var(--accent));
-		border-color: var(--space-color, var(--accent));
-		color: white;
+		background: var(--bg-selected);
+		border-color: rgb(103 201 207 / 0.55);
+		color: #e4f7f7;
 	}
 
 	ul {
@@ -298,7 +303,7 @@
 		align-items: center;
 		gap: 8px;
 		padding: 6px 10px;
-		border-radius: 6px;
+		border-radius: 10px;
 		color: inherit;
 		text-decoration: none;
 	}
@@ -308,8 +313,19 @@
 	}
 
 	a.active {
-		background: var(--bg-selected);
+		background: rgb(103 201 207 / 0.16);
+		color: var(--accent);
 		font-weight: 600;
+	}
+
+	/* « Aujourd'hui » stays green. */
+	a.today.active {
+		background: rgb(95 211 141 / 0.14);
+		color: var(--today);
+	}
+
+	a.today .count {
+		color: var(--today);
 	}
 
 	.count {
@@ -391,9 +407,9 @@
 		top: 100%;
 		z-index: 10;
 		min-width: 180px;
-		background: var(--bg);
+		background: var(--bg-raised);
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 12px;
 		box-shadow: var(--shadow);
 		padding: 4px;
 	}

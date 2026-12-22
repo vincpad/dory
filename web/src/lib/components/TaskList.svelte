@@ -1,5 +1,6 @@
 <script lang="ts">
 	import TaskRow from './TaskRow.svelte';
+	import { store } from '#lib/store.svelte.ts';
 	import { t } from '#lib/i18n/fr.ts';
 	import type { Task, ViewName } from '#lib/types.ts';
 	import type { Section } from '#lib/views.ts';
@@ -22,7 +23,14 @@
 {#each sections as section (section.key)}
 	{@const siblings = section.rows.map((r) => r.task)}
 	<section data-testid="section" data-section={section.key}>
-		{#if section.title}<h2>{section.title}</h2>{/if}
+		{#if section.title}
+			<h2
+				class:overdue={section.key === 'overdue'}
+				class:today={section.key === 'today' || section.key === store.today}
+			>
+				{section.title}
+			</h2>
+		{/if}
 		<ul>
 			{#each section.rows as row (row.task.id)}
 				<TaskRow
@@ -47,15 +55,23 @@
 	}
 
 	h2 {
-		font-size: 0.95rem;
-		margin: 0 0 4px;
-		padding-bottom: 6px;
-		border-bottom: 1px solid var(--border);
+		font-size: 0.9rem;
+		font-weight: 600;
+		margin: 0 0 8px;
+		color: var(--text-muted);
+	}
+
+	h2.overdue {
+		color: var(--overdue);
+	}
+
+	h2.today {
+		color: var(--today);
 	}
 
 	ul {
 		margin: 0;
-		padding: 0 0 0 16px;
+		padding: 0;
 	}
 
 	.empty {

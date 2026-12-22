@@ -136,8 +136,11 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 10px 4px;
-		border-bottom: 1px solid var(--border);
+		padding: 10px 12px;
+		margin-bottom: 6px;
+		background: var(--glass);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
 	}
 
 	.main {

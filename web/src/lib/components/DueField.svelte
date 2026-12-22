@@ -283,12 +283,13 @@
 	}
 
 	.day.today {
-		border-color: var(--warning, #ffcc00);
+		border-color: var(--today);
+		color: var(--today);
 		font-weight: 600;
 	}
 
 	.day.selected {
-		background: var(--accent);
-		color: white;
+		background: var(--accent-fill);
+		color: var(--on-accent);
 	}
 </style>

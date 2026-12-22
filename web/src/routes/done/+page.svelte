@@ -21,7 +21,7 @@
 
 {#each days as day (day.date)}
 	<section data-testid="done-day">
-		<h2>{day.title}</h2>
+		<h2 class:today={day.date === store.today}>{day.title}</h2>
 		<ul>
 			{#each day.tasks as task (task.id)}
 				<li data-title={task.title}>
@@ -48,8 +48,14 @@
 	}
 
 	h2 {
-		font-size: 0.95rem;
-		margin: 20px 0 6px;
+		font-size: 0.9rem;
+		font-weight: 600;
+		margin: 20px 0 8px;
+		color: var(--text-muted);
+	}
+
+	h2.today {
+		color: var(--today);
 	}
 
 	ul {
@@ -62,8 +68,11 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 8px 4px;
-		border-bottom: 1px solid var(--border);
+		padding: 10px 12px;
+		margin-bottom: 6px;
+		background: var(--glass);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
 	}
 
 	.check {
