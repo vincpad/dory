@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DueField from './DueField.svelte';
 	import { t } from '#lib/i18n/fr.ts';
 	import { parseText, type Draft } from '#lib/parse.ts';
 	import { describeReminder, describeRRule } from '#lib/recurrence.ts';
@@ -124,19 +125,7 @@
 	<section class="preview" aria-label={t.quick.preview}>
 		<input class="title" bind:value={draft.title} aria-label={t.task.title} />
 		<div class="chips">
-			<label class="chip">
-				<span>📅</span>
-				<input type="date" bind:value={draft.due_date} aria-label={t.task.dueDate} />
-			</label>
-			<label class="chip">
-				<span>🕘</span>
-				<input
-					type="time"
-					bind:value={draft.due_time}
-					aria-label={t.task.dueTime}
-					disabled={!draft.due_date}
-				/>
-			</label>
+			<DueField bind:date={draft.due_date} bind:time={draft.due_time} />
 			<label class="chip">
 				<span>#</span>
 				<select bind:value={draft.project_id} aria-label={t.task.project}>
@@ -310,7 +299,6 @@
 		background: var(--bg-sidebar);
 	}
 
-	.chip input,
 	.chip select {
 		border: none;
 		background: transparent;

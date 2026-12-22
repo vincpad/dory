@@ -1,6 +1,8 @@
 // Natural-language quick add, against the dev stack's fake LLM provider
 // (compose.dev.yml forces LLM_PROVIDER=fake).
-import { expect, parisDate, test } from './fixtures';
+import { expect, test } from './fixtures';
+
+test.use({ locale: 'en-US' });
 
 test('quick add: editable preview, then save', async ({ loggedIn: page, api }) => {
 	await page
@@ -10,7 +12,8 @@ test('quick add: editable preview, then save', async ({ loggedIn: page, api }) =
 
 	const preview = page.getByRole('region', { name: 'Aperçu de la tâche' });
 	await expect(preview.getByLabel('Titre')).toHaveValue('Appeler le plombier');
-	await expect(preview.getByLabel('Date')).toHaveValue(parisDate(1));
+	// French date and 24 h time whatever the browser's language (en-US here).
+	await expect(preview.getByTestId('due-field')).toHaveText('📅 Demain');
 	await expect(preview.getByLabel('Heure')).toHaveValue('09:00');
 	await expect(preview.getByLabel('Priorité')).toHaveValue('1');
 	// Default reminder (settings: 15 min) added to the timed task.

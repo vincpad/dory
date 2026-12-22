@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DueField from './DueField.svelte';
 	import { t } from '#lib/i18n/fr.ts';
 	import { store } from '#lib/store.svelte.ts';
 	import type { Priority } from '#lib/types.ts';
@@ -69,8 +70,7 @@
 			required
 		/>
 		<div class="fields">
-			<input type="date" bind:value={dueDate} aria-label={t.task.dueDate} />
-			<input type="time" bind:value={dueTime} aria-label={t.task.dueTime} disabled={!dueDate} />
+			<DueField bind:date={dueDate} bind:time={dueTime} />
 			<select bind:value={priority} aria-label={t.task.priority}>
 				{#each [1, 2, 3, 4] as p (p)}<option value={p}>P{p}</option>{/each}
 			</select>
