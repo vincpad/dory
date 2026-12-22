@@ -52,6 +52,22 @@ export const t = {
 		remove: 'Retirer',
 		onlyOwnerShares: 'Seul le propriétaire du projet peut inviter ou retirer des membres.'
 	},
+	history: {
+		done: 'Terminées',
+		doneEmpty: 'Aucune tâche terminée.',
+		reopen: 'Rouvrir',
+		trash: 'Corbeille',
+		trashEmpty: 'La corbeille est vide.',
+		trashSummary: (n: number, size: string) => `${n} tâche${n > 1 ? 's' : ''} · ${size}`,
+		emptyTrash: 'Vider la corbeille',
+		confirmEmpty: (n: number, size: string) =>
+			`Supprimer définitivement ${n} tâche${n > 1 ? 's' : ''} (${size}), photos comprises ? C'est irréversible.`,
+		restore: 'Restaurer',
+		deletedOn: (date: string) => `Supprimée le ${date}`,
+		withSubtasks: (n: number) => `avec ${n} sous-tâche${n > 1 ? 's' : ''}`,
+		projectGone: 'Projet supprimé',
+		shared: 'Dans un projet partagé, la corbeille est commune à ses membres.'
+	},
 	photos: {
 		title: 'Photos',
 		add: 'Ajouter une photo',

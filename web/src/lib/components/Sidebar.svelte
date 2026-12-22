@@ -126,6 +126,19 @@
 		</li>
 	</ul>
 
+	<ul class="views">
+		<li>
+			<a href={resolve('/done')} class:active={isActive(resolve('/done'))}>
+				<span>✓ {t.history.done}</span>
+			</a>
+		</li>
+		<li>
+			<a href={resolve('/trash')} class:active={isActive(resolve('/trash'))}>
+				<span>🗑 {t.history.trash}</span>
+			</a>
+		</li>
+	</ul>
+
 	<div class="projects-head">
 		<h2>{t.nav.projects}</h2>
 		<button

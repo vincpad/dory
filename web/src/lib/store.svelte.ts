@@ -489,6 +489,35 @@ class AppStore {
 		else this.members = this.members.filter((m) => m.id !== member.id);
 	}
 
+	// --- Completed tasks and trash -----------------------------------------------
+
+	/** Tasks of my projects in the current space filter (Terminées). */
+	inScope = (task: Task): boolean =>
+		this.projectSpace.has(task.project_id) &&
+		(!this.spaceFilter || this.projectSpace.get(task.project_id) === this.spaceFilter);
+
+	/** Deleted tasks (not kept in the live lists). */
+	loadTrash(): Promise<Task[]> {
+		return pb.collection('tasks').getFullList<Task>({ filter: 'deleted_at != ""' });
+	}
+
+	trashStats(): Promise<{ count: number; bytes: number }> {
+		return pb.send('/api/trash', { method: 'GET' });
+	}
+
+	/** Back from the trash, with the subtasks deleted at the same time. */
+	async restore(task: Task, children: Task[]) {
+		for (const t of [task, ...children]) {
+			const record = await pb.collection('tasks').update<Task>(t.id, { deleted_at: '' });
+			this.#apply(record);
+		}
+	}
+
+	/** Deletes the trash for good (photos included). */
+	emptyTrash(): Promise<{ deleted: number }> {
+		return pb.send('/api/trash/empty', { method: 'POST' });
+	}
+
 	// --- Photos ------------------------------------------------------------------
 
 	async addPhotos(taskId: string, files: File[]) {
