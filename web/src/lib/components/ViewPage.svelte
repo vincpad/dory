@@ -56,7 +56,11 @@
 
 {#if editing}
 	{#key editing}
-		<TaskEditor taskId={editing} onclose={() => (editing = '')} />
+		<TaskEditor
+			taskId={editing}
+			onclose={() => (editing = '')}
+			onopen={(id: string) => (editing = id)}
+		/>
 	{/key}
 {/if}
 

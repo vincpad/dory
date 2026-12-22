@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DueField from './DueField.svelte';
 	import AddTask from './AddTask.svelte';
 	import { formatDue } from '#lib/dates.ts';
 	import { nextOccurrence } from '#lib/occurrence.ts';
@@ -10,9 +11,11 @@
 	interface Props {
 		taskId: string;
 		onclose: () => void;
+		/** Opens another task in the editor (a subtask). */
+		onopen?: (taskId: string) => void;
 	}
 
-	let { taskId, onclose }: Props = $props();
+	let { taskId, onclose, onopen }: Props = $props();
 
 	let dialog = $state<HTMLDialogElement>();
 	let busy = $state(false);
@@ -69,7 +72,12 @@
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
-		if (!task || !title.trim()) return;
+		if (await persist()) close();
+	}
+
+	/** Saves the form; false when invalid or refused. */
+	async function persist(): Promise<boolean> {
+		if (!task || !title.trim()) return false;
 		busy = true;
 		try {
 			const patch: Partial<Task> = {
@@ -85,13 +93,19 @@
 			};
 			if (!isSubtask) patch.project_id = projectId;
 			await store.updateTask(task.id, patch);
-			close();
+			return true;
 		} catch (err) {
 			console.error(err);
 			alert(t.errors.generic);
+			return false;
 		} finally {
 			busy = false;
 		}
+	}
+
+	/** Keeps this task's edits, then edits the subtask. */
+	async function openSubtask(id: string) {
+		if (await persist()) onopen?.(id);
 	}
 
 	async function remove() {
@@ -119,14 +133,10 @@
 				placeholder={t.task.description}
 				rows="3"></textarea>
 			<div class="grid">
-				<label><span>{t.task.dueDate}</span><input type="date" bind:value={dueDate} /></label>
-				<label>
-					<span>{t.task.dueTime}</span><input
-						type="time"
-						bind:value={dueTime}
-						disabled={!dueDate}
-					/>
-				</label>
+				<div class="due-cell">
+					<span>{t.task.dueDate}</span>
+					<DueField bind:date={dueDate} bind:time={dueTime} />
+				</div>
 				<label>
 					<span>{t.task.priority}</span>
 					<select bind:value={priority}>
@@ -194,14 +204,25 @@
 					<ul>
 						{#each subtasks as sub (sub.id)}
 							<li>
-								<label class="sub">
+								<div class="sub">
 									<input
 										type="checkbox"
 										checked={sub.status === 'done'}
+										aria-label="{sub.status === 'done'
+											? t.task.reopen
+											: t.task.complete} « {sub.title} »"
 										onchange={() => store.toggleComplete(sub)}
 									/>
-									<span class:done={sub.status === 'done'}>{sub.title}</span>
-								</label>
+									<button
+										type="button"
+										class="sub-title"
+										class:done={sub.status === 'done'}
+										aria-label="{t.task.edit} « {sub.title} »"
+										onclick={() => openSubtask(sub.id)}
+									>
+										{sub.title}
+									</button>
+								</div>
 							</li>
 						{/each}
 					</ul>
@@ -247,6 +268,13 @@
 		padding: 4px 0;
 	}
 
+	.due-cell {
+		grid-column: span 2;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -273,11 +301,29 @@
 	}
 
 	.sub {
+		display: flex;
 		flex-direction: row;
 		align-items: center;
+		gap: 8px;
 		color: var(--text);
 		font-size: 0.95rem;
 		padding: 4px 0;
+	}
+
+	.sub-title {
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		padding: 2px 4px;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+
+	.sub-title:hover,
+	.sub-title:focus-visible {
+		background: var(--bg-hover);
 	}
 
 	.done {

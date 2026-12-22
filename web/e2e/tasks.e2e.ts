@@ -84,8 +84,14 @@ test('subtasks with progress, and completing the parent completes them', async (
 		await subForm.getByRole('button', { name: 'Ajouter une sous-tâche' }).click();
 		await expect(dialog.getByText(title, { exact: true })).toBeVisible();
 	}
-	await dialog.getByRole('checkbox', { name: 'Pain' }).check();
-	await dialog.getByRole('button', { name: 'Annuler' }).last().click();
+	await dialog.getByRole('checkbox', { name: 'Terminer « Pain »' }).check();
+
+	// A subtask opens from the parent's editor and can be edited.
+	await dialog.getByRole('button', { name: 'Modifier « Fruits »' }).click();
+	await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Fruits');
+	await page.getByRole('dialog').getByLabel('Titre').fill('Fruits de saison');
+	await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 
 	const parent = page.locator('[data-title="Courses"]');
 	await expect(parent.getByTestId('progress').first()).toHaveText('☑ 1/3');
@@ -95,7 +101,7 @@ test('subtasks with progress, and completing the parent completes them', async (
 		await parent
 			.locator('.children [data-testid="task-row"]')
 			.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.title))
-	).toEqual(['Lait', 'Pain', 'Fruits']);
+	).toEqual(['Lait', 'Pain', 'Fruits de saison']);
 
 	await page.screenshot({ path: SCREENSHOT.replace('today.png', 'project.png'), fullPage: true });
 
