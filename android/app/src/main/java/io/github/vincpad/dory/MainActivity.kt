@@ -8,11 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.vincpad.dory.ui.DoryRoot
@@ -51,11 +47,9 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             DoryTheme {
-                // Screens without a Scaffold (login) get the theme background too.
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val openTask by taskToOpen.collectAsStateWithLifecycle()
-                    DoryRoot(openTask = openTask, onTaskOpened = { taskToOpen.value = null })
-                }
+                // DoryTheme draws the mineral background behind every screen.
+                val openTask by taskToOpen.collectAsStateWithLifecycle()
+                DoryRoot(openTask = openTask, onTaskOpened = { taskToOpen.value = null })
             }
         }
     }

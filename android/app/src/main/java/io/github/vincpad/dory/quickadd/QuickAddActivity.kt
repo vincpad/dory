@@ -110,7 +110,7 @@ class QuickAddActivity : ComponentActivity() {
             )
         if (savedInstanceState == null) handle(intent)
         setContent {
-            DoryTheme {
+            DoryTheme(background = false) {
                 VoiceSessionPanel(
                     session = vm.session,
                     listening = listening,

@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,10 +41,13 @@ import io.github.vincpad.dory.R
 import io.github.vincpad.dory.data.local.TaskEntity
 import io.github.vincpad.dory.domain.Progress
 import io.github.vincpad.dory.domain.TaskViews
-import io.github.vincpad.dory.ui.theme.DueGreen
+import io.github.vincpad.dory.ui.theme.DueLater
+import io.github.vincpad.dory.ui.theme.DueToday
+import io.github.vincpad.dory.ui.theme.Mineral
 import io.github.vincpad.dory.ui.theme.Night
 import io.github.vincpad.dory.ui.theme.Overdue
 import io.github.vincpad.dory.ui.theme.P2
+import io.github.vincpad.dory.ui.theme.glass
 import io.github.vincpad.dory.ui.theme.priorityColor
 import java.time.LocalDate
 
@@ -97,8 +99,7 @@ fun TaskRowItem(
         modifier
             .fillMaxWidth()
             .padding(start = if (indent) 40.dp else 12.dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+            .glass(RoundedCornerShape(16.dp), if (selected) MaterialTheme.colorScheme.primaryContainer else Mineral.Glass)
             .clickable(onClick = onOpen)
             .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             .testTag("task:${task.title}"),
@@ -156,7 +157,13 @@ private fun Meta(
                 if (task.dueTime.isNotEmpty()) append(" ${task.dueTime}")
                 if (task.rrule.isNotEmpty()) append(" ↻")
             }
-        parts += label to if (task.status != "done" && date.isBefore(today)) Overdue else DueGreen
+        parts +=
+            label to
+            when {
+                task.status != "done" && date.isBefore(today) -> Overdue
+                date == today -> DueToday
+                else -> DueLater
+            }
     }
     if (task.photos.isNotEmpty()) parts += "📷 ${task.photos.size}" to null
     if (progress != null && progress.total > 0) parts += "☑ ${progress.done}/${progress.total}" to null
@@ -164,7 +171,7 @@ private fun Meta(
     if (parts.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((text, color) in parts) {
-            if (color == DueGreen || color == Overdue) {
+            if (color == DueToday || color == DueLater || color == Overdue) {
                 Icon(Icons.Outlined.CalendarMonth, null, tint = color, modifier = Modifier.size(14.dp).padding(end = 0.dp))
             }
             Text(

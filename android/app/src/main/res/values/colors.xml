@@ -2,5 +2,5 @@
 <resources>
     <color name="icon_background">#FFCC00</color>
     <!-- Same as Night in ui/theme/Theme.kt: no white flash before Compose draws. -->
-    <color name="night">#FF121317</color>
+    <color name="night">#FF081215</color>
 </resources>

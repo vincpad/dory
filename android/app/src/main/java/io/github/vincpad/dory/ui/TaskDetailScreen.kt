@@ -1,6 +1,5 @@
 package io.github.vincpad.dory.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,8 +56,10 @@ import io.github.vincpad.dory.R
 import io.github.vincpad.dory.data.local.TaskEntity
 import io.github.vincpad.dory.domain.Due
 import io.github.vincpad.dory.domain.DueDates
-import io.github.vincpad.dory.ui.theme.DueGreen
+import io.github.vincpad.dory.ui.theme.DueLater
+import io.github.vincpad.dory.ui.theme.DueToday
 import io.github.vincpad.dory.ui.theme.Overdue
+import io.github.vincpad.dory.ui.theme.glass
 import io.github.vincpad.dory.ui.theme.priorityColor
 import java.time.LocalDate
 
@@ -185,7 +186,8 @@ fun TaskDetailScreen(
                         when {
                             date == null -> MaterialTheme.colorScheme.onSurfaceVariant
                             date.isBefore(today) -> Overdue
-                            else -> DueGreen
+                            date == today -> DueToday
+                            else -> DueLater
                         }
                     Icon(Icons.Outlined.CalendarMonth, null, tint = color)
                     Text(
@@ -313,8 +315,7 @@ private fun Card(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .glass()
             .then(modifier),
     ) { content() }
 }
@@ -353,7 +354,14 @@ private fun SubtaskLine(
                     val date = LocalDate.parse(it)
                     Text(
                         DueDates.summary(Due(date, task.dueTime), today),
-                        color = if (date.isBefore(today)) Overdue else DueGreen,
+                        color =
+                            if (date.isBefore(today)) {
+                                Overdue
+                            } else if (date == today) {
+                                DueToday
+                            } else {
+                                DueLater
+                            },
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }

@@ -10,6 +10,8 @@ data class WidgetItem(
     val due: String,
     val overdue: Boolean,
     val priority: Int,
+    /** Due today (shown in green, like the app). */
+    val today: Boolean = false,
 )
 
 data class WidgetModel(
@@ -44,6 +46,7 @@ object WidgetTasks {
                     due = TaskViews.formatDue(date, ctx.today) + if (task.dueTime.isNotEmpty()) " ${task.dueTime}" else "",
                     overdue = date.isBefore(ctx.today),
                     priority = task.priority,
+                    today = date == ctx.today,
                 )
             }
         val title = ctx.spaceNames[ctx.spaceFilter]?.takeIf { ctx.spaceFilter.isNotEmpty() } ?: ALL_SPACES_TITLE

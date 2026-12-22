@@ -26,8 +26,6 @@ import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -35,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -52,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -65,7 +63,12 @@ import io.github.vincpad.dory.domain.Section
 import io.github.vincpad.dory.domain.TaskViews
 import io.github.vincpad.dory.domain.View
 import io.github.vincpad.dory.quickadd.QuickAddActivity
+import io.github.vincpad.dory.ui.theme.DueToday
+import io.github.vincpad.dory.ui.theme.Mineral
+import io.github.vincpad.dory.ui.theme.Overdue
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 
 enum class Tab(
     val label: Int,
@@ -148,17 +151,9 @@ fun HomeScreen(
                 val activity = LocalActivity.current
                 LaunchedEffect(Unit) { activity?.let { vm.push.register(it) } }
                 Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = state.spaceFilter.isEmpty(),
-                        onClick = { vm.setSpaceFilter("") },
-                        label = { Text(stringResource(R.string.all_spaces)) },
-                    )
+                    MineralChip(state.spaceFilter.isEmpty(), stringResource(R.string.all_spaces), { vm.setSpaceFilter("") })
                     for (space in state.spaces) {
-                        FilterChip(
-                            selected = state.spaceFilter == space.id,
-                            onClick = { vm.setSpaceFilter(space.id) },
-                            label = { Text(space.name) },
-                        )
+                        MineralChip(state.spaceFilter == space.id, space.name, { vm.setSpaceFilter(space.id) })
                     }
                 }
             }
@@ -168,7 +163,7 @@ fun HomeScreen(
                 HomeSelectionBar(selection, state, vm) { scope.launch { snackbar.showSnackbar(it) } }
                 return@Scaffold
             }
-            NavigationBar {
+            NavigationBar(containerColor = NavBarGlass) {
                 for (t in Tab.entries) {
                     val icon =
                         when (t) {
@@ -182,6 +177,7 @@ fun HomeScreen(
                         onClick = { tab = t },
                         icon = { Icon(icon, null) },
                         label = { Text(stringResource(t.label)) },
+                        colors = mineralNavColors(today = t == Tab.TODAY),
                     )
                 }
             }
@@ -190,13 +186,13 @@ fun HomeScreen(
             if (selection.active) return@Scaffold
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val context = LocalContext.current
-                SmallFloatingActionButton(
-                    onClick = { context.startActivity(QuickAddActivity.intent(context, QuickAddActivity.MODE_VOICE)) },
-                    modifier = Modifier.testTag("voice-add"),
-                ) { Icon(Icons.Default.Mic, stringResource(R.string.shortcut_voice)) }
-                FloatingActionButton(onClick = { quickAdd = true }, modifier = Modifier.testTag("quick-add")) {
-                    Icon(Icons.Default.Add, stringResource(R.string.quick_add))
-                }
+                MineralSmallFab(
+                    Icons.Default.Mic,
+                    stringResource(R.string.shortcut_voice),
+                    { context.startActivity(QuickAddActivity.intent(context, QuickAddActivity.MODE_VOICE)) },
+                    Modifier.testTag("voice-add"),
+                )
+                MineralFab(Icons.Default.Add, stringResource(R.string.quick_add), { quickAdd = true }, Modifier.testTag("quick-add"))
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -335,6 +331,14 @@ fun TaskSections(
     }
 }
 
+/** « En retard » coral, « Aujourd'hui » (or today's date in À venir) green. */
+private fun sectionColor(key: String): Color =
+    when (key) {
+        "overdue" -> Overdue
+        "today", LocalDate.now(ZoneId.of("Europe/Paris")).toString() -> DueToday
+        else -> Mineral.InkMuted
+    }
+
 private fun LazyListScope.taskSection(
     section: Section,
     view: View,
@@ -348,6 +352,7 @@ private fun LazyListScope.taskSection(
             Text(
                 section.title,
                 style = MaterialTheme.typography.titleSmall,
+                color = sectionColor(section.key),
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
             )
         }
@@ -418,7 +423,7 @@ fun ProjectScreen(
         },
         floatingActionButton = {
             if (!selection.active) {
-                FloatingActionButton(onClick = { quickAdd = true }) { Icon(Icons.Default.Add, stringResource(R.string.quick_add)) }
+                MineralFab(Icons.Default.Add, stringResource(R.string.quick_add), { quickAdd = true })
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },

@@ -4,13 +4,13 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
@@ -25,7 +25,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
@@ -53,16 +52,17 @@ import io.github.vincpad.dory.MainActivity
 import io.github.vincpad.dory.R
 import io.github.vincpad.dory.domain.WidgetModel
 import io.github.vincpad.dory.quickadd.QuickAddActivity
-import io.github.vincpad.dory.ui.theme.DueGreen
-import io.github.vincpad.dory.ui.theme.Night
+import io.github.vincpad.dory.ui.theme.DueLater
+import io.github.vincpad.dory.ui.theme.DueToday
+import io.github.vincpad.dory.ui.theme.Mineral
 import io.github.vincpad.dory.ui.theme.Overdue
-import io.github.vincpad.dory.ui.theme.Sun
 import io.github.vincpad.dory.ui.theme.priorityColor
 
 /**
  * Home screen widget (docs/SPECS.md § Widget Android): next open tasks from
  * the local Room database (works offline), a checkbox to complete them, and
- * the voice and text quick-add buttons. Dark, like the app.
+ * the voice and text quick-add buttons. « Verre minéral », like the app:
+ * translucent panel (res/drawable/widget_glass.xml), green for today.
  */
 class TaskWidget : GlanceAppWidget() {
     companion object {
@@ -110,10 +110,8 @@ class ToggleTaskAction : ActionCallback {
     }
 }
 
-private val Text1 = ColorProvider(Color(0xFFE6E6EA))
-private val Text2 = ColorProvider(Color(0xFFC3C6CF))
-private val Panel = ColorProvider(Night)
-private val ButtonBg = ColorProvider(Color(0xFF2A44C8))
+private val Text1 = ColorProvider(Mineral.Ink)
+private val Text2 = ColorProvider(Mineral.InkMuted)
 
 @Composable
 fun TaskWidgetContent(state: WidgetState) {
@@ -122,9 +120,8 @@ fun TaskWidgetContent(state: WidgetState) {
     Column(
         GlanceModifier
             .fillMaxSize()
-            .background(Panel)
-            .cornerRadius(16.dp)
-            .padding(12.dp),
+            .background(ImageProvider(R.drawable.widget_glass))
+            .padding(14.dp),
     ) {
         when (state) {
             WidgetState.Loading -> Spacer(GlanceModifier.defaultWeight())
@@ -147,7 +144,7 @@ private fun Header(model: WidgetModel) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             model.title,
-            style = TextStyle(color = ColorProvider(Sun), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = Text1, fontSize = 15.sp, fontWeight = FontWeight.Bold),
             modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity<MainActivity>()),
         )
         if (model.todayCount > 0) {
@@ -169,7 +166,7 @@ private fun ColumnScope.SmallContent(model: WidgetModel) {
     ) {
         Text(
             model.todayCount.toString(),
-            style = TextStyle(color = ColorProvider(Sun), fontSize = 32.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = ColorProvider(DueToday), fontSize = 32.sp, fontWeight = FontWeight.Bold),
         )
         Text(context.getString(R.string.widget_today), style = TextStyle(color = Text2, fontSize = 12.sp))
     }
@@ -206,7 +203,20 @@ private fun ColumnScope.ListContent(model: WidgetModel) {
                     Text(
                         item.due,
                         maxLines = 1,
-                        style = TextStyle(color = ColorProvider(if (item.overdue) Overdue else DueGreen), fontSize = 12.sp),
+                        style =
+                            TextStyle(
+                                color =
+                                    ColorProvider(
+                                        if (item.overdue) {
+                                            Overdue
+                                        } else if (item.today) {
+                                            DueToday
+                                        } else {
+                                            DueLater
+                                        },
+                                    ),
+                                fontSize = 12.sp,
+                            ),
                     )
                 }
             }
@@ -241,8 +251,7 @@ private fun WidgetButton(
     Box(
         modifier
             .height(40.dp)
-            .background(ButtonBg)
-            .cornerRadius(20.dp)
+            .background(ImageProvider(R.drawable.widget_button))
             .clickable(action),
         contentAlignment = Alignment.Center,
     ) {

@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -55,6 +54,7 @@ import io.github.vincpad.dory.data.local.TaskEntity
 import io.github.vincpad.dory.photos.LocalPhoto
 import io.github.vincpad.dory.photos.Photos
 import io.github.vincpad.dory.photos.RemotePhoto
+import io.github.vincpad.dory.ui.theme.glass
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -113,8 +113,7 @@ fun TaskPhotosCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .glass()
             .padding(12.dp)
             .testTag("photos-card"),
         verticalArrangement = Arrangement.spacedBy(10.dp),

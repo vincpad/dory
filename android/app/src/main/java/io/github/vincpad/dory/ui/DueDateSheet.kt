@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.vincpad.dory.domain.Due
 import io.github.vincpad.dory.domain.DueDates
-import io.github.vincpad.dory.ui.theme.Sun
+import io.github.vincpad.dory.ui.theme.DueToday
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -94,6 +95,7 @@ fun DueDateSheet(
                         shortcut.label,
                         hint = shortcut.date?.let { DueDates.shortcutHint(it, today) }.orEmpty(),
                         selected = shortcut.date == due.date,
+                        iconTint = DueToday.takeIf { shortcut.date == today },
                     ) { due = DueDates.withDate(due, shortcut.date) }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -162,6 +164,7 @@ private fun OptionRow(
     selected: Boolean = false,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    iconTint: Color? = null,
     onClick: () -> Unit,
 ) {
     val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -176,7 +179,7 @@ private fun OptionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(icon, null, tint = if (enabled) MaterialTheme.colorScheme.primary else color)
+        Icon(icon, null, tint = if (enabled) iconTint ?: MaterialTheme.colorScheme.primary else color)
         Text(label, color = color, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         if (hint.isNotEmpty()) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         trailing?.invoke()
@@ -252,7 +255,7 @@ private fun Day(
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(if (selected) colors.primary else colors.surfaceContainerHigh)
-                .then(if (isToday && !selected) Modifier.border(2.dp, Sun, CircleShape) else Modifier)
+                .then(if (isToday && !selected) Modifier.border(2.dp, DueToday, CircleShape) else Modifier)
                 .clickable { onPick(day) }
                 .testTag("due-day:$day"),
             contentAlignment = Alignment.Center,
