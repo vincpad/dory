@@ -89,6 +89,18 @@ class TaskRepository(
 
     fun observePendingPhotos(taskId: String) = outbox.observePendingPhotos(taskId)
 
+    // --- Trash -------------------------------------------------------------------
+
+    fun observeDeleted() = tasks.observeDeleted()
+
+    /** Back from the trash, with the subtasks deleted with it (and its parent if still deleted). */
+    suspend fun restore(item: io.github.vincpad.dory.domain.TrashItem) {
+        for (t in item.restoreSet) update(t.id) { it.copy(deletedAt = "") }
+    }
+
+    /** Local purge once the server emptied the trash. */
+    suspend fun purgeDeleted() = tasks.purgeDeleted()
+
     // --- Selection (bulk actions) -------------------------------------------------
 
     /** One date (time, repetition) for every selected task; no date clears them. */

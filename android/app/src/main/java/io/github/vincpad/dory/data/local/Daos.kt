@@ -12,6 +12,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deleted_at = ''")
     fun observeAll(): Flow<List<TaskEntity>>
 
+    /** The trash: tasks deleted but not purged yet. */
+    @Query("SELECT * FROM tasks WHERE deleted_at != ''")
+    fun observeDeleted(): Flow<List<TaskEntity>>
+
+    /** After the trash was emptied on the server. */
+    @Query("DELETE FROM tasks WHERE deleted_at != ''")
+    suspend fun purgeDeleted()
+
     @Query("SELECT * FROM tasks WHERE deleted_at = ''")
     suspend fun all(): List<TaskEntity>
 

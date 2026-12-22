@@ -202,6 +202,16 @@ class PocketBase(
             }
         }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
 
+    /** Count and size (records and photos) of the trash. */
+    suspend fun trashStats(): JsonObject =
+        call({
+            http.get(url("/api/trash")) { auth() }
+        }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
+
+    /** Deletes the trash for good on the server. */
+    suspend fun emptyTrash(): JsonObject =
+        call({ http.post(url("/api/trash/empty")) { auth() } }) { json.decodeFromString<JsonObject>(it.bodyAsText()) }
+
     /** Short-lived token to read protected files (task photos). */
     suspend fun fileToken(): String =
         call({ http.post(url("/api/files/token")) { auth() } }) {

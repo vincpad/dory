@@ -82,6 +82,8 @@ fun HomeScreen(
     onOpenTask: (String) -> Unit,
     onOpenProject: (String) -> Unit,
     onLogout: () -> Unit,
+    onOpenDone: () -> Unit = {},
+    onOpenTrash: () -> Unit = {},
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -123,6 +125,14 @@ fun HomeScreen(
                                     selection.active = true
                                 }, modifier = Modifier.testTag("menu-select"))
                             }
+                            DropdownMenuItem(text = { Text(stringResource(R.string.history_done)) }, onClick = {
+                                menu = false
+                                onOpenDone()
+                            }, modifier = Modifier.testTag("menu-done"))
+                            DropdownMenuItem(text = { Text(stringResource(R.string.history_trash)) }, onClick = {
+                                menu = false
+                                onOpenTrash()
+                            }, modifier = Modifier.testTag("menu-trash"))
                             DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) }, onClick = {
                                 menu = false
                                 vm.refresh()

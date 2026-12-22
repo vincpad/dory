@@ -147,4 +147,31 @@
         <item quantity="many">%d tâches sélectionnées</item>
         <item quantity="other">%d tâches sélectionnées</item>
     </plurals>
+    <!-- Completed tasks and trash -->
+    <string name="history_done">Terminées</string>
+    <string name="history_done_empty">Aucune tâche terminée.</string>
+    <string name="history_reopen">Rouvrir</string>
+    <string name="history_trash">Corbeille</string>
+    <string name="history_trash_empty">La corbeille est vide.</string>
+    <string name="history_empty_trash">Vider la corbeille</string>
+    <string name="history_restore">Restaurer</string>
+    <string name="history_deleted_on">Supprimée le %s</string>
+    <string name="history_project_gone">Projet supprimé</string>
+    <string name="history_shared_note">Dans un projet partagé, la corbeille est commune à ses membres.</string>
+    <string name="history_offline">Serveur injoignable : la corbeille ne peut être vidée qu\'en ligne.</string>
+    <plurals name="history_tasks">
+        <item quantity="one">%d tâche</item>
+        <item quantity="many">%d tâches</item>
+        <item quantity="other">%d tâches</item>
+    </plurals>
+    <plurals name="history_with_subtasks">
+        <item quantity="one">avec %d sous-tâche</item>
+        <item quantity="many">avec %d sous-tâches</item>
+        <item quantity="other">avec %d sous-tâches</item>
+    </plurals>
+    <plurals name="history_confirm_empty">
+        <item quantity="one">Supprimer définitivement %1$d tâche (%2$s), photos comprises ? C\'est irréversible.</item>
+        <item quantity="many">Supprimer définitivement %1$d tâches (%2$s), photos comprises ? C\'est irréversible.</item>
+        <item quantity="other">Supprimer définitivement %1$d tâches (%2$s), photos comprises ? C\'est irréversible.</item>
+    </plurals>
 </resources>

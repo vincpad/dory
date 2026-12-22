@@ -59,6 +59,8 @@ fun DoryRoot(
                     HomeScreen(
                         onOpenTask = { nav.navigate("task/$it") },
                         onOpenProject = { nav.navigate("project/$it") },
+                        onOpenDone = { nav.navigate("done") },
+                        onOpenTrash = { nav.navigate("trash") },
                         onLogout = app::logout,
                     )
                 }
@@ -69,6 +71,8 @@ fun DoryRoot(
                         onBack = { nav.popBackStack() },
                     )
                 }
+                composable("done") { DoneScreen(onOpenTask = { nav.navigate("task/$it") }, onBack = { nav.popBackStack() }) }
+                composable("trash") { TrashScreen(onBack = { nav.popBackStack() }) }
                 composable("task/{id}") { TaskDetailScreen(onBack = { nav.popBackStack() }) }
             }
         }
