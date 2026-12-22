@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="800" height="480" fill="#fff"/>
+<g><text x="20" y="27" font-size="19" font-weight="700">Dictée · 3 tâches comprises</text><text x="780" y="27" font-size="18" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ à jour · Wi‑Fi · batterie 82 %</text><rect x="0" y="40" width="800" height="2" fill="#000"/></g>
+<rect x="20" y="56" width="760" height="58" rx="8" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="36" y="80" font-size="16" font-style="italic">« appeler le plombier mardi 9h urgent, acheter du pain demain</text>
+<text x="36" y="102" font-size="16" font-style="italic">et réserver le resto pour samedi soir »</text>
+<g font-size="22">
+  <rect x="12" y="128" width="776" height="62" rx="8" fill="#000"/>
+  <text x="28" y="156" fill="#fff" font-weight="700">Appeler le plombier</text>
+  <text x="28" y="180" fill="#fff" font-size="16">mar. 29 déc. 09:00  ·  Boîte de réception  ·  P1</text>
+  <text x="28" y="222">Acheter du pain</text><text x="28" y="246" font-size="16">mer. 23 déc.  ·  Boîte de réception</text>
+  <text x="28" y="288">Réserver le resto</text><text x="28" y="312" font-size="16">sam. 26 déc. 19:00  ·  Boîte de réception</text>
+</g>
+<rect x="20" y="340" width="760" height="2"/>
+<rect x="20" y="360" width="372" height="64" rx="10" fill="#000"/><text x="206" y="400" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">● Tout enregistrer</text>
+<rect x="408" y="360" width="372" height="64" rx="10" fill="none" stroke="#000" stroke-width="3"/><text x="594" y="400" font-size="22" text-anchor="middle">BOOT  Annuler</text>
+<g><rect x="0" y="444" width="800" height="2" fill="#000"/><text x="20" y="469" font-size="16">▲▼ Choisir · ● long : retirer cette tâche · BOOT maintenu : redicter</text></g>
+</svg>

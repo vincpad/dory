@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="800" height="480" fill="#fff"/>
+<g><text x="20" y="27" font-size="19" font-weight="700">Dory</text><text x="780" y="27" font-size="18" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ à jour · Wi‑Fi · batterie 82 %</text><rect x="0" y="40" width="800" height="2" fill="#000"/></g>
+<g font-size="24">
+  <rect x="12" y="58" width="300" height="84" rx="10" fill="#000"/>
+  <rect x="32" y="78" width="40" height="40" rx="6" fill="none" stroke="#fff" stroke-width="4"/><path d="M41 98 l8 9 l16 -20" fill="none" stroke="#fff" stroke-width="5"/>
+  <text x="90" y="96" fill="#fff" font-weight="700">Tâches</text><text x="90" y="124" fill="#fff" font-size="17">6 aujourd'hui</text>
+
+  <path d="M32 168 h18 q6 0 6 6 v34 q0 -6 -6 -6 h-18 z M56 174 q0 -6 6 -6 h18 v40 h-18 q-6 0 -6 6 z" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="90" y="186">Liseuse</text><text x="90" y="212" font-size="17" fill="#000">Bientôt</text>
+
+  <path d="M32 280 q8 -24 16 0 t16 0 t16 0" fill="none" stroke="#000" stroke-width="4"/><path d="M32 268 v24 M80 268 v24" stroke="#000" stroke-width="3"/>
+  <text x="90" y="274">Sons</text><text x="90" y="300" font-size="17">Bientôt</text>
+
+  <circle cx="52" cy="366" r="15" fill="none" stroke="#000" stroke-width="4"/><circle cx="52" cy="366" r="5"/>
+  <path d="M52 344 v6 M52 382 v6 M30 366 h6 M68 366 h6 M37 351 l4 4 M63 377 l4 4 M37 381 l4 -4 M63 355 l4 -4" stroke="#000" stroke-width="4"/>
+  <text x="90" y="374">Réglages</text>
+</g>
+<rect x="326" y="58" width="2" height="372" fill="#000"/>
+<g>
+  <text x="352" y="92" font-size="26" font-weight="700">Aujourd'hui</text>
+  <text x="352" y="120" font-size="18">Mardi 22 décembre · 3 en retard</text>
+  <g font-size="21">
+ ·  <rect x="352" y="146" width="20" height="20" fill="none" stroke="#000" stroke-width="2.5"/><text x="386" y="163">Passer la serpillière</text>
+ ·  <rect x="352" y="186" width="20" height="20" fill="none" stroke="#000" stroke-width="2.5"/><text x="386" y="203">Appeler mes parents</text>
+ ·  <rect x="352" y="226" width="20" height="20" fill="none" stroke="#000" stroke-width="2.5"/><text x="386" y="243">Vider la machine à laver</text>
+ ·  <text x="386" y="283" font-size="18">+ 3 autres</text>
+  </g>
+  <rect x="352" y="330" width="410" height="80" rx="10" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="372" y="362" font-size="18" font-weight="700">Maintenir BOOT pour dicter</text>
+  <text x="372" y="390" font-size="17">« appeler le plombier mardi 9h »</text>
+</g>
+<g><rect x="0" y="444" width="800" height="2" fill="#000"/><text x="20" y="469" font-size="16">▲▼ Choisir · ● Ouvrir · BOOT maintenu : dicter · PWR : veille</text></g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" font-family="Inter, Helvetica, Arial, sans-serif"><rect width="800" height="480" fill="#fff"/>
+<g><text x="20" y="27" font-size="19" font-weight="700">Tâches</text><text x="780" y="27" font-size="18" text-anchor="end"><tspan font-weight="700">14:32</tspan> · ⟳ à jour · Wi‑Fi · batterie 82 %</text><rect x="0" y="40" width="800" height="2" fill="#000"/></g>
+<g font-size="20">
+  <text x="20" y="74" font-weight="700">Aujourd'hui</text><rect x="20" y="82" width="112" height="3"/>
+  <text x="160" y="74">À venir</text><text x="262" y="74">Projets</text>
+  <text x="780" y="74" text-anchor="end" font-size="17">Tous · Pro · Perso</text>
+</g>
+<text x="20" y="114" font-size="15" font-weight="700" letter-spacing="1.5">EN RETARD · 3</text>
+<g font-size="22">
+  <rect x="12" y="124" width="776" height="58" rx="8" fill="#000"/>
+  <rect x="28" y="140" width="24" height="24" fill="none" stroke="#fff" stroke-width="3"/>
+  <text x="68" y="150" fill="#fff" font-weight="700">Passer la serpillière</text>
+  <text x="68" y="173" fill="#fff" font-size="16">! sam. 19 déc.  ·  Maison</text>
+
+  <rect x="28" y="198" width="24" height="24" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="68" y="208">Appeler mes parents</text><text x="68" y="231" font-size="16">! dim. 20 déc. 14:00  ·  Boîte de réception</text>
+  <rect x="28" y="256" width="24" height="24" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="68" y="266">Finir la fontaine</text><text x="68" y="289" font-size="16">! Hier 15:21  ·  Maison</text>
+</g>
+<text x="20" y="330" font-size="15" font-weight="700" letter-spacing="1.5">AUJOURD'HUI · 3</text>
+<g font-size="22">
+  <rect x="28" y="344" width="24" height="24" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="68" y="354">Vider la machine à laver</text><text x="68" y="377" font-size="16">09:00  ·  Maison</text>
+  <rect x="28" y="400" width="24" height="24" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="68" y="418">Choisir les photos du pêle-mêle</text><text x="780" y="418" font-size="16" text-anchor="end">▼ 1 de plus</text>
+</g>
+<g><rect x="0" y="444" width="800" height="2" fill="#000"/><text x="20" y="469" font-size="16">▲▼ Choisir · ● Terminer · ● long : actions · BOOT : retour · BOOT maintenu : dicter</text></g>
+</svg>
