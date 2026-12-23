@@ -202,6 +202,7 @@ extern "C" void app_main() {
     buttons::setSwapUpDown(platform.flipped());
     net::start();
     platform.loadCache();
+    platform.startWorker();
     sdcard::mount();
     platform.scanSounds();
 
@@ -248,8 +249,11 @@ extern "C" void app_main() {
         if (net::online() && (!firstSync || nowMs() - lastSync > kSyncEveryMs)) {
             firstSync = true;
             lastSync = nowMs();
-            if (platform.sync()) shell.dataChanged();
+            // In the background: the screens keep answering meanwhile.
+            bool weatherDue = platform.weatherAtMs == 0 || nowMs() - platform.weatherAtMs > kWeatherEveryMs;
+            platform.requestSync(weatherDue);
         }
+        if (platform.applyPending()) shell.dataChanged();
         dory::Refresh r = ambient ? dory::Refresh::None : shell.takeRefresh();
         if (r != dory::Refresh::None) {
             uint32_t t0 = nowMs();
@@ -267,7 +271,10 @@ extern "C" void app_main() {
 
         // PWR: the ambient screen with the weather, then sleep (awake while a
         // sound plays: light sleep would stop it).
-        if (pmic::takeShortPress()) powerSleep = true;
+        // In USB drive mode, light sleep would cut the USB link: PWR is ignored.
+        dory::UsbDisk usb = platform.usbDiskState();
+        bool usbDrive = usb == dory::UsbDisk::Waiting || usb == dory::UsbDisk::Connected;
+        if (pmic::takeShortPress() && !usbDrive) powerSleep = true;
         if (showAmbient) powerSleep = true;
         if (powerSleep) {
             powerSleep = false;

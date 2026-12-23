@@ -8,6 +8,8 @@
 #include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_timer.h"
 #include "net.h"
 #include "ota.h"
@@ -37,25 +39,14 @@ void Platform::loadCache() {
 }
 
 bool Platform::refreshWeather() {
-    std::string lat = settings::get(settings::kMeteoLat), lon = settings::get(settings::kMeteoLon);
-    if (lat.empty() || lon.empty()) {
-        status.weather = {};
-        return false;
-    }
-    status.weather.place = settings::get(settings::kMeteoPlace);
-    net::Response r = net::get("https://api.open-meteo.com" + dory::weatherPath(lat, lon));
-    if (r.status != 200 || !dory::parseWeather(r.body, status.weather)) {
-        ESP_LOGW(TAG, "weather: HTTP %d", r.status);
-        return false;
-    }
-    settings::set(settings::kMeteoCache, r.body);
-    weatherAtMs = static_cast<uint32_t>(esp_timer_get_time() / 1000);
-    return true;
+    Fetched f = fetch(false, true);
+    return apply(f);
 }
 
 bool Platform::act(const char* method, const std::string& path, const std::string& body) {
     net::Response r = net::request(method, path, body);
     if (r.status == 0) {
+        std::lock_guard<std::mutex> l(mu_);
         queue_.push_back({method, path, body});
         ESP_LOGI(TAG, "offline: queued %s %s", method, path.c_str());
         return true;
@@ -65,38 +56,143 @@ bool Platform::act(const char* method, const std::string& path, const std::strin
 }
 
 bool Platform::flushQueue() {
-    while (!queue_.empty()) {
-        const Action& a = queue_.front();
+    for (;;) {
+        Action a;
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            if (queue_.empty()) return true;
+            a = queue_.front();
+        }
         net::Response r = net::request(a.method.c_str(), a.path, a.body);
         if (r.status == 0) return false;
         if (r.status >= 400 && r.status != 404) ESP_LOGW(TAG, "queued %s %s: HTTP %d", a.method.c_str(), a.path.c_str(), r.status);
-        queue_.erase(queue_.begin());
+        std::lock_guard<std::mutex> l(mu_);
+        if (!queue_.empty()) queue_.erase(queue_.begin());
     }
-    return true;
+}
+
+// Network only (any task): the answers, applied later by apply().
+Platform::Fetched Platform::fetch(bool today, bool weather) {
+    Fetched f;
+    if (today && paired() && net::online()) {
+        flushQueue();
+        std::string path = "/api/display/today?tz=Europe%2FParis";
+        std::string sp = space();
+        if (!sp.empty()) path += "&space=" + sp;
+        std::string etag;
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            etag = etag_;
+        }
+        net::Response r = net::request("GET", path, "", "application/json", true, etag);
+        f.today = r.status != 0;
+        f.status = r.status;
+        f.body = std::move(r.body);
+        f.etag = std::move(r.etag);
+    }
+    std::string lat = settings::get(settings::kMeteoLat), lon = settings::get(settings::kMeteoLon);
+    if (weather && net::online() && !lat.empty() && !lon.empty()) {
+        net::Response r = net::get("https://api.open-meteo.com" + dory::weatherPath(lat, lon));
+        if (r.status == 200) {
+            f.weather = true;
+            f.weatherBody = std::move(r.body);
+        } else {
+            ESP_LOGW(TAG, "weather: HTTP %d", r.status);
+        }
+    }
+    return f;
+}
+
+// Main loop only: the screens' data. True if something shown changed.
+bool Platform::apply(Fetched& f) {
+    bool changed = false;
+    status.online = net::online();
+    if (f.today) {
+        if (f.status == 401) {
+            ESP_LOGW(TAG, "display token refused: unpaired");
+            unpair();
+            changed = true;
+        } else if (f.status == 304) {
+            status.syncedAt = net::timeHHMM();
+        } else if (f.status == 200 && dory::parseToday(f.body, data)) {
+            {
+                std::lock_guard<std::mutex> l(mu_);
+                etag_ = f.etag;
+            }
+            settings::set(settings::kTodayCache, f.body);
+            status.syncedAt = net::timeHHMM();
+            changed = true;
+        }
+    }
+    if (settings::get(settings::kMeteoLat).empty()) {
+        status.weather = {};
+    } else if (f.weather) {
+        status.weather.place = settings::get(settings::kMeteoPlace);
+        if (dory::parseWeather(f.weatherBody, status.weather)) {
+            settings::set(settings::kMeteoCache, f.weatherBody);
+            weatherAtMs = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 bool Platform::sync() {
-    status.online = net::online();
-    if (!paired() || !net::online()) return false;
-    flushQueue();
-    std::string path = "/api/display/today?tz=Europe%2FParis";
-    std::string sp = space();
-    if (!sp.empty()) path += "&space=" + sp;
-    net::Response r = net::request("GET", path, "", "application/json", true, etag_);
-    if (r.status == 401) {
-        ESP_LOGW(TAG, "display token refused: unpaired");
-        unpair();
-        return true;
+    Fetched f = fetch(true, false);
+    return apply(f);
+}
+
+void Platform::workerTask(void* arg) {
+    auto* self = static_cast<Platform*>(arg);
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        bool weather;
+        {
+            std::lock_guard<std::mutex> l(self->mu_);
+            weather = self->wantWeather_;
+            self->wantWeather_ = false;
+        }
+        Fetched f = self->fetch(true, weather);
+        std::lock_guard<std::mutex> l(self->mu_);
+        // Keep an unapplied answer unless this one has the same part.
+        if (f.today) {
+            self->pending_.today = true;
+            self->pending_.status = f.status;
+            self->pending_.body = std::move(f.body);
+            self->pending_.etag = std::move(f.etag);
+        }
+        if (f.weather) {
+            self->pending_.weather = true;
+            self->pending_.weatherBody = std::move(f.weatherBody);
+        }
     }
-    if (r.status == 304) {
-        status.syncedAt = net::timeHHMM();
-        return false;
+}
+
+void Platform::startWorker() {
+    TaskHandle_t h = nullptr;
+    // TLS (the weather) needs a large stack.
+    xTaskCreate(workerTask, "sync", 10240, this, 3, &h);
+    worker_ = h;
+}
+
+void Platform::requestSync(bool weather) {
+    if (!worker_) return;
+    {
+        std::lock_guard<std::mutex> l(mu_);
+        wantWeather_ = wantWeather_ || weather;
     }
-    if (r.status != 200 || !dory::parseToday(r.body, data)) return false;
-    etag_ = r.etag;
-    settings::set(settings::kTodayCache, r.body);
-    status.syncedAt = net::timeHHMM();
-    return true;
+    xTaskNotifyGive(static_cast<TaskHandle_t>(worker_));
+}
+
+bool Platform::applyPending() {
+    Fetched f;
+    {
+        std::lock_guard<std::mutex> l(mu_);
+        if (!pending_.today && !pending_.weather) return false;
+        f = std::move(pending_);
+        pending_ = {};
+    }
+    return apply(f);
 }
 
 bool Platform::completeTask(const dory::Task& t) {

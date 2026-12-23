@@ -1,6 +1,7 @@
 // The device's implementation of dory::Services: Dory server calls (queued
 // when offline), sync of the task list, pairing, settings. Audio: audio.h.
 #pragma once
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -14,7 +15,14 @@ public:
 
     void loadCache();
     // Replays queued actions, then fetches the list (ETag). True if it changed.
+    // Blocks: for the sleep cycle and the console.
     bool sync();
+    // The same in a background task, so the screens keep answering while the
+    // network is slow: requestSync wakes it, applyPending (main loop) takes
+    // its results. True if the data or the weather changed.
+    void startWorker();
+    void requestSync(bool weather);
+    bool applyPending();
     bool flushQueue();
     // Weather from Open-Meteo for the saved place (none: no weather). True if fetched.
     bool refreshWeather();
@@ -61,6 +69,18 @@ private:
     };
     // Sends now, or queues when there is no connection. True unless refused.
     bool act(const char* method, const std::string& path, const std::string& body);
+    struct Fetched {
+        bool today = false, weather = false;
+        int status = 0;
+        std::string body, etag, weatherBody;
+    };
+    Fetched fetch(bool today, bool weather);
+    bool apply(Fetched& f);
+    static void workerTask(void* self);
+    std::mutex mu_;  // queue_, etag_, pending_ (worker and main loop)
+    Fetched pending_;
+    bool wantWeather_ = false;
+    void* worker_ = nullptr;
     std::vector<Action> queue_;
     std::string etag_, pairingId_, pairingSecret_;
     int resumeSound_ = -1;  // sound paused by a dictation
