@@ -49,9 +49,12 @@ rafraîchir tâches et météo, ou à l'appui d'un bouton. Si un son joue, elle 
 
 ## Dictée
 
-BOOT maintenu enregistre (2 min au plus). À chaque pause (environ 0,8 s de silence), le passage terminé part
-au serveur pendant que l'écoute continue, et ses tâches s'affichent sous le micro. Relâcher BOOT envoie la fin,
-puis l'écran de validation reprend toutes les tâches. La console affiche `passage N ends at … ms (noise … dB)`
+Un appui de 0,4 s sur BOOT lance l'enregistrement (2 min au plus), sans avoir à rester appuyé ; un appui
+court sur BOOT ou ● le termine, ● long l'annule (garder BOOT enfoncé plus de 2 s puis le relâcher termine
+aussi). À chaque pause (environ 0,8 s de silence), le passage terminé part au serveur pendant que l'écoute
+continue, et ses tâches s'affichent sous le micro. L'écran de validation reprend ensuite toutes les tâches ;
+un passage que le serveur n'a pas pu analyser y apparaît en dernière ligne, et ● le renvoie (l'audio reste
+sur la carte jusqu'à la dictée suivante). La console affiche `passage N ends at … ms (noise … dB)`
 à chaque coupure, ce qui aide à régler le seuil (`core/segmenter.h`).
 
 ## Mise à jour par Wi-Fi (OTA)

@@ -16,6 +16,7 @@ constexpr int kTop = 44;       // below the status bar
 constexpr int kBottom = 734;   // footer line
 constexpr uint32_t kUndoMs = 5000;
 constexpr uint32_t kMaxRecordMs = 120000;
+constexpr uint32_t kPushToTalkMs = 2000;  // BOOT released after this: send
 constexpr Color B = Color::Black;
 constexpr Color Wh = Color::White;
 
@@ -192,6 +193,8 @@ private:
 
 // --- Dictation --------------------------------------------------------------
 
+std::unique_ptr<View> retryingView(VoiceResult kept, size_t shown);
+
 class ValidationView : public View {
 public:
     explicit ValidationView(VoiceResult r, int lost = 0) : result_(std::move(r)), lost_(lost) {}
@@ -202,19 +205,29 @@ public:
                         s.status());
         c.dashedRect(14, 58, 452, 96, 2, 5, 4, B);
         std::string heard = result_.transcript.empty() ? "(rien entendu)" : "« " + result_.transcript + " »";
-        if (lost_ > 0) heard += " (" + plural(lost_, "passage non analysé", "passages non analysés") + ")";
         int y = 84;
         for (auto& l : Canvas::wrap(heard, i16, 420, 3)) {
             c.text(30, y, l, i16, B);
             y += 24;
         }
         const std::string& today = s.data().date;
+        // Rows: the tasks, then « renvoyer » when passages were lost; the
+        // list scrolls to keep the selection on screen (5 rows).
+        constexpr int kRows = 5;
+        int rows = n + (lost_ > 0 ? 1 : 0);
+        int first = std::clamp(selected_ - (kRows - 1), 0, std::max(0, rows - kRows));
         int top = 170;
-        for (int i = 0; i < n && top + 66 <= 548; i++, top += 70) {
-            const Draft& d = result_.drafts[i];
+        for (int i = first; i < rows && i < first + kRows; i++, top += 70) {
             bool sel = i == selected_;
             if (sel) c.fillRoundRect(8, top, 464, 66, 8, B);
             Color fg = sel ? Wh : B;
+            if (i == n) {  // lost passages
+                c.text(24, top + 29, "⟳ " + plural(lost_, "passage non analysé", "passages non analysés"),
+                       sel ? b22 : r22, fg);
+                c.text(24, top + 54, "● pour le renvoyer au serveur", r16, fg);
+                continue;
+            }
+            const Draft& d = result_.drafts[i];
             c.text(24, top + 29, Canvas::ellipsize(d.title, sel ? b22 : r22, 430), sel ? b22 : r22, fg);
             std::string m;
             auto add = [&](const std::string& part) {
@@ -227,27 +240,40 @@ public:
             if (d.priority < 4) add("P" + std::to_string(d.priority));
             c.text(24, top + 54, Canvas::ellipsize(m, r16, 430), r16, fg);
         }
-        if (n > 0) {
+        bool onRetry = selected_ == n && lost_ > 0;
+        if (n > 0 || onRetry) {
             c.fillRoundRect(14, 560, 452, 64, 10, B);
-            c.textCenter(240, 600, "● Tout enregistrer", b22, Wh);
+            c.textCenter(240, 600, onRetry ? "● Renvoyer" : "● Tout enregistrer", b22, Wh);
         }
         c.roundRect(14, 638, 452, 64, 10, 3, B);
         c.textCenter(240, 678, n > 0 ? "BOOT : annuler" : "BOOT : fermer", r22, B);
-        draw::footer(c, n > 0 ? "▲▼ Choisir · ● long : retirer cette tâche" : "", "BOOT maintenu : redicter");
+        draw::footer(c, n > 0 ? "▲▼ Choisir · ● long : retirer cette tâche" : (rows > 0 ? "▲▼ Choisir" : ""),
+                     "BOOT maintenu : redicter");
     }
 
     void handle(Event e, Shell& s) override {
         int n = static_cast<int>(result_.drafts.size());
-        if (e.key == Key::Up && n > 0 && e.press != Press::Long) {
-            selected_ = (selected_ + n - 1) % n;
+        int rows = n + (lost_ > 0 ? 1 : 0);
+        bool onRetry = selected_ == n && lost_ > 0;
+        if (e.key == Key::Up && rows > 0 && e.press != Press::Long) {
+            selected_ = (selected_ + rows - 1) % rows;
             s.markPartial();
-        } else if (e.key == Key::Down && n > 0 && e.press != Press::Long) {
-            selected_ = (selected_ + 1) % n;
+        } else if (e.key == Key::Down && rows > 0 && e.press != Press::Long) {
+            selected_ = (selected_ + 1) % rows;
             s.markPartial();
-        } else if (e.key == Key::Ok && e.press == Press::Long && n > 0) {
+        } else if (e.key == Key::Ok && e.press == Press::Long && selected_ < n) {
             result_.drafts.erase(result_.drafts.begin() + selected_);
-            selected_ = std::min(selected_, std::max(0, n - 2));
+            selected_ = std::min(selected_, std::max(0, rows - 2));
             s.markPartial();
+        } else if (e.key == Key::Ok && e.press == Press::Short && onRetry) {
+            size_t shown = s.services().dictation().result.drafts.size();
+            if (s.services().retryDictation()) {
+                s.replace(retryingView(result_, shown));
+            } else {  // nothing kept any more
+                lost_ = 0;
+                selected_ = 0;
+                s.markPartial();
+            }
         } else if (e.key == Key::Ok && e.press == Press::Short && n > 0) {
             bool ok = s.services().createTasks(result_.drafts, result_.transcript);
             s.pop();
@@ -295,9 +321,13 @@ private:
     std::string reason_;
 };
 
-// After BOOT is released: waits for the last passages, then the validation.
+// After the recording: waits for the last passages, then the validation.
+// A retry from the validation keeps its tasks (kept) and adds the new ones
+// (the dictation's tasks past the shown first).
 class AnalyzingView : public View {
 public:
+    AnalyzingView() = default;
+    AnalyzingView(VoiceResult kept, size_t shown) : kept_(std::move(kept)), shown_(shown), retry_(true) {}
     void render(Canvas& c, Shell& s) override {
         draw::statusBar(c, "Dictée", s.status());
         icons::micDisc(c, 240, 270, 90);
@@ -315,7 +345,13 @@ public:
         Dictation d = s.services().dictation();
         if (!d.done) return;
         VoiceResult r = finalResult(d);
-        if (r.status == "ok") {
+        if (retry_) {
+            VoiceResult merged = std::move(kept_);
+            for (size_t i = shown_; i < d.result.drafts.size(); i++) merged.drafts.push_back(d.result.drafts[i]);
+            merged.transcript = d.result.transcript;
+            merged.status = "ok";
+            s.replace(std::make_unique<ValidationView>(std::move(merged), d.lost));
+        } else if (r.status == "ok") {
             s.replace(std::make_unique<ValidationView>(std::move(r), d.lost));
         } else {
             s.replace(std::make_unique<DictationFailedView>(r.status.empty()   ? "Pas de connexion au serveur Dory."
@@ -326,7 +362,16 @@ public:
 
     bool keepAwake() const override { return true; }
     bool dictation() const override { return true; }
+
+private:
+    VoiceResult kept_;
+    size_t shown_ = 0;
+    bool retry_ = false;
 };
+
+std::unique_ptr<View> retryingView(VoiceResult kept, size_t shown) {
+    return std::make_unique<AnalyzingView>(std::move(kept), shown);
+}
 
 void DictationFailedView::handle(Event e, Shell& s) {
     if (e.key == Key::Ok && e.press == Press::Short) {
@@ -337,8 +382,10 @@ void DictationFailedView::handle(Event e, Shell& s) {
     }
 }
 
-// BOOT held: records, and lists the tasks of each finished passage (sent at
-// every pause) while the user keeps talking.
+// Started by BOOT held (0.4 s), then records without holding: a press on BOOT
+// or ● ends it (or releasing BOOT after holding it 2 s, push-to-talk), ● long
+// cancels. Lists the tasks of each finished passage (sent at every pause)
+// while the user keeps talking.
 class ListeningView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
@@ -379,14 +426,17 @@ public:
             if (d.pending > 0) c.text(24, y, "⟳ analyse en cours…", i16, B);
             else if (d.lost > 0) c.text(24, y, plural(d.lost, "passage non analysé", "passages non analysés"), i16, B);
         }
-        draw::footer(c, "Relâcher BOOT : terminer", "● pendant l'écoute : annuler");
+        draw::footer(c, "BOOT ou ● : terminer", "● long : annuler");
     }
 
     void handle(Event e, Shell& s) override {
-        if (e.key == Key::Back && e.press == Press::HoldEnd) finish(s);
-        else if (e.key == Key::Ok && e.press == Press::Short) {
+        if (e.key == Key::Ok && e.press == Press::Long) {
             s.services().cancelRecording();
             s.pop();
+        } else if ((e.key == Key::Ok || e.key == Key::Back) && e.press == Press::Short) {
+            finish(s);
+        } else if (e.key == Key::Back && e.press == Press::HoldEnd && s.services().recordingMs() >= kPushToTalkMs) {
+            finish(s);  // held all along: released to send
         }
     }
 

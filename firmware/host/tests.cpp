@@ -239,6 +239,43 @@ static void testDictation() {
     part.press(Key::Ok);
     CHECK_EQ(part.fake.calls.back(), std::string("create 2"));
 
+    // A lost passage can be sent again from the validation: its tasks are
+    // added to the ones kept (« Acheter du pain » removed before).
+    Rig redo;
+    redo.press(Key::Back, Press::HoldStart);
+    redo.fake.passage(VoiceResult{});
+    redo.fake.voice = rest;
+    redo.press(Key::Back, Press::HoldEnd);
+    redo.press(Key::Ok, Press::Long);  // drop « Acheter du pain »
+    redo.press(Key::Down);             // the « renvoyer » row
+    redo.fake.voice = first;
+    redo.press(Key::Ok);
+    CHECK_EQ(redo.fake.calls.back(), std::string("retry"));
+    redo.press(Key::Ok);  // Réserver le resto + Appeler le plombier
+    CHECK_EQ(redo.fake.calls.back(), std::string("create 2"));
+
+    // One press starts, the next ends (BOOT released at once: still listening).
+    Rig tap;
+    tap.fake.recMs = 400;
+    tap.fake.voice = sampleVoice();
+    tap.press(Key::Back, Press::HoldStart);
+    tap.press(Key::Back, Press::HoldEnd);
+    CHECK_EQ(tap.fake.calls.back(), std::string("record"));
+    CHECK(tap.shell.keepAwake());
+    tap.fake.recMs = 9000;
+    tap.press(Key::Ok);
+    CHECK_EQ(tap.fake.calls.back(), std::string("stop"));
+    tap.press(Key::Ok);
+    CHECK_EQ(tap.fake.calls.back(), std::string("create 3"));
+    // ● long cancels.
+    Rig quit;
+    quit.fake.recMs = 400;
+    quit.press(Key::Back, Press::HoldStart);
+    quit.press(Key::Back, Press::HoldEnd);
+    quit.press(Key::Ok, Press::Long);
+    CHECK_EQ(quit.fake.calls.back(), std::string("cancel"));
+    CHECK(!quit.shell.keepAwake());
+
     // Offline: nothing analyzed; ● sends the kept audio again.
     Rig off;
     off.fake.voice = VoiceResult{};

@@ -77,6 +77,13 @@ int main(int argc, char** argv) {
     press(Key::Back, Press::HoldStart);
     press(Key::Back, Press::HoldEnd);
     ok &= shot("05c-dictee-non-analysee");
+    press(Key::Back);  // abandon
+    press(Key::Back, Press::HoldStart);
+    fake.passage(VoiceResult{});  // a passage lost
+    fake.voice = sampleVoice();
+    press(Key::Back, Press::HoldEnd);
+    press(Key::Up);  // the « renvoyer » row (last)
+    ok &= shot("05d-validation-passage-perdu");
     press(Key::Back);
     press(Key::Back);  // home
     press(Key::Down);
