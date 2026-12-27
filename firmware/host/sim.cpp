@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     static uint8_t frame[Canvas::kBytes];
     FakeServices fake;
     TodayData data = sampleData();
-    Status status{"14:32", "14:30", true, 82, false, 0, {}};
+    Status status{"14:32", "14:30", true, 82, false, {}};
     Shell shell(fake, data, status);
     Canvas canvas(frame, false);
     uint32_t now = 1000;
@@ -68,6 +68,15 @@ int main(int argc, char** argv) {
     }
     press(Key::Back, Press::HoldEnd);  // the last passage, then the validation
     ok &= shot("05-validation");
+    status.charging = true;  // the longest status bar
+    shell.markFull();
+    ok &= shot("05b-validation-en-charge");
+    status.charging = false;
+    press(Key::Back);
+    fake.voice = VoiceResult{};  // offline
+    press(Key::Back, Press::HoldStart);
+    press(Key::Back, Press::HoldEnd);
+    ok &= shot("05c-dictee-non-analysee");
     press(Key::Back);
     press(Key::Back);  // home
     press(Key::Down);

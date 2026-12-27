@@ -249,6 +249,8 @@ bool Platform::startRecording() {
     {
         std::lock_guard<std::mutex> l(voiceMu_);
         dict_ = {};
+        lost_.clear();
+        retry_.clear();
         dictGen_++;
         ok = audio::start();
         dictActive_ = ok;
@@ -271,6 +273,8 @@ void Platform::cancelRecording() {
         std::lock_guard<std::mutex> l(voiceMu_);
         dictGen_++;  // answers still on their way are dropped
         dictActive_ = false;
+        lost_.clear();
+        retry_.clear();
     }
     audio::cancel();
     resumeSound();
@@ -279,6 +283,21 @@ void Platform::cancelRecording() {
 dory::Dictation Platform::dictation() {
     std::lock_guard<std::mutex> l(voiceMu_);
     return dict_;
+}
+
+bool Platform::retryDictation() {
+    {
+        std::lock_guard<std::mutex> l(voiceMu_);
+        if (lost_.empty() || dictActive_ || !voice_) return false;
+        retry_.swap(lost_);
+        dict_.lost = 0;
+        dict_.done = false;
+        dict_.offline = false;
+        dict_.failure.clear();
+        dictActive_ = true;
+    }
+    xTaskNotifyGive(static_cast<TaskHandle_t>(voice_));
+    return true;
 }
 
 // Takes the passages as the recording cuts them (and the rest once stopped)
@@ -295,7 +314,14 @@ void Platform::voiceTask(void* arg) {
                 std::lock_guard<std::mutex> l(self->voiceMu_);
                 if (!self->dictActive_) break;
                 gen = self->dictGen_;
-                got = audio::nextPassage(from, to);
+                if (!self->retry_.empty()) {
+                    from = self->retry_.front().from;
+                    to = self->retry_.front().to;
+                    self->retry_.erase(self->retry_.begin());
+                    got = true;
+                } else {
+                    got = audio::nextPassage(from, to);
+                }
                 if (got) self->dict_.pending++;
                 else if (audio::passagesDone()) {
                     self->dict_.done = true;
@@ -340,7 +366,9 @@ void Platform::sendPassage(size_t from, size_t to, uint32_t gen) {
         out.error = "unavailable";
     }
     std::lock_guard<std::mutex> l(voiceMu_);
-    if (gen == dictGen_) dory::addPassage(dict_, out);
+    if (gen != dictGen_) return;
+    dory::addPassage(dict_, out);
+    if (out.status != "ok") lost_.push_back({from, to});
 }
 
 void Platform::resumeSound() {

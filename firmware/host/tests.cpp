@@ -238,14 +238,17 @@ static void testDictation() {
     part.press(Key::Back, Press::HoldEnd);
     part.press(Key::Ok);
     CHECK_EQ(part.fake.calls.back(), std::string("create 2"));
-    CHECK_EQ(part.status.pendingVoice, 0);
 
-    // Offline: the recording is kept.
+    // Offline: nothing analyzed; ● sends the kept audio again.
     Rig off;
     off.fake.voice = VoiceResult{};
     off.press(Key::Back, Press::HoldStart);
     off.press(Key::Back, Press::HoldEnd);
-    CHECK_EQ(off.status.pendingVoice, 1);
+    off.fake.voice = sampleVoice();  // back online
+    off.press(Key::Ok);
+    CHECK_EQ(off.fake.calls.back(), std::string("retry"));
+    off.press(Key::Ok);  // the validation: save the three
+    CHECK_EQ(off.fake.calls.back(), std::string("create 3"));
 
     // Re-dictating from the validation screen replaces it.
     Rig again;

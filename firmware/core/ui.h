@@ -33,7 +33,6 @@ struct Status {
     bool online = false;
     int battery = -1;  // %, -1 unknown
     bool charging = false;  // on USB power, not full
-    int pendingVoice = 0;
     Weather weather;  // ambient screen
 };
 
@@ -73,6 +72,9 @@ public:
     // Continuous dictation: each passage (cut at a pause) is sent while the
     // recording goes on; stopRecording sends the rest. The answers so far.
     virtual Dictation dictation() = 0;
+    // Sends again the passages of the last dictation that failed (kept until
+    // the next recording); false if there are none.
+    virtual bool retryDictation() = 0;
     virtual bool createTasks(const std::vector<Draft>& drafts, const std::string& transcript) = 0;
     // Pairing and settings.
     virtual bool paired() = 0;

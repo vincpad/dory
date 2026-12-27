@@ -39,6 +39,14 @@ struct FakeServices : dory::Services {
     uint32_t recordingMs() override { return recMs; }
     int recordingLevel() override { return level; }
     dory::Dictation dictation() override { return dict; }
+    bool retryDictation() override {
+        calls.push_back("retry");
+        if (dict.lost == 0) return false;
+        dict.lost = 0;
+        passage(voice);
+        dict.done = true;
+        return true;
+    }
     bool createTasks(const std::vector<dory::Draft>& d, const std::string&) override {
         calls.push_back("create " + std::to_string(d.size()));
         return ok;

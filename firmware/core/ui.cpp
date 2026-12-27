@@ -24,15 +24,14 @@ constexpr Color Wh = Color::White;
 namespace draw {
 
 void statusBar(Canvas& c, const std::string& title, const Status& st) {
-    c.text(18, 28, Canvas::ellipsize(title, b20, 230), b20, B);
     std::string right;
     if (!st.time.empty()) right = st.time;
     auto add = [&](const std::string& part) { right += right.empty() ? part : " · " + part; };
     add(st.online ? "Wi-Fi" : "hors ligne");
-    if (st.pendingVoice > 0) add("⟳ " + std::to_string(st.pendingVoice));
     if (st.battery >= 0) add(std::to_string(st.battery) + (st.charging ? " % en charge" : " %"));
-    // The time in bold, the rest regular.
+    // The time in bold, the rest regular; the title takes what is left.
     int x = 462 - Canvas::textWidth(right, r16);
+    c.text(18, 28, Canvas::ellipsize(title, b20, std::min(300, x - 18 - 12)), b20, B);
     if (!st.time.empty()) {
         int tw = c.text(x, 28, st.time, b15, B);
         c.text(x + tw, 28, right.substr(st.time.size()), r16, B);
@@ -270,6 +269,32 @@ private:
     int selected_ = 0;
 };
 
+// No passage could be analyzed: the audio stays on the device until the next
+// dictation, ● sends it again.
+class DictationFailedView : public View {
+public:
+    explicit DictationFailedView(std::string reason) : reason_(std::move(reason)) {}
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Dictée non analysée", s.status());
+        int y = 140;
+        for (auto& l : Canvas::wrap(reason_ + " La dictée reste sur l'écran jusqu'à la prochaine : vous pouvez la renvoyer.",
+                                    r22, 420, 10)) {
+            c.text(30, y, l, r22, B);
+            y += 34;
+        }
+        c.fillRoundRect(14, 560, 452, 64, 10, B);
+        c.textCenter(240, 600, "● Réessayer", b22, Wh);
+        c.roundRect(14, 638, 452, 64, 10, 3, B);
+        c.textCenter(240, 678, "BOOT : abandonner", r22, B);
+        draw::footer(c, "", "BOOT maintenu : redicter");
+    }
+    void handle(Event e, Shell& s) override;
+    bool dismissOnDictation() const override { return true; }
+
+private:
+    std::string reason_;
+};
+
 // After BOOT is released: waits for the last passages, then the validation.
 class AnalyzingView : public View {
 public:
@@ -292,22 +317,25 @@ public:
         VoiceResult r = finalResult(d);
         if (r.status == "ok") {
             s.replace(std::make_unique<ValidationView>(std::move(r), d.lost));
-        } else if (r.status.empty()) {
-            s.status().pendingVoice++;
-            s.replace(std::make_unique<MessageView>(
-                "Dictée gardée", "Pas de connexion : la dictée est gardée et sera envoyée plus tard."));
         } else {
-            s.status().pendingVoice++;
-            s.replace(std::make_unique<MessageView>(
-                "Dictée gardée", r.error == "quota"
-                                     ? "Quota d'analyse atteint : la dictée est gardée et sera envoyée plus tard."
-                                     : "Analyse impossible pour l'instant : la dictée est gardée."));
+            s.replace(std::make_unique<DictationFailedView>(r.status.empty()   ? "Pas de connexion au serveur Dory."
+                                                            : r.error == "quota" ? "Quota d'analyse atteint."
+                                                                                 : "Analyse impossible pour l'instant."));
         }
     }
 
     bool keepAwake() const override { return true; }
     bool dictation() const override { return true; }
 };
+
+void DictationFailedView::handle(Event e, Shell& s) {
+    if (e.key == Key::Ok && e.press == Press::Short) {
+        if (s.services().retryDictation()) s.replace(std::make_unique<AnalyzingView>());
+        else s.pop();
+    } else if (e.key == Key::Back && e.press == Press::Short) {
+        s.pop();
+    }
+}
 
 // BOOT held: records, and lists the tasks of each finished passage (sent at
 // every pause) while the user keeps talking.

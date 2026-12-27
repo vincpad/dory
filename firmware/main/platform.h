@@ -38,6 +38,7 @@ public:
     uint32_t recordingMs() override;
     int recordingLevel() override;
     dory::Dictation dictation() override;
+    bool retryDictation() override;
     bool createTasks(const std::vector<dory::Draft>& drafts, const std::string& transcript) override;
     bool paired() override;
     std::string startPairing() override;
@@ -88,6 +89,10 @@ private:
     void sendPassage(size_t from, size_t to, uint32_t gen);
     std::mutex voiceMu_;  // dict_, dictGen_, and audio's passage state
     dory::Dictation dict_;
+    struct Range {
+        size_t from, to;
+    };
+    std::vector<Range> lost_, retry_;  // failed passages (PCM in audio's buffer)
     uint32_t dictGen_ = 0;
     bool dictActive_ = false;
     void* voice_ = nullptr;
