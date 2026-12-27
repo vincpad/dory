@@ -11,6 +11,7 @@
 #include "canvas.h"
 #include "model.h"
 #include "segmenter.h"
+#include "setup.h"
 #include "weather.h"
 
 namespace dory {
@@ -106,6 +107,11 @@ public:
     // Releases the microSD and exposes it over USB until restart().
     virtual void startUsbDisk() = 0;
     virtual UsbDisk usbDiskState() = 0;
+    // Wi-Fi and server setup: opens the device's access point and setup
+    // page; stopSetup closes them (back to the saved Wi-Fi).
+    virtual void startSetup() = 0;
+    virtual SetupState setupState() = 0;
+    virtual void stopSetup() = 0;
 };
 
 class Shell;
@@ -146,6 +152,8 @@ public:
     Status& status() { return status_; }
     uint32_t now() const { return now_; }
     void push(std::unique_ptr<View> v);
+    // Wi-Fi and server setup (at boot when no Wi-Fi is saved).
+    void openSetup();
     void pop();
     void replace(std::unique_ptr<View> v);
     void home();

@@ -207,6 +207,47 @@ static void testSegmenter() {
     CHECK_EQ(finalResult(Dictation{}).status, std::string("ok"));  // nothing said
 }
 
+static void testSetup() {
+    // Form and helpers.
+    auto f = setup::parseForm("ssid=Mon+r%C3%A9seau&pass=a%26b%3Dc&server=https%3A%2F%2Fdory.example.org%2F&empty=");
+    CHECK_EQ(f["ssid"], std::string("Mon réseau"));
+    CHECK_EQ(f["pass"], std::string("a&b=c"));
+    CHECK_EQ(f["empty"], std::string(""));
+    CHECK_EQ(setup::urlDecode("100%"), std::string("100%"));
+    CHECK_EQ(setup::htmlEscape("<b a=\"x\">&'"), std::string("&lt;b a=&quot;x&quot;&gt;&amp;&#39;"));
+    CHECK_EQ(setup::wifiQr("Dory-4F2A", "a;b:c"), std::string("WIFI:T:WPA;S:Dory-4F2A;P:a\\;b\\:c;;"));
+    CHECK_EQ(setup::normalizeServer(" HTTPS://dory.example.org/ "), std::string("https://dory.example.org"));
+    CHECK_EQ(setup::normalizeServer("http://192.168.1.10:8092"), std::string("http://192.168.1.10:8092"));
+    CHECK_EQ(setup::normalizeServer("dory.example.org"), std::string(""));
+    CHECK_EQ(setup::normalizeServer("https://"), std::string(""));
+    CHECK_EQ(setup::normalizeServer("https://a b"), std::string(""));
+
+    // Screen: opens the access point, then « Associer » once done.
+    Rig r;
+    r.fake.isPaired = false;
+    r.shell.openSetup();
+    r.wait(10);
+    CHECK_EQ(r.fake.calls.back(), std::string("setup"));
+    CHECK(r.shell.keepAwake());
+    r.render();
+    r.fake.setup.phase = SetupState::Done;
+    r.fake.setup.wifi = "Maison";
+    r.wait(600);
+    r.render();
+    r.press(Key::Ok);
+    CHECK_EQ(r.fake.calls[1], std::string("stop setup"));
+    r.wait(10);
+    CHECK_EQ(r.fake.calls.back(), std::string("pair"));  // the pairing screen asks for a code
+
+    // BOOT cancels and closes the access point.
+    Rig b;
+    b.shell.openSetup();
+    b.wait(10);
+    b.press(Key::Back);
+    CHECK_EQ(b.fake.calls.back(), std::string("stop setup"));
+    CHECK(!b.shell.keepAwake());
+}
+
 static void testDictation() {
     Rig r;
     VoiceResult all = sampleVoice(), first = all, rest = all;
@@ -464,6 +505,7 @@ int main() {
     testCompleteWithUndo();
     testPostponeFromActions();
     testSegmenter();
+    testSetup();
     testDictation();
     testPairing();
     testSounds2();

@@ -61,6 +61,9 @@ public:
     void restart() override;
     void startUsbDisk() override;
     dory::UsbDisk usbDiskState() override;
+    void startSetup() override;
+    dory::SetupState setupState() override;
+    void stopSetup() override;
 
     void unpair();
 

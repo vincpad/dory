@@ -128,7 +128,24 @@ int main(int argc, char** argv) {
     ok &= shot("10c-mise-a-jour-echec");
     fake.update = {};
     press(Key::Back);
-    for (int i = 0; i < 4; i++) press(Key::Up);
+    for (int i = 0; i < 3; i++) press(Key::Up);
+    press(Key::Ok);  // Wi-Fi et serveur
+    shell.tick(now += 600);
+    ok &= shot("11-wifi-point-acces");
+    fake.setup.phase = SetupState::Failed;
+    fake.setup.wifi = "Maison";
+    fake.setup.error = "Le Wi-Fi « Maison » refuse le mot de passe.";
+    shell.tick(now += 600);
+    ok &= shot("11b-wifi-echec");
+    fake.setup.phase = SetupState::Connecting;
+    shell.tick(now += 600);
+    ok &= shot("11c-wifi-connexion");
+    fake.setup.phase = SetupState::Done;
+    fake.setup.server = "https://dory.example.org";
+    shell.tick(now += 600);
+    ok &= shot("11d-wifi-regle");
+    press(Key::Ok);  // paired already: back to the settings
+    press(Key::Up);
     press(Key::Ok);  // pairing
     shell.tick(now += 10);
     ok &= shot("08-jumelage");

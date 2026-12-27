@@ -11,6 +11,8 @@
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
 #include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "settings.h"
 
 namespace net {
@@ -20,13 +22,17 @@ const char* TAG = "net";
 volatile bool connected = false;
 bool started = false;
 bool wifiInited = false;
+volatile bool apMode = false;       // setup access point open: no auto-reconnect
+volatile int disconnectReason = 0;  // last WIFI_EVENT_STA_DISCONNECTED reason
+esp_netif_t* apNetif = nullptr;
 
-void onEvent(void*, esp_event_base_t base, int32_t id, void*) {
+void onEvent(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        if (!apMode) esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         connected = false;
-        if (started) esp_wifi_connect();
+        if (data) disconnectReason = static_cast<wifi_event_sta_disconnected_t*>(data)->reason;
+        if (started && !apMode) esp_wifi_connect();
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         connected = true;
         ESP_LOGI(TAG, "connected");
@@ -48,7 +54,8 @@ std::string url(const std::string& path) {
 }
 
 esp_http_client_handle_t open(const char* method, const std::string& path, bool auth, int timeoutMs) {
-    std::string u = path.rfind("https://", 0) == 0 ? path : url(path);
+    bool absolute = path.rfind("https://", 0) == 0 || path.rfind("http://", 0) == 0;
+    std::string u = absolute ? path : url(path);
     esp_http_client_config_t cfg = {};
     cfg.url = u.c_str();
     cfg.timeout_ms = timeoutMs;
@@ -229,6 +236,104 @@ Response uploadWav(const std::string& path, const uint8_t* wav, size_t size, con
         return {};
     }
     return finish(c);
+}
+
+std::vector<Network> scan() {
+    start();
+    bool running = started || apMode;
+    apMode = true;  // setup has begun: the station stops reconnecting
+    if (!running) esp_wifi_start();
+    else if (!connected) esp_wifi_disconnect();  // a connection attempt blocks the scan
+    wifi_scan_config_t sc = {};
+    sc.show_hidden = false;
+    std::vector<Network> out;
+    if (esp_wifi_scan_start(&sc, true) != ESP_OK) return out;
+    uint16_t n = 0;
+    esp_wifi_scan_get_ap_num(&n);
+    std::vector<wifi_ap_record_t> recs(n);
+    if (n > 0 && esp_wifi_scan_get_ap_records(&n, recs.data()) != ESP_OK) n = 0;
+    recs.resize(n);
+    std::sort(recs.begin(), recs.end(), [](auto& a, auto& b) { return a.rssi > b.rssi; });
+    for (auto& r : recs) {
+        std::string name(reinterpret_cast<const char*>(r.ssid));
+        if (name.empty()) continue;
+        bool seen = false;
+        for (auto& o : out) seen |= o.ssid == name;
+        if (!seen) out.push_back({name, r.rssi, r.primary, r.authmode != WIFI_AUTH_OPEN});
+    }
+    return out;
+}
+
+void startAccessPoint(const std::string& ssid, const std::string& password, int channel) {
+    start();
+    apMode = true;
+    if (!apNetif) apNetif = esp_netif_create_default_wifi_ap();  // 192.168.4.1, DHCP server
+    esp_wifi_disconnect();  // no hopping while the phone is on the access point
+    esp_wifi_set_mode(WIFI_MODE_APSTA);
+    wifi_config_t ac = {};
+    std::strncpy(reinterpret_cast<char*>(ac.ap.ssid), ssid.c_str(), sizeof(ac.ap.ssid) - 1);
+    ac.ap.ssid_len = static_cast<uint8_t>(ssid.size());
+    std::strncpy(reinterpret_cast<char*>(ac.ap.password), password.c_str(), sizeof(ac.ap.password) - 1);
+    ac.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    ac.ap.channel = static_cast<uint8_t>(channel > 0 ? channel : 1);
+    ac.ap.max_connection = 2;
+    ac.ap.pmf_cfg.required = false;
+    esp_wifi_set_config(WIFI_IF_AP, &ac);
+    if (!started) esp_wifi_start();
+    esp_wifi_set_ps(WIFI_PS_NONE);  // answer the phone quickly
+    ESP_LOGI(TAG, "access point %s on channel %d", ssid.c_str(), ac.ap.channel);
+}
+
+void stopAccessPoint() {
+    if (!apMode) return;
+    apMode = false;
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+    configure();  // the saved credentials (maybe just changed)
+    if (settings::get(settings::kWifiSsid).empty()) {
+        started = false;
+        esp_wifi_stop();
+        return;
+    }
+    started = true;
+    if (!connected) esp_wifi_connect();
+}
+
+int accessPointClients() {
+    wifi_sta_list_t list = {};
+    if (!apMode || esp_wifi_ap_get_sta_list(&list) != ESP_OK) return 0;
+    return list.num;
+}
+
+std::string testWifi(const std::string& ssid, const std::string& password, int timeoutMs) {
+    wifi_config_t wc = {};
+    std::strncpy(reinterpret_cast<char*>(wc.sta.ssid), ssid.c_str(), sizeof(wc.sta.ssid) - 1);
+    std::strncpy(reinterpret_cast<char*>(wc.sta.password), password.c_str(), sizeof(wc.sta.password) - 1);
+    esp_wifi_disconnect();
+    for (int i = 0; i < 20 && connected; i++) vTaskDelay(pdMS_TO_TICKS(50));
+    esp_wifi_set_config(WIFI_IF_STA, &wc);
+    for (int attempt = 0; attempt < 3; attempt++) {
+        disconnectReason = 0;
+        esp_wifi_connect();
+        for (int t = 0; t < timeoutMs / 3; t += 100) {
+            if (connected) return "";
+            if (disconnectReason != 0) break;
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        if (connected) return "";
+        int r = disconnectReason;
+        ESP_LOGW(TAG, "test %s: reason %d", ssid.c_str(), r);
+        if (r == WIFI_REASON_NO_AP_FOUND) return "Le Wi-Fi « " + ssid + " » est introuvable d'ici.";
+        if (attempt == 2 || r == 0) {
+            if (r == WIFI_REASON_AUTH_FAIL || r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+                r == WIFI_REASON_HANDSHAKE_TIMEOUT || r == WIFI_REASON_AUTH_EXPIRE || r == WIFI_REASON_CONNECTION_FAIL)
+                return "Le Wi-Fi « " + ssid + " » refuse le mot de passe.";
+            if (r == 0) break;
+            return "Connexion au Wi-Fi « " + ssid + " » impossible (raison " + std::to_string(r) + ").";
+        }
+    }
+    esp_wifi_disconnect();
+    return "Pas de réponse du Wi-Fi « " + ssid + " ».";
 }
 
 }  // namespace net

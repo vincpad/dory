@@ -17,6 +17,7 @@
 #include "ota.h"
 #include "usbdisk.h"
 #include "settings.h"
+#include "setupap.h"
 #include "sounds.h"
 
 namespace {
@@ -509,4 +510,12 @@ void Platform::setSpace(const std::string& id) {
     settings::set(settings::kSpace, id);
     etag_.clear();
     sync();
+}
+
+void Platform::startSetup() { setupap::start(); }
+dory::SetupState Platform::setupState() { return setupap::state(); }
+void Platform::stopSetup() {
+    setupap::stop();
+    std::lock_guard<std::mutex> l(mu_);
+    etag_.clear();  // maybe another server now
 }

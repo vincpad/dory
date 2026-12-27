@@ -39,6 +39,19 @@ struct FakeServices : dory::Services {
     uint32_t recordingMs() override { return recMs; }
     int recordingLevel() override { return level; }
     dory::Dictation dictation() override { return dict; }
+    dory::SetupState setup;
+    void startSetup() override {
+        calls.push_back("setup");
+        setup.phase = dory::SetupState::Waiting;
+        setup.apName = "Dory-4F2A";
+        setup.apPassword = "kmrtwqpz";
+        setup.address = "http://192.168.4.1";
+    }
+    dory::SetupState setupState() override { return setup; }
+    void stopSetup() override {
+        calls.push_back("stop setup");
+        setup = {};
+    }
     bool retryDictation() override {
         calls.push_back("retry");
         if (dict.lost == 0) return false;

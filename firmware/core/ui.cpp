@@ -5,6 +5,7 @@
 
 #include "dates.h"
 #include "icons.h"
+#include "qrcodegen.h"
 #include "sounds.h"
 
 namespace dory {
@@ -40,6 +41,24 @@ void statusBar(Canvas& c, const std::string& title, const Status& st) {
         c.text(x, 28, right, r16, B);
     }
     c.hline(0, 42, W, 2, B);
+}
+
+// A QR code of the text, black on white with its quiet zone, centred on cx
+// from y; scale = pixels per module. Returns its height (0 if too long).
+int qr(Canvas& c, const std::string& text, int cx, int y, int scale) {
+    constexpr int kMaxVersion = 10;
+    static uint8_t code[qrcodegen_BUFFER_LEN_FOR_VERSION(kMaxVersion)];
+    static uint8_t temp[qrcodegen_BUFFER_LEN_FOR_VERSION(kMaxVersion)];
+    if (!qrcodegen_encodeText(text.c_str(), temp, code, qrcodegen_Ecc_MEDIUM, 1, kMaxVersion, qrcodegen_Mask_AUTO,
+                              true))
+        return 0;
+    int n = qrcodegen_getSize(code), quiet = 4 * scale, side = n * scale + 2 * quiet;
+    int x0 = cx - side / 2;
+    c.fillRect(x0, y, side, side, Wh);
+    for (int my = 0; my < n; my++)
+        for (int mx = 0; mx < n; mx++)
+            if (qrcodegen_getModule(code, mx, my)) c.fillRect(x0 + quiet + mx * scale, y + quiet + my * scale, scale, scale, B);
+    return side;
 }
 
 void footer(Canvas& c, const std::string& line1, const std::string& line2) {
@@ -925,6 +944,99 @@ private:
     uint32_t lastPoll_ = 0;
 };
 
+// Wi-Fi and server from a phone: the device opens an access point with a
+// setup page; this screen shows how to join it, then the result.
+class SetupView : public View {
+public:
+    void render(Canvas& c, Shell& s) override {
+        draw::statusBar(c, "Wi-Fi et serveur", s.status());
+        const SetupState& st = state_;
+        auto para = [&](const std::string& text, int y, const Font& f = r22, int lines = 6) {
+            int step = &f == &r22 ? 34 : 28;
+            for (auto& l : Canvas::wrap(text, f, 420, lines)) {
+                c.text(30, y, l, f, B);
+                y += step;
+            }
+            return y;
+        };
+        if (st.phase == SetupState::Off) {
+            c.textCenter(240, 300, "Ouverture du point d'accès…", r22, B);
+            draw::footer(c, "", "BOOT : annuler");
+            return;
+        }
+        if (st.phase == SetupState::Connecting) {
+            icons::wave(c, 240 - 24, 220, B);
+            int y = para("Connexion au Wi-Fi « " + st.wifi + " », puis au serveur…", 320);
+            para("Quelques secondes.", y + 10, r18);
+            draw::footer(c, "", "BOOT : annuler");
+            return;
+        }
+        if (st.phase == SetupState::Done) {
+            c.textCenter(240, 200, "C'est réglé !", b34, B);
+            int y = para("Wi-Fi : " + st.wifi, 280);
+            y = para("Serveur : " + st.server, y + 6, r18, 3);
+            para(s.services().paired() ? "L'écran reste associé à votre compte."
+                                       : "Étape suivante : associer l'écran à votre compte Dory.",
+                 y + 24);
+            draw::footer(c, s.services().paired() ? "● Terminer" : "● Associer", "");
+            return;
+        }
+        // Waiting, Joined or Failed: how to reach the setup page.
+        c.text(30, 82, "1. Scannez avec l'appareil photo :", r22, B);
+        int side = draw::qr(c, setup::wifiQr(st.apName, st.apPassword), 240, 96, 6);
+        int y = 96 + side + 30;
+        c.textCenter(240, y, "ou rejoignez le Wi-Fi", r18, B);
+        c.textCenter(240, y + 32, st.apName, b24, B);
+        c.textCenter(240, y + 62, "mot de passe " + st.apPassword, r22, B);
+        y += 104;
+        y = para("2. La page de réglage s'ouvre ; sinon, allez sur " + st.address, y, r18, 3);
+        if (st.phase == SetupState::Joined) {
+            c.text(30, y + 18, "Téléphone connecté : remplissez la page.", b20, B);
+        } else if (st.phase == SetupState::Failed) {
+            int top = y + 6;
+            c.roundRect(14, top, 452, kBottom - 10 - top, 8, 2, B);
+            para(st.error + " Corrigez sur la page et réessayez.", top + 30, r18, 4);
+        }
+        draw::footer(c, "", "BOOT : annuler");
+    }
+
+    void handle(Event e, Shell& s) override {
+        if (e.press != Press::Short) return;
+        if (e.key == Key::Back) {
+            s.services().stopSetup();
+            s.pop();
+        } else if (e.key == Key::Ok && state_.phase == SetupState::Done) {
+            s.services().stopSetup();
+            if (s.services().paired()) s.pop();
+            else s.replace(std::make_unique<PairingView>());
+        }
+    }
+
+    void tick(uint32_t nowMs, Shell& s) override {
+        if (!started_) {
+            started_ = true;
+            s.services().startSetup();
+        }
+        if (nowMs - lastPoll_ < 500) return;
+        lastPoll_ = nowMs;
+        SetupState now = s.services().setupState();
+        if (now != state_) {
+            bool big = now.phase != state_.phase;
+            state_ = now;
+            if (big) s.markFull();
+            else s.markPartial();
+        }
+    }
+
+    bool keepAwake() const override { return true; }
+    bool dictation() const override { return true; }  // no dictation here
+
+private:
+    bool started_ = false;
+    SetupState state_;
+    uint32_t lastPoll_ = 0;
+};
+
 class SettingsView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
@@ -936,7 +1048,7 @@ public:
         std::string wifi = sv.wifiName();
         entries_ = {
             {"Associer à Dory", sv.paired() ? "Associé · ● pour associer à nouveau" : "Non associé"},
-            {"Wi-Fi", wifi.empty() ? "Non configuré (par USB pour l'instant)" : wifi},
+            {"Wi-Fi et serveur", wifi.empty() ? "Non configuré · ● pour régler" : wifi + " · ● pour changer"},
             {"Espace affiché", space},
             {"Sens de l'écran", sv.flipped() ? "Retourné · ● pour changer" : "Normal · ● pour changer"},
             {"Mise à jour", "Version " + sv.version() + " · ● pour rechercher"},
@@ -961,11 +1073,7 @@ public:
             auto& sv = s.services();
             switch (selected_) {
                 case 0: s.push(std::make_unique<PairingView>()); break;
-                case 1:
-                    s.push(std::make_unique<MessageView>(
-                        "Wi-Fi", "Pour l'instant, le Wi-Fi et l'adresse du serveur se règlent par USB "
-                                 "(commandes « wifi » et « server » de la console)."));
-                    break;
+                case 1: s.push(std::make_unique<SetupView>()); break;
                 case 2: {
                     const auto& spaces = s.data().spaces;
                     size_t idx = 0;
@@ -1258,6 +1366,8 @@ void Shell::push(std::unique_ptr<View> v) {
     stack_.push_back(std::move(v));
     markFull();
 }
+
+void Shell::openSetup() { push(std::make_unique<SetupView>()); }
 
 void Shell::pop() {
     if (stack_.size() > 1) stack_.pop_back();

@@ -12,7 +12,7 @@ add_library(cjson STATIC ${CJSON_DIR}/cJSON.c)
 target_include_directories(cjson PUBLIC ${CJSON_DIR})
 target_compile_options(cjson PRIVATE -w)
 
-file(GLOB CORE_SRC ${CMAKE_SOURCE_DIR}/../core/*.cpp)
+file(GLOB CORE_SRC ${CMAKE_SOURCE_DIR}/../core/*.cpp ${CMAKE_SOURCE_DIR}/../core/*.c)
 add_library(core STATIC ${CORE_SRC})
 target_include_directories(core PUBLIC ${CMAKE_SOURCE_DIR}/../core)
 target_link_libraries(core PUBLIC cjson)

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace net {
 
@@ -29,6 +30,22 @@ Response get(const std::string& url);
 // Streams a GET with the token to sink(data, len, contentLength); sink
 // returns false to abort. Returns the HTTP status, 0 on a network error.
 int download(const std::string& path, const std::function<bool(const char*, int, int)>& sink);
+// Setup access point (setup.cpp). While it is open the station does not
+// reconnect on its own (its channel hops would drop the phone): testWifi
+// tries given credentials, stopAccessPoint goes back to the saved ones.
+struct Network {
+    std::string ssid;
+    int rssi = 0, channel = 0;
+    bool secure = true;
+};
+std::vector<Network> scan();  // blocks ~2 s; strongest first, one entry per name
+void startAccessPoint(const std::string& ssid, const std::string& password, int channel);
+void stopAccessPoint();
+int accessPointClients();
+// Connects the station to these credentials; waits up to timeoutMs. Returns
+// "" when connected, else the reason in French.
+std::string testWifi(const std::string& ssid, const std::string& password, int timeoutMs);
+
 // multipart/form-data upload of a WAV file plus text fields.
 Response uploadWav(const std::string& path, const uint8_t* wav, size_t size, const std::string& timezone);
 

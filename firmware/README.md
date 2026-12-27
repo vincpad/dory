@@ -22,6 +22,16 @@ choix techniques : [ADR 0011](../docs/decisions/0011-appareil-eink.md).
 | `make firmware-console` | garde la console USB ouverte (ouvrir le port redémarre la carte) |
 | `make firmware-shot` | capture de l'écran de la carte dans `firmware/build/shot.png` |
 
+## Wi-Fi et serveur depuis un téléphone
+
+Au premier démarrage (aucun Wi-Fi enregistré), ou depuis Réglages → Wi-Fi et serveur, la carte ouvre son
+propre point d'accès « Dory-XXXX » (WPA2, mot de passe tiré au hasard et affiché) et montre un QR code pour le
+rejoindre. Le téléphone ouvre alors la page de réglage tout seul : la carte répond à toutes les requêtes DNS
+(portail captif). Sinon, la page est à http://192.168.4.1. On y choisit le Wi-Fi de la maison, son mot de
+passe et l'adresse du serveur Dory. La carte essaie ce Wi-Fi, puis `GET /api/health` sur le serveur, et
+n'enregistre qu'en cas de succès. L'écran affiche le résultat, puis propose l'association à un compte. PWR ne
+met pas la carte en veille pendant ce réglage.
+
 ## Console USB
 
 Avec `make firmware-console` lancé dans un terminal, depuis un autre :
@@ -40,6 +50,7 @@ Avec `make firmware-console` lancé dans un terminal, depuis un autre :
 | `sleep` | comme un appui court sur PWR : écran de veille, puis veille légère |
 | `meteo <lat> <lon> <lieu>` · `meteo off` | météo de l'écran de veille (Open-Meteo, sans clé), enregistrée sur la carte seulement |
 | `sd` | relit la carte microSD et liste les sons |
+| `setup` | ouvre le réglage Wi-Fi et serveur (point d'accès) |
 | `unpair` · `nosleep 0\|1` · `pmic` · `reboot` | divers |
 
 Sur batterie, la carte se met en veille légère après une minute sans action ; sur USB, elle affiche l'écran de veille

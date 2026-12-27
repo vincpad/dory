@@ -20,6 +20,7 @@
 #include "platform.h"
 #include "sdcard.h"
 #include "settings.h"
+#include "setupap.h"
 #include "audio.h"
 #include "board.h"
 #include "pmic.h"
@@ -95,6 +96,9 @@ void command(const char* line, dory::Shell& shell) {
     } else if (l.rfind("nosleep ", 0) == 0) {
         settings::set(settings::kNoSleep, arg(8) == "1" ? "1" : "");
         std::printf("OK nosleep %s\n", arg(8).c_str());
+    } else if (l == "setup") {
+        shell.openSetup();
+        std::printf("OK setup\n");
     } else if (l == "flip") {
         platform.setFlipped(!platform.flipped());
         shell.markFull();
@@ -207,6 +211,8 @@ extern "C" void app_main() {
     platform.scanSounds();
 
     dory::Shell shell(platform, platform.data, platform.status);
+    // First start (no Wi-Fi saved): the setup access point at once.
+    if (settings::get(settings::kWifiSsid).empty()) shell.openSetup();
     uint32_t lastInput = nowMs(), lastSync = 0;
     std::string lastMinute;
     bool firstSync = false;
@@ -271,10 +277,11 @@ extern "C" void app_main() {
 
         // PWR: the ambient screen with the weather, then sleep (awake while a
         // sound plays: light sleep would stop it).
-        // In USB drive mode, light sleep would cut the USB link: PWR is ignored.
+        // In USB drive mode, light sleep would cut the USB link, and during
+        // the Wi-Fi setup the access point: PWR is ignored.
         dory::UsbDisk usb = platform.usbDiskState();
         bool usbDrive = usb == dory::UsbDisk::Waiting || usb == dory::UsbDisk::Connected;
-        if (pmic::takeShortPress() && !usbDrive) powerSleep = true;
+        if (pmic::takeShortPress() && !usbDrive && !setupap::active()) powerSleep = true;
         if (showAmbient) powerSleep = true;
         if (powerSleep) {
             powerSleep = false;
