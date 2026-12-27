@@ -22,12 +22,13 @@ Date : 2026-12-22 · Statut : adopté. Conception de l'interface : [docs/eink/DE
   - `GET /api/display/today` : tâches en retard, du jour et des 7 prochains jours, avec les noms de projets, les espaces et un ETag.
   - `POST /api/display/tasks/{id}/complete` : même logique que la route de l'app.
   - `PATCH /api/display/tasks/{id}` : reporter, changer la priorité ou supprimer (corbeille).
-  - `POST /api/display/voice` : un fichier audio WAV d'au plus 60 s.
+  - `POST /api/display/voice` : un fichier audio WAV d'au plus 60 s (un passage de la dictée, voir plus bas).
   - `POST /api/display/tasks` : crée les tâches validées sur l'appareil.
 - **Dictée audio** : l'interface `LlmProvider` gagne `ParseAudio`.
   - **Gemini** reçoit l'audio en données incluses, avec le prompt habituel et une consigne de transcription. La réponse contient `transcript` et `tasks`.
   - Le fournisseur **`fake`** sert aux tests : il prend pour transcription le texte qui suit l'en-tête `FAKE:` du fichier.
   - L'audio n'est pas conservé sur le serveur.
+  - **Dictée continue** : la carte découpe l'enregistrement (2 min au plus) aux pauses, sans rien changer au serveur. Une pause est un silence d'environ 0,8 s, mesuré par rapport au bruit de fond (`firmware/core/segmenter.h`). Chaque passage part vers `/api/display/voice` pendant que l'écoute continue, et ses tâches s'affichent sous le micro. Comme sur le web, chaque passage est analysé seul, sans le texte des précédents : le prompt ne change pas. Le relâchement de BOOT envoie la fin. Si aucune pause n'est détectée, tout part en un bloc, comme avant ; un passage est coupé de force à 50 s. Coût : un appel Gemini par passage au lieu d'un par dictée.
   - Offre gratuite acceptée par l'utilisateur, en sachant que Google peut utiliser ces contenus.
 - **Ordre manuel côté serveur** : un portage Go du fractional indexing (`server/order`), vérifié sur `shared/fixtures/fractional_index.json`, place les tâches créées par l'appareil en fin de projet.
 - **Développement avec la carte** : `make dev-device` publie la stack de dev sur le port 8092, sur toutes les interfaces du Mac (`compose.device.yml`). C'est une exception voulue à la règle « dev sur 127.0.0.1 seulement », réservée au réseau domestique, pour que la carte joigne le serveur en Wi-Fi.

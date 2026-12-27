@@ -143,20 +143,102 @@ static void testPostponeFromActions() {
     CHECK_EQ(r.data.overdue.size(), static_cast<size_t>(2));
 }
 
+static void testSegmenter() {
+    constexpr int kSecond = 1000 / Segmenter::kChunkMs;
+    auto run = [](Segmenter& s, double db, int chunks) {
+        int cuts = 0;
+        for (int i = 0; i < chunks; i++) cuts += s.feed(db);
+        return cuts;
+    };
+    // Speech: loud chunks with a short dip between syllables.
+    auto talk = [](Segmenter& s, int chunks) {
+        int cuts = 0;
+        for (int i = 0; i < chunks; i++) cuts += s.feed(i % 10 == 9 ? -64 : -30);
+        return cuts;
+    };
+    Segmenter s;
+    CHECK_EQ(run(s, -65, kSecond), 0);  // room noise: nothing to send
+    CHECK(!s.hasSpeech());
+    CHECK_EQ(run(s, -30, kSecond), 0);  // talking
+    CHECK(s.hasSpeech());
+    CHECK_EQ(run(s, -64, kSecond / 2), 0);  // a short breath is no pause
+    CHECK_EQ(run(s, -30, kSecond), 0);
+    CHECK_EQ(run(s, -64, Segmenter::kPauseMs / Segmenter::kChunkMs), 1);  // pause: cut
+    CHECK(!s.hasSpeech());
+    CHECK_EQ(run(s, -64, 3 * kSecond), 0);  // silence alone never cuts
+
+    // A long passage is cut at a shorter pause; speech never pausing at 50 s.
+    Segmenter l;
+    l.feed(-65);
+    CHECK_EQ(talk(l, 21 * kSecond), 0);
+    CHECK_EQ(run(l, -64, Segmenter::kShortPauseMs / Segmenter::kChunkMs + 1), 1);
+    Segmenter m;
+    m.feed(-65);
+    CHECK_EQ(talk(m, 51 * kSecond), 1);
+
+    // Talking from the very first chunk: speech counts after the first gap.
+    Segmenter early;
+    CHECK_EQ(run(early, -30, kSecond), 0);
+    run(early, -64, 3);
+    CHECK_EQ(run(early, -30, kSecond), 0);
+    CHECK(early.hasSpeech());
+
+    // Merging the answers.
+    Dictation d;
+    d.pending = 3;
+    VoiceResult a = sampleVoice();
+    addPassage(d, a);
+    addPassage(d, VoiceResult{});  // offline
+    addPassage(d, a);
+    CHECK_EQ(d.pending, 0);
+    CHECK_EQ(d.lost, 1);
+    VoiceResult f = finalResult(d);
+    CHECK_EQ(f.status, std::string("ok"));
+    CHECK_EQ(f.drafts.size(), static_cast<size_t>(6));
+    CHECK_EQ(f.transcript, a.transcript + " " + a.transcript);
+    Dictation none;
+    none.pending = 1;
+    VoiceResult quota;
+    quota.status = "to_parse";
+    quota.error = "quota";
+    addPassage(none, quota);
+    CHECK_EQ(finalResult(none).status, std::string("to_parse"));
+    CHECK_EQ(finalResult(none).error, std::string("quota"));
+    CHECK_EQ(finalResult(Dictation{}).status, std::string("ok"));  // nothing said
+}
+
 static void testDictation() {
     Rig r;
-    r.fake.voice = sampleVoice();
+    VoiceResult all = sampleVoice(), first = all, rest = all;
+    first.transcript = "appeler le plombier mardi 9h urgent";
+    first.drafts.resize(1);
+    rest.transcript = "acheter du pain demain et réserver le resto pour samedi soir";
+    rest.drafts.erase(rest.drafts.begin());
     r.press(Key::Back, Press::HoldStart);
     CHECK_EQ(r.fake.calls.back(), std::string("record"));
     CHECK(r.shell.keepAwake());
-    r.press(Key::Back, Press::HoldEnd);
-    // stop, then (after the « Analyse… » frame) send.
+    // A pause: the first passage comes back while BOOT is still held.
+    r.shell.takeRefresh();
+    r.fake.passage(first);
+    r.wait(10);
+    CHECK(r.shell.takeRefresh() == Refresh::Partial);
+    r.fake.voice = rest;
+    r.press(Key::Back, Press::HoldEnd);  // stop sends the rest
     CHECK_EQ(r.fake.calls[1], std::string("stop"));
-    CHECK_EQ(r.fake.calls[2], std::string("send"));
     r.press(Key::Down);
     r.press(Key::Ok, Press::Long);  // drop « Acheter du pain »
     r.press(Key::Ok);               // save the two others
     CHECK_EQ(r.fake.calls.back(), std::string("create 2"));
+
+    // One passage lost: the others are still offered.
+    Rig part;
+    part.press(Key::Back, Press::HoldStart);
+    part.fake.passage(VoiceResult{});
+    part.fake.voice = rest;
+    part.press(Key::Back, Press::HoldEnd);
+    part.press(Key::Ok);
+    CHECK_EQ(part.fake.calls.back(), std::string("create 2"));
+    CHECK_EQ(part.status.pendingVoice, 0);
 
     // Offline: the recording is kept.
     Rig off;
@@ -341,6 +423,7 @@ int main() {
     testModel();
     testCompleteWithUndo();
     testPostponeFromActions();
+    testSegmenter();
     testDictation();
     testPairing();
     testSounds2();

@@ -13,18 +13,32 @@ struct FakeServices : dory::Services {
     int pollResult = 0;
     uint32_t recMs = 7000;
     int level = 55;
-    dory::VoiceResult voice;
+    dory::VoiceResult voice;  // answer to the last passage, sent by stopRecording
+    dory::Dictation dict;     // passages answered so far
 
     bool completeTask(const dory::Task& t) override { calls.push_back("complete " + t.id); return ok; }
     bool postpone(const dory::Task& t, const std::string& d) override { calls.push_back("postpone " + t.id + " " + d); return ok; }
     bool setPriority(const dory::Task& t, int p) override { calls.push_back("priority " + t.id + " " + std::to_string(p)); return ok; }
     bool deleteTask(const dory::Task& t) override { calls.push_back("delete " + t.id); return ok; }
-    bool startRecording() override { calls.push_back("record"); return true; }
-    void stopRecording() override { calls.push_back("stop"); }
+    bool startRecording() override {
+        calls.push_back("record");
+        dict = {};
+        return true;
+    }
+    void stopRecording() override {
+        calls.push_back("stop");
+        passage(voice);
+        dict.done = true;
+    }
     void cancelRecording() override { calls.push_back("cancel"); }
+    // A passage answered during the recording (after a pause).
+    void passage(const dory::VoiceResult& r) {
+        dict.pending++;
+        dory::addPassage(dict, r);
+    }
     uint32_t recordingMs() override { return recMs; }
     int recordingLevel() override { return level; }
-    dory::VoiceResult sendRecording() override { calls.push_back("send"); return voice; }
+    dory::Dictation dictation() override { return dict; }
     bool createTasks(const std::vector<dory::Draft>& d, const std::string&) override {
         calls.push_back("create " + std::to_string(d.size()));
         return ok;

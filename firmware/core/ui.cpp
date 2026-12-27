@@ -15,7 +15,7 @@ constexpr int W = Canvas::kWidth;
 constexpr int kTop = 44;       // below the status bar
 constexpr int kBottom = 734;   // footer line
 constexpr uint32_t kUndoMs = 5000;
-constexpr uint32_t kMaxRecordMs = 60000;
+constexpr uint32_t kMaxRecordMs = 120000;
 constexpr Color B = Color::Black;
 constexpr Color Wh = Color::White;
 
@@ -195,7 +195,7 @@ private:
 
 class ValidationView : public View {
 public:
-    explicit ValidationView(VoiceResult r) : result_(std::move(r)) {}
+    explicit ValidationView(VoiceResult r, int lost = 0) : result_(std::move(r)), lost_(lost) {}
 
     void render(Canvas& c, Shell& s) override {
         int n = static_cast<int>(result_.drafts.size());
@@ -203,6 +203,7 @@ public:
                         s.status());
         c.dashedRect(14, 58, 452, 96, 2, 5, 4, B);
         std::string heard = result_.transcript.empty() ? "(rien entendu)" : "« " + result_.transcript + " »";
+        if (lost_ > 0) heard += " (" + plural(lost_, "passage non analysé", "passages non analysés") + ")";
         int y = 84;
         for (auto& l : Canvas::wrap(heard, i16, 420, 3)) {
             c.text(30, y, l, i16, B);
@@ -265,39 +266,92 @@ public:
 
 private:
     VoiceResult result_;
+    int lost_ = 0;
     int selected_ = 0;
 };
 
+// After BOOT is released: waits for the last passages, then the validation.
 class AnalyzingView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
         draw::statusBar(c, "Dictée", s.status());
         icons::micDisc(c, 240, 270, 90);
         c.textCenter(240, 430, "Analyse…", b34, B);
-        c.textCenter(240, 470, "Envoi au serveur Dory", r18, B);
+        Dictation d = s.services().dictation();
+        int n = static_cast<int>(d.result.drafts.size());
+        c.textCenter(240, 470, n > 0 ? plural(n, "tâche comprise", "tâches comprises") + " pour l'instant"
+                                     : std::string("Envoi au serveur Dory"),
+                     r18, B);
         draw::footer(c, "Quelques secondes…", "");
     }
     void handle(Event, Shell&) override {}
+
+    void tick(uint32_t, Shell& s) override {
+        Dictation d = s.services().dictation();
+        if (!d.done) return;
+        VoiceResult r = finalResult(d);
+        if (r.status == "ok") {
+            s.replace(std::make_unique<ValidationView>(std::move(r), d.lost));
+        } else if (r.status.empty()) {
+            s.status().pendingVoice++;
+            s.replace(std::make_unique<MessageView>(
+                "Dictée gardée", "Pas de connexion : la dictée est gardée et sera envoyée plus tard."));
+        } else {
+            s.status().pendingVoice++;
+            s.replace(std::make_unique<MessageView>(
+                "Dictée gardée", r.error == "quota"
+                                     ? "Quota d'analyse atteint : la dictée est gardée et sera envoyée plus tard."
+                                     : "Analyse impossible pour l'instant : la dictée est gardée."));
+        }
+    }
+
     bool keepAwake() const override { return true; }
     bool dictation() const override { return true; }
 };
 
+// BOOT held: records, and lists the tasks of each finished passage (sent at
+// every pause) while the user keeps talking.
 class ListeningView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
         draw::statusBar(c, "Dictée", s.status());
-        icons::micDisc(c, 240, 270, 90);
-        c.textCenter(240, 430, "J'écoute…", b34, B);
+        icons::micDisc(c, 240, 140, 64);
+        c.textCenter(240, 252, "J'écoute…", b34, B);
         uint32_t ms = s.services().recordingMs();
         char buf[24];
-        std::snprintf(buf, sizeof buf, "%u:%02u / 1:00", static_cast<unsigned>(ms / 60000), static_cast<unsigned>((ms / 1000) % 60));
-        c.textCenter(240, 470, buf, r24, B);
-        c.roundRect(90, 500, 300, 24, 12, 3, B);
+        std::snprintf(buf, sizeof buf, "%u:%02u / %u:00", static_cast<unsigned>(ms / 60000),
+                      static_cast<unsigned>((ms / 1000) % 60), static_cast<unsigned>(kMaxRecordMs / 60000));
+        c.textCenter(240, 288, buf, r24, B);
+        c.roundRect(90, 306, 300, 24, 12, 3, B);
         int level = std::clamp(s.services().recordingLevel(), 0, 100);
-        if (level > 0) c.fillRoundRect(94, 504, std::max(16, 292 * level / 100), 16, 8, B);
-        c.textCenter(240, 590, "Plusieurs tâches d'un coup :", r18, B);
-        c.textCenter(240, 616, "« … et … »", i16, B);
-        draw::footer(c, "Relâcher BOOT : envoyer", "● pendant l'écoute : annuler");
+        if (level > 0) c.fillRoundRect(94, 310, std::max(16, 292 * level / 100), 16, 8, B);
+
+        Dictation d = s.services().dictation();
+        const auto& drafts = d.result.drafts;
+        int n = static_cast<int>(drafts.size());
+        if (n == 0 && d.pending == 0 && d.lost == 0) {
+            c.textCenter(240, 420, "Plusieurs tâches d'un coup :", r18, B);
+            c.textCenter(240, 446, "une petite pause entre chacune,", i16, B);
+            c.textCenter(240, 470, "elles s'affichent au fil de l'eau", i16, B);
+        } else {
+            c.text(14, 380, n == 0 ? "Compris" : plural(n, "tâche comprise", "tâches comprises"), b20, B);
+            c.hline(14, 392, 452, 2, B);
+            // The latest tasks, at most kRows (the list grows downwards).
+            constexpr int kRows = 7;
+            int first = std::max(0, n - kRows);
+            int y = 430;
+            if (first > 0) {
+                c.text(24, y, "… et " + std::to_string(first) + " de plus", i16, B);
+                y += 38;
+            }
+            for (int i = first; i < n; i++, y += 38) {
+                c.fillCircle(26, y - 8, 4, B);
+                c.text(40, y, Canvas::ellipsize(drafts[i].title, r22, 420), r22, B);
+            }
+            if (d.pending > 0) c.text(24, y, "⟳ analyse en cours…", i16, B);
+            else if (d.lost > 0) c.text(24, y, plural(d.lost, "passage non analysé", "passages non analysés"), i16, B);
+        }
+        draw::footer(c, "Relâcher BOOT : terminer", "● pendant l'écoute : annuler");
     }
 
     void handle(Event e, Shell& s) override {
@@ -313,8 +367,11 @@ public:
             finish(s);
             return;
         }
-        // Timer and level: about once a second (partial refresh).
-        if (nowMs - lastDraw_ >= 1000) {
+        // New tasks at once; timer and level about once a second (partial).
+        Dictation d = s.services().dictation();
+        size_t seen = d.result.drafts.size() * 1000 + d.pending * 10 + d.lost;
+        if (seen != seen_ || nowMs - lastDraw_ >= 1000) {
+            seen_ = seen;
             lastDraw_ = nowMs;
             s.markPartial();
         }
@@ -325,28 +382,12 @@ public:
 
 private:
     void finish(Shell& s) {
-        s.services().stopRecording();
+        s.services().stopRecording();  // sends the last passage
         s.replace(std::make_unique<AnalyzingView>());
-        s.later([&s] {
-            VoiceResult r = s.services().sendRecording();
-            s.pop();  // Analyzing
-            if (r.status == "ok") {
-                s.push(std::make_unique<ValidationView>(std::move(r)));
-            } else if (r.status.empty()) {
-                s.status().pendingVoice++;
-                s.push(std::make_unique<MessageView>(
-                    "Dictée gardée", "Pas de connexion : la dictée est gardée et sera envoyée plus tard."));
-            } else {
-                s.status().pendingVoice++;
-                s.push(std::make_unique<MessageView>(
-                    "Dictée gardée", r.error == "quota"
-                                         ? "Quota d'analyse atteint : la dictée est gardée et sera envoyée plus tard."
-                                         : "Analyse impossible pour l'instant : la dictée est gardée."));
-            }
-        });
     }
 
     uint32_t lastDraw_ = 0;
+    size_t seen_ = 0;
 };
 
 // --- Tasks ------------------------------------------------------------------

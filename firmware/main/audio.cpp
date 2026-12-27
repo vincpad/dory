@@ -19,15 +19,18 @@
 #include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <atomic>
+
 #include "pmic.h"
+#include "segmenter.h"
 #include "sounds.h"
 
 namespace audio {
 namespace {
 
 const char* TAG = "audio";
-constexpr int kRate = 16000;
-constexpr int kMaxSeconds = 60;
+constexpr int kRate = kSampleRate;
+constexpr int kMaxSeconds = 120;
 constexpr size_t kHeader = 44;
 constexpr size_t kMaxBytes = kHeader + kRate * 2 * kMaxSeconds;
 constexpr float kMicGainDb = 18.0f;
@@ -47,6 +50,14 @@ volatile size_t length = 0;  // PCM bytes recorded
 volatile bool recording = false, finished = false;
 volatile int currentLevel = 0;
 TaskHandle_t task = nullptr;
+// Passages: cut offsets written by the record task, taken by nextPassage.
+constexpr int kMaxCuts = 64;
+size_t cuts[kMaxCuts];
+std::atomic<int> cutCount{0};
+int cutsTaken = 0;
+size_t lastCut = 0;
+volatile bool tailSpeech = true, tailTaken = false, cancelled = false;
+constexpr size_t kMinTail = kRate * 2 / 2;  // 0.5 s of PCM
 
 void put32(uint8_t* p, uint32_t v) {
     for (int i = 0; i < 4; i++) p[i] = static_cast<uint8_t>(v >> (8 * i));
@@ -136,6 +147,8 @@ void recordTask(void*) {
     constexpr size_t kChunk = 1024;  // 32 ms
     // The codec clicks when it starts: drop the first 128 ms.
     for (int i = 0; ok && i < 4; i++) esp_codec_dev_read(mic, buffer + kHeader, kChunk);
+    static_assert(kChunk / 2 * 1000 / kRate == dory::Segmenter::kChunkMs, "segmenter chunk");
+    dory::Segmenter seg;
     while (ok && recording && kHeader + length + kChunk <= kMaxBytes) {
         uint8_t* dst = buffer + kHeader + length;
         if (esp_codec_dev_read(mic, dst, kChunk) != ESP_CODEC_DEV_OK) break;
@@ -147,7 +160,17 @@ void recordTask(void*) {
         double db = rms > 0 ? 20 * std::log10(rms) : -90;
         currentLevel = static_cast<int>(std::fmax(0, std::fmin(100, (db + 60) * 100 / 60)));
         length += kChunk;
+        int n = cutCount.load(std::memory_order_relaxed);
+        if (seg.feed(db) && n < kMaxCuts) {
+            cuts[n] = length;
+            cutCount.store(n + 1, std::memory_order_release);
+            ESP_LOGI(TAG, "passage %d ends at %u ms (noise %.0f dB)", n + 1,
+                     static_cast<unsigned>(length / 2 * 1000 / kRate), seg.noiseFloor());
+        }
     }
+    // The rest is sent if it holds speech, or if nothing was ever detected
+    // (a quiet voice: better send it all, as before passages).
+    tailSpeech = seg.hasSpeech() || seg.cuts() == 0;
     if (ok) esp_codec_dev_close(mic);
     writeHeader(length);
     recording = false;
@@ -303,6 +326,12 @@ bool start() {
     }
     length = 0;
     finished = false;
+    cutCount.store(0);
+    cutsTaken = 0;
+    lastCut = 0;
+    tailSpeech = true;
+    tailTaken = false;
+    cancelled = false;
     recording = true;
     if (xTaskCreatePinnedToCore(recordTask, "record", 6144, nullptr, 12, &task, 1) != pdPASS) {
         recording = false;
@@ -319,10 +348,35 @@ void stop() {
 }
 
 void cancel() {
+    cancelled = true;  // nextPassage gives nothing more
     stop();
     finished = false;
     length = 0;
 }
+
+bool nextPassage(size_t& from, size_t& to) {
+    if (cancelled) return false;
+    if (cutsTaken < cutCount.load(std::memory_order_acquire)) {
+        from = lastCut;
+        to = cuts[cutsTaken++];
+        lastCut = to;
+        return true;
+    }
+    if (!finished || tailTaken) return false;
+    tailTaken = true;
+    if (!tailSpeech || length < lastCut + kMinTail) return false;
+    from = lastCut;
+    to = length;
+    lastCut = to;
+    return true;
+}
+
+bool passagesDone() {
+    if (cancelled) return true;
+    return finished && tailTaken && cutsTaken >= cutCount.load(std::memory_order_acquire);
+}
+
+const uint8_t* pcm() { return buffer ? buffer + kHeader : nullptr; }
 
 uint32_t elapsedMs() { return static_cast<uint32_t>(length / 2 * 1000 / kRate); }
 

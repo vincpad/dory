@@ -1,12 +1,14 @@
 #include "platform.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 
 #include "audio.h"
 #include "buttons.h"
 #include "cJSON.h"
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -21,6 +23,25 @@ namespace {
 
 const char* TAG = "platform";
 const char* kTimezone = "Europe/Paris";
+
+// 44-byte header of a 16-bit mono PCM WAV.
+void writeWavHeader(uint8_t* h, size_t pcm, int rate) {
+    auto put = [&](int at, uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; i++) h[at + i] = static_cast<uint8_t>(v >> (8 * i));
+    };
+    std::memcpy(h, "RIFF", 4);
+    put(4, static_cast<uint32_t>(36 + pcm), 4);
+    std::memcpy(h + 8, "WAVEfmt ", 8);
+    put(16, 16, 4);
+    put(20, 1, 2);  // PCM
+    put(22, 1, 2);  // mono
+    put(24, static_cast<uint32_t>(rate), 4);
+    put(28, static_cast<uint32_t>(rate * 2), 4);
+    put(32, 2, 2);
+    put(34, 16, 2);
+    std::memcpy(h + 36, "data", 4);
+    put(40, static_cast<uint32_t>(pcm), 4);
+}
 
 std::string jsonString(const std::string& body, const char* key) {
     std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(body.c_str()), cJSON_Delete);
@@ -218,16 +239,108 @@ bool Platform::startRecording() {
         audio::stopPlay();
         resumeSound_ = was;
     }
-    if (audio::start()) return true;
+    if (!voice_) {
+        TaskHandle_t h = nullptr;
+        // Above the sync worker, below the recording (12) and the sound (11).
+        xTaskCreate(voiceTask, "voice", 8192, this, 5, &h);
+        voice_ = h;
+    }
+    bool ok;
+    {
+        std::lock_guard<std::mutex> l(voiceMu_);
+        dict_ = {};
+        dictGen_++;
+        ok = audio::start();
+        dictActive_ = ok;
+    }
+    if (ok) {
+        xTaskNotifyGive(static_cast<TaskHandle_t>(voice_));
+        return true;
+    }
     resumeSound();
     return false;
 }
 
-void Platform::stopRecording() { audio::stop(); }
+void Platform::stopRecording() {
+    audio::stop();  // the voice task sends the rest
+    resumeSound();
+}
 
 void Platform::cancelRecording() {
+    {
+        std::lock_guard<std::mutex> l(voiceMu_);
+        dictGen_++;  // answers still on their way are dropped
+        dictActive_ = false;
+    }
     audio::cancel();
     resumeSound();
+}
+
+dory::Dictation Platform::dictation() {
+    std::lock_guard<std::mutex> l(voiceMu_);
+    return dict_;
+}
+
+// Takes the passages as the recording cuts them (and the rest once stopped)
+// and sends each one; the screens read dict_ through dictation().
+void Platform::voiceTask(void* arg) {
+    auto* self = static_cast<Platform*>(arg);
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        for (;;) {
+            size_t from = 0, to = 0;
+            uint32_t gen = 0;
+            bool got = false, done = false;
+            {
+                std::lock_guard<std::mutex> l(self->voiceMu_);
+                if (!self->dictActive_) break;
+                gen = self->dictGen_;
+                got = audio::nextPassage(from, to);
+                if (got) self->dict_.pending++;
+                else if (audio::passagesDone()) {
+                    self->dict_.done = true;
+                    self->dictActive_ = false;
+                    done = true;
+                }
+            }
+            if (done) break;
+            if (got) self->sendPassage(from, to, gen);
+            else vTaskDelay(pdMS_TO_TICKS(100));
+        }
+    }
+}
+
+void Platform::sendPassage(size_t from, size_t to, uint32_t gen) {
+    size_t pcmSize = to - from, size = 44 + pcmSize;
+    auto* wav = static_cast<uint8_t*>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM));
+    dory::VoiceResult out;
+    if (wav) {
+        {
+            // The buffer is reused by the next recording: copy under the lock.
+            std::lock_guard<std::mutex> l(voiceMu_);
+            if (gen == dictGen_) std::memcpy(wav + 44, audio::pcm() + from, pcmSize);
+            else pcmSize = 0;
+        }
+        if (pcmSize > 0) {
+            writeWavHeader(wav, pcmSize, audio::kSampleRate);
+            ESP_LOGI(TAG, "voice: passage of %u ms", static_cast<unsigned>(pcmSize / 2 * 1000 / audio::kSampleRate));
+            net::Response r = net::uploadWav("/api/display/voice", wav, size, kTimezone);
+            if (r.status == 0) {
+                out.status = "";  // offline
+            } else if (r.status != 200 || !dory::parseVoice(r.body, out)) {
+                ESP_LOGW(TAG, "voice: HTTP %d", r.status);
+                out = {};
+                out.status = "to_parse";
+                out.error = "unavailable";
+            }
+        }
+        heap_caps_free(wav);
+    } else {
+        out.status = "to_parse";
+        out.error = "unavailable";
+    }
+    std::lock_guard<std::mutex> l(voiceMu_);
+    if (gen == dictGen_) dory::addPassage(dict_, out);
 }
 
 void Platform::resumeSound() {
@@ -290,27 +403,6 @@ void Platform::setVolume(int v) {
 }
 uint32_t Platform::recordingMs() { return audio::elapsedMs(); }
 int Platform::recordingLevel() { return audio::level(); }
-
-dory::VoiceResult Platform::sendRecording() {
-    dory::VoiceResult out;
-    size_t size = 0;
-    const uint8_t* wav = audio::wav(size);
-    if (!wav || size == 0) {
-        out.status = "to_parse";
-        out.error = "unavailable";
-        return out;
-    }
-    net::Response r = net::uploadWav("/api/display/voice", wav, size, kTimezone);
-    resumeSound();
-    if (r.status == 0) return out;  // offline: kept by the caller
-    if (r.status != 200 || !dory::parseVoice(r.body, out)) {
-        ESP_LOGW(TAG, "voice: HTTP %d", r.status);
-        out = {};
-        out.status = "to_parse";
-        out.error = "unavailable";
-    }
-    return out;
-}
 
 bool Platform::createTasks(const std::vector<dory::Draft>& drafts, const std::string& transcript) {
     net::Response r = net::request("POST", "/api/display/tasks", dory::createBody(drafts, kTimezone, transcript));

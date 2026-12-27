@@ -47,6 +47,13 @@ mais reste éveillée (console et flashage disponibles). Un appui court sur PWR 
 (date, météo, tâches) puis met la carte en veille, même sur USB ; elle se réveille toutes les 30 minutes pour
 rafraîchir tâches et météo, ou à l'appui d'un bouton. Si un son joue, elle reste éveillée.
 
+## Dictée
+
+BOOT maintenu enregistre (2 min au plus). À chaque pause (environ 0,8 s de silence), le passage terminé part
+au serveur pendant que l'écoute continue, et ses tâches s'affichent sous le micro. Relâcher BOOT envoie la fin,
+puis l'écran de validation reprend toutes les tâches. La console affiche `passage N ends at … ms (noise … dB)`
+à chaque coupure, ce qui aide à régler le seuil (`core/segmenter.h`).
+
 ## Mise à jour par Wi-Fi (OTA)
 
 Chaque `make firmware` porte sa propre version (`git describe` + heure de compilation). `make firmware-publish`

@@ -10,6 +10,7 @@
 
 #include "canvas.h"
 #include "model.h"
+#include "segmenter.h"
 #include "weather.h"
 
 namespace dory {
@@ -69,8 +70,9 @@ public:
     virtual void cancelRecording() = 0;
     virtual uint32_t recordingMs() = 0;
     virtual int recordingLevel() = 0;  // 0..100
-    // Uploads the last recording. status "" = no network (kept for later).
-    virtual VoiceResult sendRecording() = 0;
+    // Continuous dictation: each passage (cut at a pause) is sent while the
+    // recording goes on; stopRecording sends the rest. The answers so far.
+    virtual Dictation dictation() = 0;
     virtual bool createTasks(const std::vector<Draft>& drafts, const std::string& transcript) = 0;
     // Pairing and settings.
     virtual bool paired() = 0;

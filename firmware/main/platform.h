@@ -37,7 +37,7 @@ public:
     void cancelRecording() override;
     uint32_t recordingMs() override;
     int recordingLevel() override;
-    dory::VoiceResult sendRecording() override;
+    dory::Dictation dictation() override;
     bool createTasks(const std::vector<dory::Draft>& drafts, const std::string& transcript) override;
     bool paired() override;
     std::string startPairing() override;
@@ -83,6 +83,14 @@ private:
     void* worker_ = nullptr;
     std::vector<Action> queue_;
     std::string etag_, pairingId_, pairingSecret_;
+    // Continuous dictation: the voice task sends each passage (audio.h).
+    static void voiceTask(void* self);
+    void sendPassage(size_t from, size_t to, uint32_t gen);
+    std::mutex voiceMu_;  // dict_, dictGen_, and audio's passage state
+    dory::Dictation dict_;
+    uint32_t dictGen_ = 0;
+    bool dictActive_ = false;
+    void* voice_ = nullptr;
     int resumeSound_ = -1;  // sound paused by a dictation
     int playing_ = -1;      // index in soundList()
 public:

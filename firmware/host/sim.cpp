@@ -49,8 +49,24 @@ int main(int argc, char** argv) {
     ok &= shot("02c-taches-a-venir");
     press(Key::Back, Press::HoldStart);
     ok &= shot("04-dictee");
-    fake.voice = sampleVoice();
-    press(Key::Back, Press::HoldEnd);  // tick sends the recording
+    {
+        // Continuous dictation: two passages back while BOOT is still held.
+        dory::VoiceResult all = sampleVoice(), first = all, second = all, last = all;
+        first.drafts.resize(1);
+        first.transcript = "Appeler le plombier mardi 9h, urgent.";
+        second.transcript = "Acheter du pain demain.";
+        last.transcript = "Et réserver le resto pour samedi soir.";
+        second.drafts = {all.drafts[1]};
+        last.drafts = {all.drafts[2]};
+        fake.passage(first);
+        fake.passage(second);
+        fake.dict.pending = 1;
+        shell.tick(now += 10);
+        ok &= shot("04b-dictee-en-cours");
+        fake.dict.pending = 0;
+        fake.voice = last;
+    }
+    press(Key::Back, Press::HoldEnd);  // the last passage, then the validation
     ok &= shot("05-validation");
     press(Key::Back);
     press(Key::Back);  // home
