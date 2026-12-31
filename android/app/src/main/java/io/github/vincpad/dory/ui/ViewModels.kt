@@ -356,15 +356,57 @@ class QuickAddViewModel
         private val api: PocketBase,
         private val repo: TaskRepository,
         private val clock: Clock,
+        db: AppDatabase,
     ) : ViewModel() {
         val state = MutableStateFlow<QuickAddState>(QuickAddState.Idle)
 
         val dueCounts = repo.observeDueCounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+        /** Projects a task can be filed into, the inboxes first. */
+        val projects =
+            db
+                .refs()
+                .observeProjects()
+                .map { all ->
+                    all
+                        .filter { !it.archived && it.deletedAt.isEmpty() }
+                        .sortedWith(compareBy({ !it.isInbox }, { it.position }, { it.name }))
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** Inbox of the default space: the project when none is chosen. */
+        val inboxId = MutableStateFlow("")
+
+        init {
+            viewModelScope.launch { inboxId.value = repo.defaultInboxId() }
+        }
+
+        /** Saves the text as typed, without the LLM. */
+        fun createDirect(
+            title: String,
+            projectId: String,
+            due: io.github.vincpad.dory.domain.Due,
+            priority: Int,
+            onSaved: (String) -> Unit,
+        ) = viewModelScope.launch {
+            if (title.isBlank()) return@launch
+            val draft =
+                Draft(
+                    title = title.trim(),
+                    projectId = projectId,
+                    dueDate = due.date?.toString().orEmpty(),
+                    dueTime = if (due.date == null) "" else due.time,
+                    rrule = if (due.date == null) "" else due.rrule,
+                    priority = priority,
+                )
+            val task = repo.createFromDraft(draft, rawText = "")
+            onSaved(task.title)
+        }
+
         /** Parses [text]; offline or provider failure saves it as to_parse. */
         fun analyze(
             text: String,
             onSavedRaw: () -> Unit,
+            fill: (Draft) -> Draft = { it },
         ) = viewModelScope.launch {
             if (text.isBlank()) return@launch
             state.value = QuickAddState.Analyzing
@@ -377,7 +419,7 @@ class QuickAddViewModel
                 }
             val draft = response?.draft
             if (response?.status == "ok" && draft != null) {
-                state.value = QuickAddState.Preview(draft, text.trim(), response.provider == "fake")
+                state.value = QuickAddState.Preview(fill(draft), text.trim(), response.provider == "fake")
             } else {
                 repo.createToParse(text.trim())
                 state.value = QuickAddState.Idle

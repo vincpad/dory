@@ -52,6 +52,11 @@
     <string name="quick_add">Ajouter une tâche</string>
     <string name="quick_add_hint">Ex. « appeler le plombier mardi 9h urgent »</string>
     <string name="analyze">Analyser</string>
+    <string name="quick_add_title_hint">Nom de la tâche</string>
+    <string name="quick_add_date">Date</string>
+    <string name="quick_add_priority">Priorité</string>
+    <string name="quick_add_send">Ajouter la tâche</string>
+    <string name="quick_add_analyze">Analyser avec l\'IA (date, projet, sous-tâches…)</string>
     <string name="analyzing">Analyse…</string>
     <string name="saved_offline">Hors connexion : tâche enregistrée, elle sera analysée plus tard.</string>
     <string name="saved">« %1$s » ajoutée.</string>
