@@ -24,10 +24,10 @@ jobs:
 
       - name: Release key
         env:
-          KEYSTORE_BASE64: ${{ secrets.FAROUK_KEYSTORE_BASE64 || secrets.DORY_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.DORY_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret FAROUK_KEYSTORE_BASE64 missing (see scripts/release-key.sh)"
+            echo "::error::Secret DORY_KEYSTORE_BASE64 missing (see scripts/release-key.sh)"
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -37,9 +37,9 @@ jobs:
         env:
           FAROUK_VERSION: ${{ github.ref_name }}
           FAROUK_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          FAROUK_KEYSTORE_PASSWORD: ${{ secrets.FAROUK_KEYSTORE_PASSWORD || secrets.DORY_KEYSTORE_PASSWORD }}
-          FAROUK_KEY_ALIAS: ${{ secrets.FAROUK_KEY_ALIAS || secrets.DORY_KEY_ALIAS }}
-          FAROUK_KEY_PASSWORD: ${{ secrets.FAROUK_KEY_PASSWORD || secrets.DORY_KEY_PASSWORD }}
+          FAROUK_KEYSTORE_PASSWORD: ${{ secrets.DORY_KEYSTORE_PASSWORD }}
+          FAROUK_KEY_ALIAS: ${{ secrets.DORY_KEY_ALIAS }}
+          FAROUK_KEY_PASSWORD: ${{ secrets.DORY_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Check the signature

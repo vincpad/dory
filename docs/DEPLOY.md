@@ -81,9 +81,9 @@ Chaque tag `vX.Y.Z` publie aussi un APK signé dans une release GitHub (`.github
 
 **Clé de signature**, une seule fois :
 
-1. `scripts/release-key.sh` crée la clé dans `~/.farouk-release/` et affiche son mot de passe.
+1. `scripts/release-key.sh` crée la clé dans `~/.dory-release/` et affiche son mot de passe.
 2. Garder le fichier `.jks` et le mot de passe dans un gestionnaire de mots de passe. Une autre clé ne peut pas mettre à jour l'app installée : il faudrait la désinstaller sur chaque téléphone.
-3. Dans GitHub (*Settings → Secrets and variables → Actions*), créer `FAROUK_KEYSTORE_BASE64`, `FAROUK_KEYSTORE_PASSWORD`, `FAROUK_KEY_PASSWORD` et `FAROUK_KEY_ALIAS`, avec les valeurs affichées par le script.
+3. Dans GitHub (*Settings → Secrets and variables → Actions*), créer `DORY_KEYSTORE_BASE64`, `DORY_KEYSTORE_PASSWORD`, `DORY_KEY_PASSWORD` et `DORY_KEY_ALIAS` (noms gardés de l'ancien nom du projet), avec les valeurs affichées par le script.
 
 **Sur le téléphone** :
 
