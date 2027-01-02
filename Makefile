@@ -100,7 +100,7 @@ EINK_PY ?= $(shell brew --prefix esptool 2>/dev/null)/libexec/bin/python
 EINK_PORT ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
 firmware: ## Build the e-ink firmware (ESP-IDF in Docker), version FW_VERSION
-	docker run --rm -e DORY_VERSION="$(FW_VERSION)" -v "$(CURDIR)/firmware":/project -w /project \
+	docker run --rm -e FAROUK_VERSION="$(FW_VERSION)" -v "$(CURDIR)/firmware":/project -w /project \
 		espressif/idf:v5.5.6 idf.py reconfigure build
 
 firmware-test: ## Unit tests of the firmware's portable core (host build)
@@ -117,7 +117,7 @@ firmware-flash: ## Flash the board over USB (esptool on the Mac: brew install es
 
 firmware-publish: firmware ## Offer a new firmware build to the displays of the make dev stack (OTA)
 	$(COMPOSE_DEV) exec -T pocketbase mkdir -p /pb/pb_data/firmware
-	$(COMPOSE_DEV) cp firmware/build/dory.bin pocketbase:/pb/pb_data/firmware/dory.bin
+	$(COMPOSE_DEV) cp firmware/build/farouk.bin pocketbase:/pb/pb_data/firmware/farouk.bin
 	@echo "Offered: $(FW_VERSION) (Réglages → Mise à jour on the display)"
 
 firmware-fonts: ## Regenerate the bitmap fonts (Inter) of the firmware
@@ -145,9 +145,9 @@ emulator: ## Start the headless test emulator (AVD todo_api)
 emulator-gui: ## Start the emulator with a window, install the debug app, forward the dev stack
 	WINDOW=1 ANDROID_HOME="$(ANDROID_SDK)" ./scripts/emulator.sh
 	cd android && ANDROID_HOME="$(ANDROID_SDK)" JAVA_HOME="$(ANDROID_JAVA)" ./gradlew -q installDebug
-	"$(ANDROID_SDK)/platform-tools/adb" -e shell pm grant io.github.vincpad.dory android.permission.ACCESS_LOCAL_NETWORK
-	"$(ANDROID_SDK)/platform-tools/adb" -e shell pm grant io.github.vincpad.dory android.permission.POST_NOTIFICATIONS
-	"$(ANDROID_SDK)/platform-tools/adb" -e shell am start -n io.github.vincpad.dory/.MainActivity >/dev/null
+	"$(ANDROID_SDK)/platform-tools/adb" -e shell pm grant io.github.vincpad.farouk android.permission.ACCESS_LOCAL_NETWORK
+	"$(ANDROID_SDK)/platform-tools/adb" -e shell pm grant io.github.vincpad.farouk android.permission.POST_NOTIFICATIONS
+	"$(ANDROID_SDK)/platform-tools/adb" -e shell am start -n io.github.vincpad.farouk/.MainActivity >/dev/null
 
 eval-parse: ## MANUAL: replay parse_cases.json against real Gemini (uses quota). ARGS="-only=recurrence"
 	@test -f .env || { echo "eval-parse needs GEMINI_API_KEY in .env"; exit 2; }

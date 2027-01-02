@@ -16,7 +16,7 @@ constexpr int kRepeatEveryMs = 180;
 
 struct Button {
     gpio_num_t pin;
-    dory::Key key;
+    farouk::Key key;
     bool down = false;       // debounced state
     int stableMs = 0;        // time the raw level has differed from `down`
     int heldMs = 0;
@@ -25,18 +25,18 @@ struct Button {
 };
 
 Button keys[] = {
-    {board::kKeyUp, dory::Key::Up},
-    {board::kKeyDown, dory::Key::Down},
-    {board::kKeyOk, dory::Key::Ok},
-    {board::kKeyBoot, dory::Key::Back},
+    {board::kKeyUp, farouk::Key::Up},
+    {board::kKeyDown, farouk::Key::Down},
+    {board::kKeyOk, farouk::Key::Ok},
+    {board::kKeyBoot, farouk::Key::Back},
 };
 QueueHandle_t out;
 volatile bool swap = false;
 
-void send(dory::Key k, dory::Press p) {
-    if (swap && k == dory::Key::Up) k = dory::Key::Down;
-    else if (swap && k == dory::Key::Down) k = dory::Key::Up;
-    dory::Event e{k, p};
+void send(farouk::Key k, farouk::Press p) {
+    if (swap && k == farouk::Key::Up) k = farouk::Key::Down;
+    else if (swap && k == farouk::Key::Down) k = farouk::Key::Up;
+    farouk::Event e{k, p};
     xQueueSend(out, &e, 0);
 }
 
@@ -44,35 +44,35 @@ void pressed(Button& b) {
     b.heldMs = 0;
     b.fired = false;
     // ▲▼ react at once, then repeat while held.
-    if (b.key == dory::Key::Up || b.key == dory::Key::Down) {
-        send(b.key, dory::Press::Short);
+    if (b.key == farouk::Key::Up || b.key == farouk::Key::Down) {
+        send(b.key, farouk::Press::Short);
         b.nextRepeatMs = kRepeatDelayMs;
     }
 }
 
 void released(Button& b) {
-    if (b.key == dory::Key::Ok && !b.fired) send(b.key, dory::Press::Short);
-    if (b.key == dory::Key::Back) send(b.key, b.fired ? dory::Press::HoldEnd : dory::Press::Short);
+    if (b.key == farouk::Key::Ok && !b.fired) send(b.key, farouk::Press::Short);
+    if (b.key == farouk::Key::Back) send(b.key, b.fired ? farouk::Press::HoldEnd : farouk::Press::Short);
 }
 
 void held(Button& b) {
     b.heldMs += kPollMs;
     switch (b.key) {
-        case dory::Key::Ok:
+        case farouk::Key::Ok:
             if (!b.fired && b.heldMs >= kOkLongMs) {
                 b.fired = true;
-                send(b.key, dory::Press::Long);
+                send(b.key, farouk::Press::Long);
             }
             break;
-        case dory::Key::Back:
+        case farouk::Key::Back:
             if (!b.fired && b.heldMs >= kBootHoldMs) {
                 b.fired = true;
-                send(b.key, dory::Press::HoldStart);
+                send(b.key, farouk::Press::HoldStart);
             }
             break;
         default:
             if (b.heldMs >= b.nextRepeatMs) {
-                send(b.key, dory::Press::Repeat);
+                send(b.key, farouk::Press::Repeat);
                 b.nextRepeatMs += kRepeatEveryMs;
             }
     }
@@ -111,7 +111,7 @@ void start(QueueHandle_t queue) {
         // A key already down at boot (the one that woke us) is ignored until
         // released, except BOOT: held from sleep, it still starts a dictation.
         b.down = gpio_get_level(b.pin) == 0;
-        b.fired = b.key != dory::Key::Back;
+        b.fired = b.key != farouk::Key::Back;
     }
     xTaskCreate(task, "buttons", 3072, nullptr, 10, nullptr);
 }

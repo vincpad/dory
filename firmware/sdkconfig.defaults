@@ -21,13 +21,13 @@ CONFIG_FATFS_MAX_LFN=255
 CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FATFS_CODEPAGE_850=y
 
-# OTA from the Dory server: a new image that does not confirm itself
+# OTA from the Farouk server: a new image that does not confirm itself
 # (30 s of normal running) is rolled back at the next reset.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 # The microSD as a USB drive (Sons → Carte SD sur l'ordinateur).
 CONFIG_TINYUSB_MSC_ENABLED=y
 CONFIG_TINYUSB_MSC_BUFSIZE=8192
-CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="Dory"
-CONFIG_TINYUSB_DESC_PRODUCT_STRING="Dory e-ink"
-CONFIG_TINYUSB_DESC_MSC_STRING="Carte SD Dory"
+CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="Farouk"
+CONFIG_TINYUSB_DESC_PRODUCT_STRING="Farouk e-ink"
+CONFIG_TINYUSB_DESC_MSC_STRING="Carte SD Farouk"

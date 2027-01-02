@@ -1,4 +1,4 @@
-// Wi-Fi, clock (SNTP) and HTTP to the Dory server.
+// Wi-Fi, clock (SNTP) and HTTP to the Farouk server.
 #pragma once
 #include <cstddef>
 #include <cstdint>

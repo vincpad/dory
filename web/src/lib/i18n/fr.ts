@@ -1,6 +1,6 @@
 // French UI strings. Code stays in English; every user-visible text lives here.
 export const t = {
-	app: { name: 'Dory' },
+	app: { name: 'Farouk' },
 	common: {
 		unknown: 'Inconnu',
 		cancel: 'Annuler',
@@ -216,7 +216,7 @@ export const t = {
 	},
 	displays: {
 		title: 'Écrans e-ink',
-		hint: 'Sur l’écran : Réglages → Associer à Dory, puis saisissez le code affiché.',
+		hint: 'Sur l’écran : Réglages → Associer à Farouk, puis saisissez le code affiché.',
 		code: 'Code affiché sur l’écran',
 		pair: 'Associer',
 		paired: (name: string) => `« ${name} » est associé.`,

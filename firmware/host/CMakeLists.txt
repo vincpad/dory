@@ -2,7 +2,7 @@
 # Runs in the espressif/idf image (make firmware-test / firmware-sim), which
 # provides g++ and the cJSON sources of ESP-IDF's json component.
 cmake_minimum_required(VERSION 3.16)
-project(dory_host CXX C)
+project(farouk_host CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra -Werror -Wno-unused-parameter)

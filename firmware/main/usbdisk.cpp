@@ -10,16 +10,16 @@ namespace usbdisk {
 namespace {
 
 const char* TAG = "usbdisk";
-dory::UsbDisk st = dory::UsbDisk::Off;
+farouk::UsbDisk st = farouk::UsbDisk::Off;
 
 }  // namespace
 
 void start() {
-    if (st != dory::UsbDisk::Off) return;
+    if (st != farouk::UsbDisk::Off) return;
     sdmmc_card_t* card = sdcard::releaseForUsb();
     if (!card) {
         ESP_LOGW(TAG, "no card");
-        st = dory::UsbDisk::NoCard;
+        st = farouk::UsbDisk::NoCard;
         return;
     }
     ESP_LOGW(TAG, "the USB serial console stops now; it comes back after a restart");
@@ -29,20 +29,20 @@ void start() {
     tinyusb_msc_sdmmc_config_t msc = {};
     msc.card = card;
     if (tinyusb_msc_storage_init_sdmmc(&msc) != ESP_OK) {
-        st = dory::UsbDisk::NoCard;
+        st = farouk::UsbDisk::NoCard;
         return;
     }
     tinyusb_config_t usb = {};
     if (tinyusb_driver_install(&usb) != ESP_OK) {
-        st = dory::UsbDisk::NoCard;
+        st = farouk::UsbDisk::NoCard;
         return;
     }
-    st = dory::UsbDisk::Waiting;
+    st = farouk::UsbDisk::Waiting;
 }
 
-dory::UsbDisk state() {
-    if (st == dory::UsbDisk::Waiting || st == dory::UsbDisk::Connected)
-        st = tud_mounted() ? dory::UsbDisk::Connected : dory::UsbDisk::Waiting;
+farouk::UsbDisk state() {
+    if (st == farouk::UsbDisk::Waiting || st == farouk::UsbDisk::Connected)
+        st = tud_mounted() ? farouk::UsbDisk::Connected : farouk::UsbDisk::Waiting;
     return st;
 }
 

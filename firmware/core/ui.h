@@ -14,7 +14,7 @@
 #include "setup.h"
 #include "weather.h"
 
-namespace dory {
+namespace farouk {
 
 enum class Key { Up, Down, Ok, Back };
 // Short: released quickly. Long: ● held 0.8 s. Repeat: ▲▼ held.
@@ -37,7 +37,7 @@ struct Status {
     Weather weather;  // ambient screen
 };
 
-// Firmware update (OTA) from the Dory server, run in the background by the
+// Firmware update (OTA) from the Farouk server, run in the background by the
 // platform; the screen polls it.
 struct UpdateState {
     enum Phase { Idle, Checking, UpToDate, Available, Downloading, Installed, Failed };
@@ -195,4 +195,4 @@ std::string upper(std::string_view s);
 
 std::unique_ptr<View> makeLauncher();
 
-}  // namespace dory
+}  // namespace farouk

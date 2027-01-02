@@ -1,4 +1,4 @@
-// The device's implementation of dory::Services: Dory server calls (queued
+// The device's implementation of farouk::Services: Farouk server calls (queued
 // when offline), sync of the task list, pairing, settings. Audio: audio.h.
 #pragma once
 #include <mutex>
@@ -8,10 +8,10 @@
 #include "sdcard.h"
 #include "ui.h"
 
-class Platform : public dory::Services {
+class Platform : public farouk::Services {
 public:
-    dory::TodayData data;
-    dory::Status status;
+    farouk::TodayData data;
+    farouk::Status status;
 
     void loadCache();
     // Replays queued actions, then fetches the list (ETag). True if it changed.
@@ -28,18 +28,18 @@ public:
     bool refreshWeather();
     uint32_t weatherAtMs = 0;
 
-    bool completeTask(const dory::Task& t) override;
-    bool postpone(const dory::Task& t, const std::string& date) override;
-    bool setPriority(const dory::Task& t, int priority) override;
-    bool deleteTask(const dory::Task& t) override;
+    bool completeTask(const farouk::Task& t) override;
+    bool postpone(const farouk::Task& t, const std::string& date) override;
+    bool setPriority(const farouk::Task& t, int priority) override;
+    bool deleteTask(const farouk::Task& t) override;
     bool startRecording() override;
     void stopRecording() override;
     void cancelRecording() override;
     uint32_t recordingMs() override;
     int recordingLevel() override;
-    dory::Dictation dictation() override;
+    farouk::Dictation dictation() override;
     bool retryDictation() override;
-    bool createTasks(const std::vector<dory::Draft>& drafts, const std::string& transcript) override;
+    bool createTasks(const std::vector<farouk::Draft>& drafts, const std::string& transcript) override;
     bool paired() override;
     std::string startPairing() override;
     int pollPairing() override;
@@ -57,12 +57,12 @@ public:
     void setVolume(int v) override;
     void checkUpdate() override;
     void installUpdate() override;
-    dory::UpdateState updateState() override;
+    farouk::UpdateState updateState() override;
     void restart() override;
     void startUsbDisk() override;
-    dory::UsbDisk usbDiskState() override;
+    farouk::UsbDisk usbDiskState() override;
     void startSetup() override;
-    dory::SetupState setupState() override;
+    farouk::SetupState setupState() override;
     void stopSetup() override;
 
     void unpair();
@@ -91,7 +91,7 @@ private:
     static void voiceTask(void* self);
     void sendPassage(size_t from, size_t to, uint32_t gen);
     std::mutex voiceMu_;  // dict_, dictGen_, and audio's passage state
-    dory::Dictation dict_;
+    farouk::Dictation dict_;
     struct Range {
         size_t from, to;
     };

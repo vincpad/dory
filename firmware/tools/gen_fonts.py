@@ -68,7 +68,7 @@ def main(dest):
         "// Inter, SIL Open Font License 1.1 (core/FONTS-LICENSE.md).",
         '#include "fonts.h"',
         "",
-        "namespace dory::fonts {",
+        "namespace farouk::fonts {",
     ]
     for name, file, size in FONTS:
         gl, ascent, descent = glyphs(DIR + file, size)
@@ -87,7 +87,7 @@ def main(dest):
         lines.append("};")
         lines.append(f"const Font {name} = {{{name}_glyphs, {len(entries)}, {name}_bitmap, {ascent}, {descent}}};")
         lines.append("")
-    lines.append("}  // namespace dory::fonts")
+    lines.append("}  // namespace farouk::fonts")
     with open(dest, "w") as f:
         f.write("\n".join(lines) + "\n")
 

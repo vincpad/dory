@@ -8,7 +8,7 @@
 #include "qrcodegen.h"
 #include "sounds.h"
 
-namespace dory {
+namespace farouk {
 
 using namespace fonts;
 
@@ -354,7 +354,7 @@ public:
         Dictation d = s.services().dictation();
         int n = static_cast<int>(d.result.drafts.size());
         c.textCenter(240, 470, n > 0 ? plural(n, "tâche comprise", "tâches comprises") + " pour l'instant"
-                                     : std::string("Envoi au serveur Dory"),
+                                     : std::string("Envoi au serveur Farouk"),
                      r18, B);
         draw::footer(c, "Quelques secondes…", "");
     }
@@ -373,7 +373,7 @@ public:
         } else if (r.status == "ok") {
             s.replace(std::make_unique<ValidationView>(std::move(r), d.lost));
         } else {
-            s.replace(std::make_unique<DictationFailedView>(r.status.empty()   ? "Pas de connexion au serveur Dory."
+            s.replace(std::make_unique<DictationFailedView>(r.status.empty()   ? "Pas de connexion au serveur Farouk."
                                                             : r.error == "quota" ? "Quota d'analyse atteint."
                                                                                  : "Analyse impossible pour l'instant."));
         }
@@ -514,7 +514,7 @@ public:
         const int listBottom = s.bannerActive() ? 662 : kBottom - 6;
         if (!s.services().paired()) {
             int y = 160;
-            for (auto& l : Canvas::wrap("Associez l'écran à votre compte : menu d'apps → Réglages → Associer à Dory.",
+            for (auto& l : Canvas::wrap("Associez l'écran à votre compte : menu d'apps → Réglages → Associer à Farouk.",
                                         r22, 420, 6)) {
                 c.text(30, y, l, r22, B);
                 y += 34;
@@ -742,7 +742,7 @@ private:
 class PairingView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
-        draw::statusBar(c, "Associer à Dory", s.status());
+        draw::statusBar(c, "Associer à Farouk", s.status());
         if (state_ == 0 && code_.empty()) {
             c.textCenter(240, 300, "Demande d'un code…", r22, B);
         } else if (state_ == 1) {
@@ -756,7 +756,7 @@ public:
                 y += 34;
             }
         } else {
-            c.text(30, 120, "Code à saisir dans Dory :", r22, B);
+            c.text(30, 120, "Code à saisir dans Farouk :", r22, B);
             std::string shown = code_.size() == 6 ? code_.substr(0, 3) + "-" + code_.substr(3) : code_;
             c.textCenter(240, 250, shown, b58, B);
             int y = 340;
@@ -831,7 +831,7 @@ void drawEntries(Canvas& c, const std::vector<Entry>& entries, int selected, int
     }
 }
 
-// Firmware update from the Dory server (Réglages → Mise à jour). The platform
+// Firmware update from the Farouk server (Réglages → Mise à jour). The platform
 // works in the background; tick() polls its state and redraws on a change.
 class UpdateView : public View {
 public:
@@ -847,11 +847,11 @@ public:
             case UpdateState::Idle:
             case UpdateState::Checking:
                 title = "Recherche…";
-                body = "Le serveur Dory est interrogé.";
+                body = "Le serveur Farouk est interrogé.";
                 line1 = "BOOT : retour";
                 break;
             case UpdateState::UpToDate:
-                title = "Dory est à jour";
+                title = "Farouk est à jour";
                 body = "Le serveur ne propose pas d'autre version.";
                 break;
             case UpdateState::Available:
@@ -976,7 +976,7 @@ public:
             int y = para("Wi-Fi : " + st.wifi, 280);
             y = para("Serveur : " + st.server, y + 6, r18, 3);
             para(s.services().paired() ? "L'écran reste associé à votre compte."
-                                       : "Étape suivante : associer l'écran à votre compte Dory.",
+                                       : "Étape suivante : associer l'écran à votre compte Farouk.",
                  y + 24);
             draw::footer(c, s.services().paired() ? "● Terminer" : "● Associer", "");
             return;
@@ -1047,12 +1047,12 @@ public:
             if (sp.id == sv.space()) space = sp.name;
         std::string wifi = sv.wifiName();
         entries_ = {
-            {"Associer à Dory", sv.paired() ? "Associé · ● pour associer à nouveau" : "Non associé"},
+            {"Associer à Farouk", sv.paired() ? "Associé · ● pour associer à nouveau" : "Non associé"},
             {"Wi-Fi et serveur", wifi.empty() ? "Non configuré · ● pour régler" : wifi + " · ● pour changer"},
             {"Espace affiché", space},
             {"Sens de l'écran", sv.flipped() ? "Retourné · ● pour changer" : "Normal · ● pour changer"},
             {"Mise à jour", "Version " + sv.version() + " · ● pour rechercher"},
-            {"À propos", "Dory " + sv.version()},
+            {"À propos", "Farouk " + sv.version()},
         };
         drawEntries(c, entries_, selected_, 58, 92);
         draw::footer(c, "▲▼ Choisir · ● Ouvrir ou changer", "BOOT : retour");
@@ -1090,9 +1090,9 @@ public:
                     break;
                 case 4: s.push(std::make_unique<UpdateView>()); break;
                 default:
-                    s.push(std::make_unique<MessageView>("À propos", "Dory " + sv.version() +
+                    s.push(std::make_unique<MessageView>("À propos", "Farouk " + sv.version() +
                                                                        " — tâches sur écran e-ink. Code source : "
-                                                                       "github.com/vincpad/dory"));
+                                                                       "github.com/vincpad/farouk"));
             }
         }
     }
@@ -1276,7 +1276,7 @@ private:
 class LauncherView : public View {
 public:
     void render(Canvas& c, Shell& s) override {
-        draw::statusBar(c, "Dory", s.status());
+        draw::statusBar(c, "Farouk", s.status());
         const TodayData& d = s.data();
         std::string tasksSub;
         if (!s.services().paired()) tasksSub = "Non associé";
@@ -1477,11 +1477,11 @@ void Shell::renderAmbient(Canvas& c) {
     c.clear(Wh);
     const TodayData& d = data_;
     if (!d.valid) {
-        c.text(30, 140, "Dory", b58, B);
+        c.text(30, 140, "Farouk", b58, B);
         int y = 220;
         for (auto& l : Canvas::wrap(services_.paired() ? "Pas encore de données : l'écran se met à jour dès qu'il "
                                                          "est connecté."
-                                                       : "Associez l'écran : Réglages → Associer à Dory.",
+                                                       : "Associez l'écran : Réglages → Associer à Farouk.",
                                     r22, 420, 5)) {
             c.text(30, y, l, r22, B);
             y += 34;
@@ -1553,4 +1553,4 @@ void Shell::renderAmbient(Canvas& c) {
            r16, B);
 }
 
-}  // namespace dory
+}  // namespace farouk

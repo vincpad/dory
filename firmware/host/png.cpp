@@ -28,8 +28,8 @@ void chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_
 
 }  // namespace
 
-bool writePng(const dory::Canvas& c, const std::string& path) {
-    const int w = dory::Canvas::kWidth, h = dory::Canvas::kHeight;
+bool writePng(const farouk::Canvas& c, const std::string& path) {
+    const int w = farouk::Canvas::kWidth, h = farouk::Canvas::kHeight;
     std::vector<uint8_t> raw;
     for (int y = 0; y < h; y++) {
         raw.push_back(0);  // no filter

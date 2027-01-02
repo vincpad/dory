@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace dory {
+namespace farouk {
 
 namespace {
 constexpr double kAboveFloorDb = 10;  // speech: this far above the noise
@@ -71,4 +71,4 @@ VoiceResult finalResult(const Dictation& d) {
     return r;
 }
 
-}  // namespace dory
+}  // namespace farouk

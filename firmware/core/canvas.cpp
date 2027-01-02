@@ -4,7 +4,7 @@
 #include <cstring>
 #include <cstdlib>
 
-namespace dory {
+namespace farouk {
 
 const Glyph* Font::find(uint32_t cp) const {
     int lo = 0, hi = count - 1;
@@ -279,4 +279,4 @@ std::vector<std::string> Canvas::wrap(std::string_view s, const Font& f, int max
     return lines;
 }
 
-}  // namespace dory
+}  // namespace farouk

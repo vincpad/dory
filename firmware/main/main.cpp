@@ -1,4 +1,4 @@
-// Dory e-ink: main loop. Buttons and the console feed events to the shell
+// Farouk e-ink: main loop. Buttons and the console feed events to the shell
 // (core/ui.h), which renders frames pushed to the panel; idle, the device
 // shows the ambient screen and sleeps.
 #include <cstring>
@@ -27,7 +27,7 @@
 
 namespace {
 
-const char* TAG = "dory";
+const char* TAG = "farouk";
 constexpr uint32_t kIdleMs = 60 * 1000;            // then the ambient screen and sleep
 constexpr uint32_t kSyncEveryMs = 10 * 60 * 1000;  // while awake
 constexpr uint64_t kSleepSyncUs = 30ULL * 60 * 1000 * 1000;
@@ -49,13 +49,13 @@ void freshWeather() {
         platform.refreshWeather();
 }
 
-void render(dory::Shell& shell, dory::Refresh mode) {
-    dory::Canvas canvas(frame, platform.flipped());
+void render(farouk::Shell& shell, farouk::Refresh mode) {
+    farouk::Canvas canvas(frame, platform.flipped());
     shell.render(canvas);
     display::show(frame, mode);
 }
 
-void command(const char* line, dory::Shell& shell) {
+void command(const char* line, farouk::Shell& shell) {
     std::string l(line);
     auto arg = [&](size_t n) { return l.size() > n ? l.substr(n) : std::string(); };
     if (l.rfind("wifi ", 0) == 0) {
@@ -78,7 +78,7 @@ void command(const char* line, dory::Shell& shell) {
         settings::set(settings::kServer, arg(7));
         std::printf("OK server %s\n", arg(7).c_str());
     } else if (l == "shot") {
-        console::printShot(frame, dory::Canvas::kBytes);
+        console::printShot(frame, farouk::Canvas::kBytes);
     } else if (l == "sync") {
         bool changed = platform.sync();
         std::printf("OK sync changed=%d online=%d paired=%d\n", changed, net::online(), platform.paired());
@@ -150,10 +150,10 @@ void command(const char* line, dory::Shell& shell) {
 }
 
 // Ambient screen, light sleep until a key or the sync timer, then back.
-void sleepCycle(dory::Shell& shell) {
+void sleepCycle(farouk::Shell& shell) {
     for (;;) {
         platform.status.time = net::timeHHMM();
-        dory::Canvas canvas(frame, platform.flipped());
+        farouk::Canvas canvas(frame, platform.flipped());
         shell.renderAmbient(canvas);
         display::showAndSleep(frame);
         net::stop();
@@ -186,13 +186,13 @@ void sleepCycle(dory::Shell& shell) {
 
 extern "C" void app_main() {
     settings::init();
-    events = xQueueCreate(16, sizeof(dory::Event));
+    events = xQueueCreate(16, sizeof(farouk::Event));
     commands = xQueueCreate(4, sizeof(console::Command));
     console::start(events, commands);
     ESP_LOGI(TAG, "pmic: %s", pmic::init() ? "ok" : "absent");
     pmic::enableKeyIrq();
     ESP_LOGI(TAG, "%s", pmic::dump().c_str());
-    frame = static_cast<uint8_t*>(heap_caps_malloc(dory::Canvas::kBytes, MALLOC_CAP_SPIRAM));
+    frame = static_cast<uint8_t*>(heap_caps_malloc(farouk::Canvas::kBytes, MALLOC_CAP_SPIRAM));
     ESP_LOGI(TAG, "display init, BUSY=%d", gpio_get_level(board::kEpdBusy));
     if (!frame || !display::init()) {
         ESP_LOGE(TAG, "display init failed");
@@ -210,7 +210,7 @@ extern "C" void app_main() {
     sdcard::mount();
     platform.scanSounds();
 
-    dory::Shell shell(platform, platform.data, platform.status);
+    farouk::Shell shell(platform, platform.data, platform.status);
     // First start (no Wi-Fi saved): the setup access point at once.
     if (settings::get(settings::kWifiSsid).empty()) shell.openSetup();
     uint32_t lastInput = nowMs(), lastSync = 0;
@@ -221,7 +221,7 @@ extern "C" void app_main() {
     for (;;) {
         // Every queued key is handled before the next render: presses made
         // during a refresh move the selection several rows at once.
-        dory::Event e;
+        farouk::Event e;
         bool woke = false;
         for (TickType_t wait = pdMS_TO_TICKS(50); xQueueReceive(events, &e, wait) == pdTRUE; wait = 0) {
             lastInput = nowMs();
@@ -232,7 +232,7 @@ extern "C" void app_main() {
                 ambient = false;
                 woke = true;
                 shell.markFull();
-                if (!(e.key == dory::Key::Back && e.press == dory::Press::HoldStart)) continue;
+                if (!(e.key == farouk::Key::Back && e.press == farouk::Press::HoldStart)) continue;
             }
             shell.handle(e, nowMs());
         }
@@ -260,11 +260,11 @@ extern "C" void app_main() {
             platform.requestSync(weatherDue);
         }
         if (platform.applyPending()) shell.dataChanged();
-        dory::Refresh r = ambient ? dory::Refresh::None : shell.takeRefresh();
-        if (r != dory::Refresh::None) {
+        farouk::Refresh r = ambient ? farouk::Refresh::None : shell.takeRefresh();
+        if (r != farouk::Refresh::None) {
             uint32_t t0 = nowMs();
             render(shell, r);
-            ESP_LOGI(TAG, "frame %s in %u ms", r == dory::Refresh::Full ? "full" : "partial",
+            ESP_LOGI(TAG, "frame %s in %u ms", r == farouk::Refresh::Full ? "full" : "partial",
                      static_cast<unsigned>(nowMs() - t0));
         }
         shell.tick(nowMs());
@@ -279,8 +279,8 @@ extern "C" void app_main() {
         // sound plays: light sleep would stop it).
         // In USB drive mode, light sleep would cut the USB link, and during
         // the Wi-Fi setup the access point: PWR is ignored.
-        dory::UsbDisk usb = platform.usbDiskState();
-        bool usbDrive = usb == dory::UsbDisk::Waiting || usb == dory::UsbDisk::Connected;
+        farouk::UsbDisk usb = platform.usbDiskState();
+        bool usbDrive = usb == farouk::UsbDisk::Waiting || usb == farouk::UsbDisk::Connected;
         if (pmic::takeShortPress() && !usbDrive && !setupap::active()) powerSleep = true;
         if (showAmbient) powerSleep = true;
         if (powerSleep) {
@@ -288,9 +288,9 @@ extern "C" void app_main() {
             freshWeather();
             if (platform.playingSound() >= 0 || showAmbient) {
                 platform.status.time = net::timeHHMM();
-                dory::Canvas canvas(frame, platform.flipped());
+                farouk::Canvas canvas(frame, platform.flipped());
                 shell.renderAmbient(canvas);
-                display::show(frame, dory::Refresh::Full);
+                display::show(frame, farouk::Refresh::Full);
                 ambient = true;
                 showAmbient = false;
             } else {
@@ -310,9 +310,9 @@ extern "C" void app_main() {
             if (pmic::usbPowered() || settings::get(settings::kNoSleep) == "1") {
                 freshWeather();
                 platform.status.time = net::timeHHMM();
-                dory::Canvas canvas(frame, platform.flipped());
+                farouk::Canvas canvas(frame, platform.flipped());
                 shell.renderAmbient(canvas);
-                display::show(frame, dory::Refresh::Full);
+                display::show(frame, farouk::Refresh::Full);
                 ambient = true;
             } else {
                 sleepCycle(shell);

@@ -17,7 +17,7 @@ void init() {
 
 std::string get(const char* key, const std::string& fallback) {
     nvs_handle_t h;
-    if (nvs_open("dory", NVS_READONLY, &h) != ESP_OK) return fallback;
+    if (nvs_open(kNamespace, NVS_READONLY, &h) != ESP_OK) return fallback;
     size_t len = 0;
     std::string out = fallback;
     if (nvs_get_blob(h, key, nullptr, &len) == ESP_OK) {
@@ -30,7 +30,7 @@ std::string get(const char* key, const std::string& fallback) {
 
 void set(const char* key, const std::string& value) {
     nvs_handle_t h;
-    if (nvs_open("dory", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return;
     nvs_set_blob(h, key, value.data(), value.size());
     nvs_commit(h);
     nvs_close(h);
@@ -38,7 +38,7 @@ void set(const char* key, const std::string& value) {
 
 void erase(const char* key) {
     nvs_handle_t h;
-    if (nvs_open("dory", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return;
     nvs_erase_key(h, key);
     nvs_commit(h);
     nvs_close(h);

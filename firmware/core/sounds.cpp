@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace dory::sounds {
+namespace farouk::sounds {
 
 const char* name(int preset) {
     switch (preset) {
@@ -95,4 +95,4 @@ void Generator::fadeOut(int ms) {
     if (gainStep_ <= 0) gainStep_ = 1;
 }
 
-}  // namespace dory::sounds
+}  // namespace farouk::sounds

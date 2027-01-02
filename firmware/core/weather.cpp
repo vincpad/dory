@@ -6,7 +6,7 @@
 
 #include "cJSON.h"
 
-namespace dory {
+namespace farouk {
 
 std::string weatherPath(std::string_view lat, std::string_view lon) {
     return "/v1/forecast?latitude=" + std::string(lat) + "&longitude=" + std::string(lon) +
@@ -148,4 +148,4 @@ void icon(Canvas& c, int code, int x, int y, int s) {
 }
 
 }  // namespace wmo
-}  // namespace dory
+}  // namespace farouk

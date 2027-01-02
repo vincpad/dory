@@ -5,7 +5,7 @@
 #include "ui.h"
 
 namespace buttons {
-// Events go to queue (dory::Event). swapUpDown: the screen is turned around
+// Events go to queue (farouk::Event). swapUpDown: the screen is turned around
 // (flipped), so the rocker's "up" key points down.
 void start(QueueHandle_t queue);
 void setSwapUpDown(bool swap);

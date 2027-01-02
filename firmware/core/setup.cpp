@@ -2,7 +2,7 @@
 
 #include <cctype>
 
-namespace dory::setup {
+namespace farouk::setup {
 
 namespace {
 int hexValue(char c) {
@@ -83,4 +83,4 @@ std::string normalizeServer(std::string_view url) {
     return u;
 }
 
-}  // namespace dory::setup
+}  // namespace farouk::setup

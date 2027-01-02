@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace dory::sounds {
+namespace farouk::sounds {
 
 enum Preset : int { Vacuum = 0, White, Pink, Brown, kCount };
 
@@ -35,4 +35,4 @@ private:
     bool fadingOut_ = false;
 };
 
-}  // namespace dory::sounds
+}  // namespace farouk::sounds

@@ -35,7 +35,7 @@ func withFirmware(image []byte) func(t testing.TB) *tests.TestApp {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "dory.bin"), image, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "farouk.bin"), image, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return app
@@ -43,7 +43,7 @@ func withFirmware(image []byte) func(t testing.TB) *tests.TestApp {
 }
 
 func TestReadFirmwareInfo(t *testing.T) {
-	v, built, err := display.ReadFirmwareInfo(fakeImage("dory", "v0.7.0-3-gabc", 512))
+	v, built, err := display.ReadFirmwareInfo(fakeImage("farouk", "v0.7.0-3-gabc", 512))
 	if err != nil || v != "v0.7.0-3-gabc" || built != "Dec 22 2026 21:30:00" {
 		t.Fatalf("got %q %q %v", v, built, err)
 	}
@@ -56,7 +56,7 @@ func TestReadFirmwareInfo(t *testing.T) {
 }
 
 func TestFirmware(t *testing.T) {
-	image := fakeImage("dory", "v0.7.0-dev", 4096)
+	image := fakeImage("farouk", "v0.7.0-dev", 4096)
 	sum := sha256.Sum256(image)
 	scenarios := []tests.ApiScenario{
 		{
@@ -64,7 +64,7 @@ func TestFirmware(t *testing.T) {
 			ExpectedStatus: 401, ExpectedContent: []string{`"data":{}`}, TestAppFactory: withFirmware(image),
 		},
 		{
-			Name: "binary needs a display token too", Method: http.MethodGet, URL: "/api/display/firmware/dory.bin",
+			Name: "binary needs a display token too", Method: http.MethodGet, URL: "/api/display/firmware/farouk.bin",
 			ExpectedStatus: 401, ExpectedContent: []string{`"data":{}`}, TestAppFactory: withFirmware(image),
 		},
 		{
@@ -86,9 +86,19 @@ func TestFirmware(t *testing.T) {
 			TestAppFactory: withFirmware(image),
 		},
 		{
-			Name: "the image itself", Method: http.MethodGet, URL: "/api/display/firmware/dory.bin",
+			Name: "an image built before the rename is still offered", Method: http.MethodGet, URL: "/api/display/firmware",
+			Headers: as(aliceDisplayToken), ExpectedStatus: 200, ExpectedContent: []string{`"version":"v0.6.9"`},
+			TestAppFactory: withFirmware(fakeImage("dory", "v0.6.9", 4096)),
+		},
+		{
+			Name: "older boards download it at the former name", Method: http.MethodGet, URL: "/api/display/firmware/dory.bin",
+			Headers: as(aliceDisplayToken), ExpectedStatus: 200, ExpectedContent: []string{"v0.7.0-dev"},
+			TestAppFactory: withFirmware(image),
+		},
+		{
+			Name: "the image itself", Method: http.MethodGet, URL: "/api/display/firmware/farouk.bin",
 			Headers: as(bobDisplayToken), ExpectedStatus: 200,
-			ExpectedContent: []string{"v0.7.0-dev", "dory"},
+			ExpectedContent: []string{"v0.7.0-dev", "farouk"},
 			TestAppFactory:  withFirmware(image),
 			AfterTestFunc: func(t testing.TB, _ *tests.TestApp, res *http.Response) {
 				if res.Header.Get("Content-Length") != "4096" || res.Header.Get("Content-Type") != "application/octet-stream" {

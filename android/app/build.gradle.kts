@@ -7,41 +7,41 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
-// Release version from the tag (CI: DORY_VERSION=1.2.3); versionCode grows
+// Release version from the tag (CI: FAROUK_VERSION=1.2.3); versionCode grows
 // with it (1.2.3 -> 10203), as Android and Obtainium require.
-val doryVersion = System.getenv("DORY_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.0"
-val doryVersionCode =
-    doryVersion
+val faroukVersion = System.getenv("FAROUK_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.0"
+val faroukVersionCode =
+    faroukVersion
         .split(".")
         .map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
         .let { (it + listOf(0, 0, 0)).take(3) }
         .let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
 android {
-    namespace = "io.github.vincpad.dory"
+    namespace = "io.github.vincpad.farouk"
     // Latest stable platform (37.2): recent AndroidX libraries need 37.1+.
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "io.github.vincpad.dory"
+        applicationId = "io.github.vincpad.farouk"
         minSdk = 26
         targetSdk = 37
-        versionCode = doryVersionCode
-        versionName = doryVersion
+        versionCode = faroukVersionCode
+        versionName = faroukVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Release key from the environment (CI secrets); never in the repository.
-    val keystore = System.getenv("DORY_KEYSTORE_FILE")
+    val keystore = System.getenv("FAROUK_KEYSTORE_FILE")
     signingConfigs {
         if (keystore != null) {
             create("release") {
                 storeFile = file(keystore)
-                storePassword = System.getenv("DORY_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("DORY_KEY_ALIAS")
-                keyPassword = System.getenv("DORY_KEY_PASSWORD")
+                storePassword = System.getenv("FAROUK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FAROUK_KEY_ALIAS")
+                keyPassword = System.getenv("FAROUK_KEY_PASSWORD")
             }
         }
     }

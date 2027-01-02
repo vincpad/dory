@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace dory {
+namespace farouk {
 
 struct SetupState {
     enum Phase {
@@ -36,9 +36,9 @@ std::string urlDecode(std::string_view s);
 std::string htmlEscape(std::string_view s);
 // The text of a QR code that joins a WPA network (phones' camera apps).
 std::string wifiQr(std::string_view ssid, std::string_view password);
-// « https://dory.example.org/ » → « https://dory.example.org »; "" if it is
+// « https://farouk.example.org/ » → « https://farouk.example.org »; "" if it is
 // not an http(s) URL.
 std::string normalizeServer(std::string_view url);
 
 }  // namespace setup
-}  // namespace dory
+}  // namespace farouk

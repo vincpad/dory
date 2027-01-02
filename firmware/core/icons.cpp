@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace dory::icons {
+namespace farouk::icons {
 
 void tasks(Canvas& c, int x, int y, Color col) {
     c.roundRect(x, y, 40, 40, 6, 4, col);
@@ -70,4 +70,4 @@ void micDisc(Canvas& c, int cx, int cy, int r) {
     c.fillRect(cx - r * 22 / 90, cy + ur + ur / 10 + r * 20 / 90, r * 44 / 90, t, W);
 }
 
-}  // namespace dory::icons
+}  // namespace farouk::icons

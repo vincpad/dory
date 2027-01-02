@@ -7,7 +7,7 @@
 
 #include "canvas.h"
 
-namespace dory {
+namespace farouk {
 
 struct DayForecast {
     std::string date;  // YYYY-MM-DD
@@ -36,4 +36,4 @@ const char* label(int code);
 void icon(Canvas& c, int code, int x, int y, int size);
 }  // namespace wmo
 
-}  // namespace dory
+}  // namespace farouk

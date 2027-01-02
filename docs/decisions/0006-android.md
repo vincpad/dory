@@ -2,7 +2,7 @@
 
 Date : 2026-12-19 · Phase 6 · Statut : adopté
 
-Code : `android/` (application `io.github.vincpad.dory`). Commandes : `make android-test`, `make lint-android`, `make emulator`, `make android-it`.
+Code : `android/` (application `io.github.vincpad.farouk`). Commandes : `make android-test`, `make lint-android`, `make emulator`, `make android-it`.
 
 ## Versions
 

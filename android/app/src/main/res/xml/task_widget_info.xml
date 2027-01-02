@@ -13,5 +13,5 @@
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/glance_default_loading_layout"
-    android:configure="io.github.vincpad.dory.widget.WidgetConfigActivity"
+    android:configure="io.github.vincpad.farouk.widget.WidgetConfigActivity"
     android:widgetFeatures="reconfigurable" />

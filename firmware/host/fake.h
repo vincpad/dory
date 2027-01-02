@@ -6,20 +6,20 @@
 
 #include "ui.h"
 
-struct FakeServices : dory::Services {
+struct FakeServices : farouk::Services {
     std::vector<std::string> calls;
     bool isPaired = true, ok = true, flip = false;
     std::string spaceId, pairCode = "K7P4QX";
     int pollResult = 0;
     uint32_t recMs = 7000;
     int level = 55;
-    dory::VoiceResult voice;  // answer to the last passage, sent by stopRecording
-    dory::Dictation dict;     // passages answered so far
+    farouk::VoiceResult voice;  // answer to the last passage, sent by stopRecording
+    farouk::Dictation dict;     // passages answered so far
 
-    bool completeTask(const dory::Task& t) override { calls.push_back("complete " + t.id); return ok; }
-    bool postpone(const dory::Task& t, const std::string& d) override { calls.push_back("postpone " + t.id + " " + d); return ok; }
-    bool setPriority(const dory::Task& t, int p) override { calls.push_back("priority " + t.id + " " + std::to_string(p)); return ok; }
-    bool deleteTask(const dory::Task& t) override { calls.push_back("delete " + t.id); return ok; }
+    bool completeTask(const farouk::Task& t) override { calls.push_back("complete " + t.id); return ok; }
+    bool postpone(const farouk::Task& t, const std::string& d) override { calls.push_back("postpone " + t.id + " " + d); return ok; }
+    bool setPriority(const farouk::Task& t, int p) override { calls.push_back("priority " + t.id + " " + std::to_string(p)); return ok; }
+    bool deleteTask(const farouk::Task& t) override { calls.push_back("delete " + t.id); return ok; }
     bool startRecording() override {
         calls.push_back("record");
         dict = {};
@@ -32,22 +32,22 @@ struct FakeServices : dory::Services {
     }
     void cancelRecording() override { calls.push_back("cancel"); }
     // A passage answered during the recording (after a pause).
-    void passage(const dory::VoiceResult& r) {
+    void passage(const farouk::VoiceResult& r) {
         dict.pending++;
-        dory::addPassage(dict, r);
+        farouk::addPassage(dict, r);
     }
     uint32_t recordingMs() override { return recMs; }
     int recordingLevel() override { return level; }
-    dory::Dictation dictation() override { return dict; }
-    dory::SetupState setup;
+    farouk::Dictation dictation() override { return dict; }
+    farouk::SetupState setup;
     void startSetup() override {
         calls.push_back("setup");
-        setup.phase = dory::SetupState::Waiting;
-        setup.apName = "Dory-4F2A";
+        setup.phase = farouk::SetupState::Waiting;
+        setup.apName = "Farouk-4F2A";
         setup.apPassword = "kmrtwqpz";
         setup.address = "http://192.168.4.1";
     }
-    dory::SetupState setupState() override { return setup; }
+    farouk::SetupState setupState() override { return setup; }
     void stopSetup() override {
         calls.push_back("stop setup");
         setup = {};
@@ -60,7 +60,7 @@ struct FakeServices : dory::Services {
         dict.done = true;
         return true;
     }
-    bool createTasks(const std::vector<dory::Draft>& d, const std::string&) override {
+    bool createTasks(const std::vector<farouk::Draft>& d, const std::string&) override {
         calls.push_back("create " + std::to_string(d.size()));
         return ok;
     }
@@ -86,32 +86,32 @@ struct FakeServices : dory::Services {
     void setVolume(int v) override { vol = v; }
     // Update: checkUpdate answers at once with `offer` (empty = up to date).
     std::string offer = "v0.7.0";
-    dory::UpdateState update;
+    farouk::UpdateState update;
     void checkUpdate() override {
         calls.push_back("check update");
         update = {};
-        update.phase = offer.empty() ? dory::UpdateState::UpToDate : dory::UpdateState::Available;
+        update.phase = offer.empty() ? farouk::UpdateState::UpToDate : farouk::UpdateState::Available;
         update.version = offer;
         update.size = 1431488;
     }
     void installUpdate() override {
         calls.push_back("install update");
-        update.phase = dory::UpdateState::Downloading;
+        update.phase = farouk::UpdateState::Downloading;
         update.percent = 0;
     }
-    dory::UpdateState updateState() override { return update; }
+    farouk::UpdateState updateState() override { return update; }
     void restart() override { calls.push_back("restart"); }
-    dory::UsbDisk usb = dory::UsbDisk::Off;
+    farouk::UsbDisk usb = farouk::UsbDisk::Off;
     void startUsbDisk() override {
         calls.push_back("usb disk");
-        usb = dory::UsbDisk::Waiting;
+        usb = farouk::UsbDisk::Waiting;
     }
-    dory::UsbDisk usbDiskState() override { return usb; }
+    farouk::UsbDisk usbDiskState() override { return usb; }
 };
 
 // The data of the mockups (docs/eink/mockups), « now » = Tuesday 22 December 2026.
-inline dory::TodayData sampleData() {
-    dory::TodayData d;
+inline farouk::TodayData sampleData() {
+    farouk::TodayData d;
     d.date = "2026-12-22";
     d.timezone = "Europe/Paris";
     d.valid = true;
@@ -134,8 +134,8 @@ inline dory::TodayData sampleData() {
     return d;
 }
 
-inline dory::VoiceResult sampleVoice() {
-    dory::VoiceResult v;
+inline farouk::VoiceResult sampleVoice() {
+    farouk::VoiceResult v;
     v.status = "ok";
     v.transcript = "appeler le plombier mardi 9h urgent, acheter du pain demain et réserver le resto pour samedi soir";
     v.drafts = {

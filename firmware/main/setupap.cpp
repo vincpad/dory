@@ -24,7 +24,7 @@ const char* TAG = "setup";
 constexpr const char* kAddress = "http://192.168.4.1";
 
 std::mutex mu;  // st, nets, request, formError
-dory::SetupState st;
+farouk::SetupState st;
 std::vector<net::Network> nets;
 struct Request {
     bool pending = false;
@@ -84,8 +84,8 @@ void dnsLoop(void*) {
 // --- Setup page ----------------------------------------------------------------
 
 std::string page() {
-    using dory::setup::htmlEscape;
-    dory::SetupState s;
+    using farouk::setup::htmlEscape;
+    farouk::SetupState s;
     std::vector<net::Network> list;
     std::string error;
     {
@@ -102,33 +102,33 @@ std::string page() {
     std::string h =
         "<!doctype html><html lang=fr><head><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>";
-    if (s.phase == dory::SetupState::Connecting) h += "<meta http-equiv=refresh content=2>";
-    h += "<title>Écran Dory</title><style>"
+    if (s.phase == farouk::SetupState::Connecting) h += "<meta http-equiv=refresh content=2>";
+    h += "<title>Écran Farouk</title><style>"
          "body{font:17px/1.45 system-ui,sans-serif;margin:0 auto;max-width:28rem;padding:1.2rem;color:#111}"
          "h1{font-size:1.5rem;margin:.2rem 0 1rem}label{display:block;font-weight:600;margin:1rem 0 .3rem}"
          "input,select,button{font:inherit;width:100%;box-sizing:border-box;padding:.65rem;border:2px solid #111;"
          "border-radius:.5rem;background:#fff}button{background:#111;color:#fff;margin-top:1.4rem;font-weight:600}"
          ".note{border:2px solid #111;border-radius:.5rem;padding:.8rem;margin:1rem 0}.small{font-size:.9rem;"
          "color:#444}.show{display:flex;gap:.5rem;align-items:center;font-weight:400}.show input{width:auto}"
-         "</style></head><body><h1>Écran Dory</h1>";
+         "</style></head><body><h1>Écran Farouk</h1>";
     switch (s.phase) {
-        case dory::SetupState::Connecting:
+        case farouk::SetupState::Connecting:
             h += "<p class=note>Connexion au Wi-Fi « " + htmlEscape(s.wifi) +
                  " », puis au serveur… Cette page se met à jour seule ; l'écran affiche aussi le résultat.</p>";
             return h + "</body></html>";
-        case dory::SetupState::Done:
+        case farouk::SetupState::Done:
             h += "<p class=note><b>C'est réglé !</b> L'écran est connecté au Wi-Fi « " + htmlEscape(s.wifi) +
                  " » et joint le serveur.</p><p>Vous pouvez quitter le Wi-Fi « " + htmlEscape(s.apName) +
                  " ». Sur l'écran, appuyez sur ●";
             if (!paired)
                 h += " : il affiche un code à saisir dans <a href='" + htmlEscape(s.server) +
-                     "'>Dory</a>, Réglages → Écrans e-ink";
+                     "'>Farouk</a>, Réglages → Écrans e-ink";
             return h + ".</p></body></html>";
-        case dory::SetupState::Failed:
+        case farouk::SetupState::Failed:
             h += "<p class=note>" + htmlEscape(s.error) + " Corrigez et réessayez.</p>";
             break;
         default:
-            h += "<p>Choisissez le Wi-Fi de la maison et l'adresse de votre serveur Dory.</p>";
+            h += "<p>Choisissez le Wi-Fi de la maison et l'adresse de votre serveur Farouk.</p>";
     }
     if (!error.empty()) h += "<p class=note>" + htmlEscape(error) + "</p>";
     h += "<form method=post action=/save><label for=ssid>Réseau Wi-Fi</label><select id=ssid name=ssid>";
@@ -148,8 +148,8 @@ std::string page() {
         h += "<p class=small>Laissez vide pour garder celui de « " + htmlEscape(savedSsid) + " ».</p>";
     h += "<label class=show><input type=checkbox onclick=\"pass.type=this.checked?'text':'password'\">"
          "Afficher le mot de passe</label>";
-    h += "<label for=server>Adresse du serveur Dory</label><input id=server name=server type=url required "
-         "placeholder='https://dory.example.org' value='" +
+    h += "<label for=server>Adresse du serveur Farouk</label><input id=server name=server type=url required "
+         "placeholder='https://farouk.example.org' value='" +
          htmlEscape(server) + "'><button>Enregistrer</button></form></body></html>";
     return h;
 }
@@ -177,10 +177,10 @@ esp_err_t postSave(httpd_req_t* r) {
         if (n <= 0) return ESP_FAIL;
         got += static_cast<size_t>(n);
     }
-    auto f = dory::setup::parseForm(body);
+    auto f = farouk::setup::parseForm(body);
     std::string ssid = f["ssid"] == "__other__" ? f["other"] : f["ssid"];
     std::string password = f["pass"];
-    std::string server = dory::setup::normalizeServer(f["server"]);
+    std::string server = farouk::setup::normalizeServer(f["server"]);
     std::string savedSsid = settings::get(settings::kWifiSsid);
     if (password.empty() && ssid == savedSsid) password = settings::get(settings::kWifiPass);
     std::lock_guard<std::mutex> l(mu);
@@ -188,9 +188,9 @@ esp_err_t postSave(httpd_req_t* r) {
     if (ssid.empty() || ssid.size() > 32) formError = "Indiquez le nom du réseau Wi-Fi.";
     else if (password.size() > 63) formError = "Ce mot de passe est trop long pour un Wi-Fi.";
     else if (server.empty()) formError = "L'adresse du serveur doit commencer par https:// (ou http://).";
-    else if (st.phase != dory::SetupState::Connecting) {
+    else if (st.phase != farouk::SetupState::Connecting) {
         request = {true, ssid, password, server};
-        st.phase = dory::SetupState::Connecting;  // shown at once by the redirect
+        st.phase = farouk::SetupState::Connecting;  // shown at once by the redirect
         st.wifi = ssid;
         st.server = server;
         st.error.clear();
@@ -229,7 +229,7 @@ std::string randomPassword() {
 
 void finish(const std::string& error) {
     std::lock_guard<std::mutex> l(mu);
-    st.phase = error.empty() ? dory::SetupState::Done : dory::SetupState::Failed;
+    st.phase = error.empty() ? farouk::SetupState::Done : farouk::SetupState::Failed;
     st.error = error;
 }
 
@@ -237,7 +237,7 @@ void setupLoop(void*) {
     uint8_t mac[6] = {};
     esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
     char name[16];
-    std::snprintf(name, sizeof name, "Dory-%02X%02X", mac[4], mac[5]);
+    std::snprintf(name, sizeof name, "Farouk-%02X%02X", mac[4], mac[5]);
     std::string password = randomPassword();
 
     std::vector<net::Network> found = net::scan();
@@ -258,7 +258,7 @@ void setupLoop(void*) {
         st.apName = name;
         st.apPassword = password;
         st.address = kAddress;
-        st.phase = httpOk ? dory::SetupState::Waiting : dory::SetupState::Failed;
+        st.phase = httpOk ? farouk::SetupState::Waiting : farouk::SetupState::Failed;
         if (!httpOk) st.error = "La page de réglage n'a pas pu démarrer.";
     }
     ESP_LOGI(TAG, "setup page on %s (%u networks around)", name, static_cast<unsigned>(found.size()));
@@ -270,8 +270,8 @@ void setupLoop(void*) {
             if (request.pending) {
                 req = request;
                 request.pending = false;
-            } else if (st.phase == dory::SetupState::Waiting || st.phase == dory::SetupState::Joined) {
-                st.phase = net::accessPointClients() > 0 ? dory::SetupState::Joined : dory::SetupState::Waiting;
+            } else if (st.phase == farouk::SetupState::Waiting || st.phase == farouk::SetupState::Joined) {
+                st.phase = net::accessPointClients() > 0 ? farouk::SetupState::Joined : farouk::SetupState::Waiting;
             }
         }
         if (!req.pending) {
@@ -282,11 +282,11 @@ void setupLoop(void*) {
         std::string error = net::testWifi(req.ssid, req.password, 20000);
         if (error.empty()) {
             net::Response r = net::get(req.server + "/api/health");
-            // A Dory server that knows the screen asks it for its token
+            // A Farouk server that knows the screen asks it for its token
             // (older ones answer the web app's page, 200, or 404).
             int display = r.status == 200 ? net::get(req.server + "/api/display/today").status : 0;
             if (r.status == 200 && display != 401) {
-                error = "Ce serveur Dory est trop ancien pour l'écran (réponse " + std::to_string(display) +
+                error = "Ce serveur Farouk est trop ancien pour l'écran (réponse " + std::to_string(display) +
                         ") : mettez-le à jour.";
             } else if (r.status == 200) {
                 settings::set(settings::kWifiSsid, req.ssid);
@@ -296,7 +296,7 @@ void setupLoop(void*) {
             } else if (r.status == 0) {
                 error = "Le serveur ne répond pas à l'adresse " + req.server + ".";
             } else {
-                error = "Cette adresse ne semble pas être un serveur Dory (réponse " + std::to_string(r.status) + ").";
+                error = "Cette adresse ne semble pas être un serveur Farouk (réponse " + std::to_string(r.status) + ").";
             }
         }
         finish(error);
@@ -332,7 +332,7 @@ void start() {
     if (xTaskCreate(setupLoop, "setup", 8192, nullptr, 4, &task) != pdPASS) running = false;
 }
 
-dory::SetupState state() {
+farouk::SetupState state() {
     std::lock_guard<std::mutex> l(mu);
     return st;
 }

@@ -23,14 +23,14 @@
     </queries>
 
     <application
-        android:name=".DoryApp"
+        android:name=".FaroukApp"
         android:allowBackup="false"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Dory">
+        android:theme="@style/Theme.Farouk">
 
         <activity
             android:name=".MainActivity"
@@ -52,12 +52,12 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Dory.QuickAdd"
+            android:theme="@style/Theme.Farouk.QuickAdd"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- UnifiedPush: events from the distributor arrive through the
              connector's exported receiver, then this internal service. -->
-        <service android:name=".push.DoryPushService" android:exported="false">
+        <service android:name=".push.FaroukPushService" android:exported="false">
             <intent-filter>
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
@@ -75,7 +75,7 @@
             android:name=".widget.WidgetConfigActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.Dory">
+            android:theme="@style/Theme.Farouk">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>

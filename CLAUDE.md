@@ -26,7 +26,7 @@ et ajout de tâches en langage naturel (voix ou texte) analysé par un LLM.
 | Récurrence | RRULE (RFC 5545) : `teambition/rrule-go` (Go), `rrule` (npm), `org.dmfs:lib-recur` (Kotlin) |
 | Push | Web Push (VAPID, `SherClockHolmes/webpush-go`) pour le web ; ntfy auto-hébergé + UnifiedPush pour Android |
 | LLM | Interface `LlmProvider` ; implémentations `fake` (tests), `gemini` (défaut prod, offre gratuite), `ollama` (plus tard) |
-| Prod | Image `ghcr.io/vincpad/dory` (publiée à chaque tag) dans le stack Dockge du NAS, derrière Traefik ; stack versionné dans le dépôt d'infrastructure (`pablo_stacks`) ; voir `docs/DEPLOY.md` |
+| Prod | Image `ghcr.io/vincpad/farouk` (publiée à chaque tag) dans le stack Dockge du NAS, derrière Traefik ; stack versionné dans le dépôt d'infrastructure (`pablo_stacks`) ; voir `docs/DEPLOY.md` |
 
 ## Arborescence cible
 
@@ -115,6 +115,6 @@ Ports de dev : PocketBase `8090` (API, admin `/_/`, web buildé), Vite `5173`, n
 - Alarmes : vérifie la programmation avec `adb shell dumpsys alarm | grep <package>` ; la logique de calcul des alarmes est testée en unitaire avec horloge figée.
 - Widget : tests unitaires avec `androidx.glance:glance-appwidget-testing`, puis contrôle visuel sur l'émulateur.
 - Si le SDK Android ou la virtualisation (KVM / Hypervisor) manquent, signale-le et continue sur les tests JVM.
-- Android 17 (cible API 37) bloque le réseau local sans `ACCESS_LOCAL_NETWORK` : l'app la demande quand le serveur est local (`10.0.2.2`, IP privée) ; en test, `adb shell pm grant io.github.vincpad.dory android.permission.ACCESS_LOCAL_NETWORK`.
-- Code de release (R8) contre la stack de dev : `./gradlew assembleStaging` (paquet `io.github.vincpad.dory.staging`, installable à côté du debug). L'APK de release ne contient aucune adresse de serveur.
+- Android 17 (cible API 37) bloque le réseau local sans `ACCESS_LOCAL_NETWORK` : l'app la demande quand le serveur est local (`10.0.2.2`, IP privée) ; en test, `adb shell pm grant io.github.vincpad.farouk android.permission.ACCESS_LOCAL_NETWORK`.
+- Code de release (R8) contre la stack de dev : `./gradlew assembleStaging` (paquet `io.github.vincpad.farouk.staging`, installable à côté du debug). L'APK de release ne contient aucune adresse de serveur.
 - Gradle tourne sur l'hôte (SDK dans `/opt/homebrew/share/android-commandlinetools` si `ANDROID_HOME` n'est pas défini, JDK 21).

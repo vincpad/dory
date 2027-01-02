@@ -6,7 +6,7 @@
 
 #include "model.h"
 
-namespace dory {
+namespace farouk {
 
 // Fed one level (dBFS) per audio chunk; says when a passage just ended.
 // Speech is a chunk well above the noise floor, which follows the quietest
@@ -52,4 +52,4 @@ void addPassage(Dictation& d, const VoiceResult& r);
 // analyzed, else the failure ("" offline, "to_parse" otherwise).
 VoiceResult finalResult(const Dictation& d);
 
-}  // namespace dory
+}  // namespace farouk

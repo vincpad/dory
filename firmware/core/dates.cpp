@@ -2,7 +2,7 @@
 
 #include <cstdio>
 
-namespace dory::dates {
+namespace farouk::dates {
 namespace {
 
 const char* kShortDays[] = {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."};
@@ -116,4 +116,4 @@ std::string nextMonday(std::string_view date) {
     return addDays(date, delta == 0 ? 7 : delta);
 }
 
-}  // namespace dory::dates
+}  // namespace farouk::dates

@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace dory::dates {
+namespace farouk::dates {
 
 std::string addDays(std::string_view date, int n);
 // 0 = Sunday … 6 = Saturday; -1 for an invalid date.
@@ -23,4 +23,4 @@ std::string dayHeading(std::string_view date, std::string_view today);
 // Next Monday strictly after date (« Reporter à lundi »).
 std::string nextMonday(std::string_view date);
 
-}  // namespace dory::dates
+}  // namespace farouk::dates

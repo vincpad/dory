@@ -6,7 +6,7 @@
 #include "fake.h"
 #include "png.h"
 
-using namespace dory;
+using namespace farouk;
 
 int main(int argc, char** argv) {
     std::string out = argc > 1 ? argv[1] : ".";
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     ok &= shot("04-dictee");
     {
         // Continuous dictation: two passages back while BOOT is still held.
-        dory::VoiceResult all = sampleVoice(), first = all, second = all, last = all;
+        farouk::VoiceResult all = sampleVoice(), first = all, second = all, last = all;
         first.drafts.resize(1);
         first.transcript = "Appeler le plombier mardi 9h, urgent.";
         second.transcript = "Acheter du pain demain.";
@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
     shell.tick(now += 600);
     ok &= shot("11c-wifi-connexion");
     fake.setup.phase = SetupState::Done;
-    fake.setup.server = "https://dory.example.org";
+    fake.setup.server = "https://farouk.example.org";
     shell.tick(now += 600);
     ok &= shot("11d-wifi-regle");
     press(Key::Ok);  // paired already: back to the settings

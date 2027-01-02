@@ -9,7 +9,7 @@
 
 #include "fonts.h"
 
-namespace dory {
+namespace farouk {
 
 enum class Color : uint8_t { Black, White };
 
@@ -65,4 +65,4 @@ private:
 // UTF-8 decoding: next code point at s[i], advancing i (U+FFFD on errors).
 uint32_t nextCodepoint(std::string_view s, size_t& i);
 
-}  // namespace dory
+}  // namespace farouk

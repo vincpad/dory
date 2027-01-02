@@ -22,30 +22,30 @@ namespace {
 
 const char* TAG = "ota";
 std::mutex mu;
-dory::UpdateState st;
+farouk::UpdateState st;
 std::string offeredSha;
 std::atomic<bool> running{false};
 
-void set(const dory::UpdateState& s) {
+void set(const farouk::UpdateState& s) {
     std::lock_guard<std::mutex> l(mu);
     st = s;
 }
 
-dory::UpdateState failed(const char* error) {
-    dory::UpdateState s;
-    s.phase = dory::UpdateState::Failed;
+farouk::UpdateState failed(const char* error) {
+    farouk::UpdateState s;
+    s.phase = farouk::UpdateState::Failed;
     s.error = error;
     ESP_LOGW(TAG, "%s", error);
     return s;
 }
 
 void checkTask(void*) {
-    dory::UpdateState s;
+    farouk::UpdateState s;
     net::Response r = net::request("GET", "/api/display/firmware");
     if (r.status == 0) {
-        s = failed("Pas de connexion au serveur Dory.");
+        s = failed("Pas de connexion au serveur Farouk.");
     } else if (r.status == 404) {
-        s.phase = dory::UpdateState::UpToDate;  // nothing offered
+        s.phase = farouk::UpdateState::UpToDate;  // nothing offered
     } else if (r.status != 200) {
         s = failed("Le serveur a refusé la demande.");
     } else {
@@ -56,9 +56,9 @@ void checkTask(void*) {
         if (!cJSON_IsString(v) || !cJSON_IsNumber(size) || !cJSON_IsString(sha)) {
             s = failed("Réponse du serveur illisible.");
         } else if (std::strcmp(v->valuestring, esp_app_get_description()->version) == 0) {
-            s.phase = dory::UpdateState::UpToDate;
+            s.phase = farouk::UpdateState::UpToDate;
         } else {
-            s.phase = dory::UpdateState::Available;
+            s.phase = farouk::UpdateState::Available;
             s.version = v->valuestring;
             s.size = size->valueint;
             std::lock_guard<std::mutex> l(mu);
@@ -72,7 +72,7 @@ void checkTask(void*) {
 }
 
 void installTask(void*) {
-    dory::UpdateState s = state();
+    farouk::UpdateState s = state();
     std::string expected;
     {
         std::lock_guard<std::mutex> l(mu);
@@ -92,7 +92,7 @@ void installTask(void*) {
     mbedtls_sha256_starts(&sha, 0);
     int written = 0;
     bool writeError = false;
-    int status = net::download("/api/display/firmware/dory.bin", [&](const char* data, int n, int total) {
+    int status = net::download("/api/display/firmware/farouk.bin", [&](const char* data, int n, int total) {
         if (esp_ota_write(h, data, n) != ESP_OK) {
             writeError = true;
             return false;
@@ -113,7 +113,7 @@ void installTask(void*) {
     char hex[65];
     for (int i = 0; i < 32; i++) std::snprintf(hex + 2 * i, 3, "%02x", sum[i]);
 
-    dory::UpdateState done;
+    farouk::UpdateState done;
     if (writeError) {
         esp_ota_abort(h);
         done = failed("Écriture de la mémoire impossible. L'écran garde la version actuelle.");
@@ -127,7 +127,7 @@ void installTask(void*) {
         done = failed("Image refusée par la carte. L'écran garde la version actuelle.");
     } else {
         done = s;
-        done.phase = dory::UpdateState::Installed;
+        done.phase = farouk::UpdateState::Installed;
         done.percent = 100;
         ESP_LOGI(TAG, "installed %s (%d bytes), boots from %s", s.version.c_str(), written, part->label);
     }
@@ -136,9 +136,9 @@ void installTask(void*) {
     vTaskDelete(nullptr);
 }
 
-void spawn(dory::UpdateState::Phase phase, TaskFunction_t fn) {
+void spawn(farouk::UpdateState::Phase phase, TaskFunction_t fn) {
     if (running.exchange(true)) return;
-    dory::UpdateState s = state();
+    farouk::UpdateState s = state();
     s.phase = phase;
     s.percent = 0;
     s.error.clear();
@@ -152,14 +152,14 @@ void spawn(dory::UpdateState::Phase phase, TaskFunction_t fn) {
 
 }  // namespace
 
-void check() { spawn(dory::UpdateState::Checking, checkTask); }
+void check() { spawn(farouk::UpdateState::Checking, checkTask); }
 
 void install() {
-    if (state().phase != dory::UpdateState::Available) return;
-    spawn(dory::UpdateState::Downloading, installTask);
+    if (state().phase != farouk::UpdateState::Available) return;
+    spawn(farouk::UpdateState::Downloading, installTask);
 }
 
-dory::UpdateState state() {
+farouk::UpdateState state() {
     std::lock_guard<std::mutex> l(mu);
     return st;
 }

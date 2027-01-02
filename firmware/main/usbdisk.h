@@ -7,6 +7,6 @@
 namespace usbdisk {
 
 void start();  // stops the sound first (it reads the card)
-dory::UsbDisk state();
+farouk::UsbDisk state();
 
 }  // namespace usbdisk

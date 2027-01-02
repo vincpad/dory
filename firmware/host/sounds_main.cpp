@@ -10,8 +10,8 @@ int main(int argc, char** argv) {
     std::string out = argc > 1 ? argv[1] : ".";
     const char* files[] = {"aspirateur", "bruit-blanc", "bruit-rose", "bruit-brun"};
     const int rate = 16000, seconds = 15;
-    for (int p = 0; p < dory::sounds::kCount; p++) {
-        dory::sounds::Generator g(p, rate);
+    for (int p = 0; p < farouk::sounds::kCount; p++) {
+        farouk::sounds::Generator g(p, rate);
         std::vector<int16_t> pcm(rate * seconds);
         g.fill(pcm.data(), pcm.size());
         std::string path = out + "/" + files[p] + ".wav";

@@ -7,7 +7,7 @@
 namespace display {
 bool init();
 // frame: Canvas::kBytes. Partial redraws only the changed rectangle.
-void show(const uint8_t* frame, dory::Refresh mode);
+void show(const uint8_t* frame, farouk::Refresh mode);
 // Full refresh (ambient screen before sleep), then the panel sleeps.
 void showAndSleep(const uint8_t* frame);
 }  // namespace display

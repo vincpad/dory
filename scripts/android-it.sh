@@ -12,7 +12,7 @@ if [[ -z "${JAVA_HOME:-}" && -x /usr/libexec/java_home ]]; then export JAVA_HOME
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
 PB_URL=http://127.0.0.1:8090
-PKG=io.github.vincpad.dory
+PKG=io.github.vincpad.farouk
 COMPOSE=(docker compose -f compose.yml -f compose.dev.yml)
 PB_EXEC=("${COMPOSE[@]}" exec -T pocketbase /pb/todo-server --dir=/pb/pb_data)
 

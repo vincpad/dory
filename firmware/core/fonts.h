@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 
-namespace dory {
+namespace farouk {
 
 struct Glyph {
     uint32_t codepoint;
@@ -26,4 +26,4 @@ namespace fonts {
 extern const Font r16, i16, b15, r18, b20, r22, b22, r24, b24, b34, b58;
 }
 
-}  // namespace dory
+}  // namespace farouk

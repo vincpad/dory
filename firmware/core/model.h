@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dory {
+namespace farouk {
 
 struct Task {
     std::string id, title, dueDate, dueTime, project, parent;
@@ -44,4 +44,4 @@ bool parseVoice(std::string_view json, VoiceResult& out);
 // Body of POST /api/display/tasks.
 std::string createBody(const std::vector<Draft>& drafts, std::string_view timezone, std::string_view transcript);
 
-}  // namespace dory
+}  // namespace farouk

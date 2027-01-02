@@ -14,16 +14,16 @@ namespace {
 
 QueueHandle_t events, commands;
 
-bool button(const char* arg, dory::Event& e) {
+bool button(const char* arg, farouk::Event& e) {
     struct {
         const char* name;
-        dory::Key key;
-        dory::Press press;
+        farouk::Key key;
+        farouk::Press press;
     } map[] = {
-        {"up", dory::Key::Up, dory::Press::Short},     {"down", dory::Key::Down, dory::Press::Short},
-        {"ok", dory::Key::Ok, dory::Press::Short},     {"okl", dory::Key::Ok, dory::Press::Long},
-        {"back", dory::Key::Back, dory::Press::Short}, {"hold", dory::Key::Back, dory::Press::HoldStart},
-        {"release", dory::Key::Back, dory::Press::HoldEnd},
+        {"up", farouk::Key::Up, farouk::Press::Short},     {"down", farouk::Key::Down, farouk::Press::Short},
+        {"ok", farouk::Key::Ok, farouk::Press::Short},     {"okl", farouk::Key::Ok, farouk::Press::Long},
+        {"back", farouk::Key::Back, farouk::Press::Short}, {"hold", farouk::Key::Back, farouk::Press::HoldStart},
+        {"release", farouk::Key::Back, farouk::Press::HoldEnd},
     };
     for (auto& m : map)
         if (!std::strcmp(arg, m.name)) {
@@ -64,7 +64,7 @@ void task(void*) {
             continue;
         }
         ESP_LOGI("console", "> %s", line);
-        dory::Event e;
+        farouk::Event e;
         if (!std::strncmp(line, "btn ", 4) && button(line + 4, e)) {
             xQueueSend(events, &e, portMAX_DELAY);
             continue;

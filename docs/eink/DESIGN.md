@@ -1,4 +1,4 @@
-# Dory sur écran e-ink (ESP32) — conception
+# Farouk sur écran e-ink (ESP32) — conception
 
 Date : 2026-12-22 · Statut : validé (carte, mode portrait, ● coche directement, firmware dans ce dépôt)
 
@@ -17,7 +17,7 @@ Projet de référence : [alxv2016/folloup-sticky, branche folloup-waveshare](htt
 | Audio | Codec ES8311, micro intégré, ampli NS4150B et sortie haut-parleur | Dictée, et plus tard l'app « Sons » |
 | Mémoire | 8 Mo de PSRAM, 16 Mo de flash, microSD | 1 min d'audio ≈ 1,9 Mo, qui tient en PSRAM. Le cache et la file d'attente vont sur la carte. |
 | Énergie | Batterie Li-ion, recharge USB-C, PMIC AXP2101, horloge PCF85063 | Veille légère, réveil par bouton ou minuteur |
-| Réseau | Wi-Fi 2,4 GHz | Synchronisation avec le serveur Dory |
+| Réseau | Wi-Fi 2,4 GHz | Synchronisation avec le serveur Farouk |
 
 ## 2. Principes d'interface
 
@@ -79,7 +79,7 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
 ![Validation des tâches comprises](mockups/05-validation.svg)
 
 1. **Enregistrer** : on tient BOOT. L'écran « J'écoute… » montre la durée écoulée et le niveau du micro. Les deux se mettent à jour en rafraîchissement partiel, environ une fois par seconde.
-2. **Envoyer** : on lâche BOOT. L'écran affiche « Analyse… », et l'audio part vers le serveur Dory (§ 5).
+2. **Envoyer** : on lâche BOOT. L'écran affiche « Analyse… », et l'audio part vers le serveur Farouk (§ 5).
 3. **Valider** : l'appareil montre la phrase comprise et la liste des tâches, avec leur date, leur projet et leur priorité.
    - ● enregistre tout ;
    - ● long sur une tâche la retire ;
@@ -100,10 +100,10 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
 | Option | Faisable ? | Pour | Contre |
 | --- | --- | --- | --- |
 | Whisper sur l'ESP32-S3 | **Non** | Fonctionne hors ligne | Même le plus petit modèle Whisper est trop lourd pour 8 Mo de PSRAM et ce processeur. ESP-SR (Espressif) ne reconnaît que des commandes courtes, en anglais ou en chinois, pas une dictée libre en français. |
-| **Gemini avec l'audio, via le serveur Dory** (recommandé) | Oui | Un seul appel fait la transcription et l'analyse, avec le même prompt et le même schéma que `/api/parse`. Offre gratuite. La clé reste sur le serveur. | Il faut une connexion. Le quota est partagé avec l'analyse de texte. |
+| **Gemini avec l'audio, via le serveur Farouk** (recommandé) | Oui | Un seul appel fait la transcription et l'analyse, avec le même prompt et le même schéma que `/api/parse`. Offre gratuite. La clé reste sur le serveur. | Il faut une connexion. Le quota est partagé avec l'analyse de texte. |
 | Whisper auto-hébergé sur le NAS (faster-whisper), puis l'analyse de texte actuelle | Oui | Transcription locale et privée, sans quota | Un conteneur de plus, et la charge processeur du NAS. Il faut quand même un appel LLM pour l'analyse. À garder comme option plus tard, comme le fournisseur `ollama`. |
 
-**Choix retenu (décidé le 2026-12-22) : Gemini avec l'audio, via le serveur.** Il respecte la règle existante : la clé API ne quitte jamais le serveur, et l'appareil ne parle qu'à Dory.
+**Choix retenu (décidé le 2026-12-22) : Gemini avec l'audio, via le serveur.** Il respecte la règle existante : la clé API ne quitte jamais le serveur, et l'appareil ne parle qu'à Farouk.
 
 **Chemin d'une dictée**
 1. L'ESP32 enregistre en PCM 16 kHz, mono, 16 bits (≈ 32 Ko/s), dans un WAV en PSRAM.
@@ -116,12 +116,12 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
 - **Tests** : `fake` reste le fournisseur des tests et de la CI. Il gagne une réponse figée pour l'audio.
 - **Prompt** : toute modification du prompt passe par `make eval-parse` (manuel). Il faudra des cas audio enregistrés, ajoutés en accord avec vous.
 - **Modèle** : il faut vérifier sur [ai.google.dev](https://ai.google.dev/gemini-api/docs/pricing) quel modèle Flash accepte l'audio dans l'offre gratuite au moment de l'implémentation. La [documentation audio](https://ai.google.dev/gemini-api/docs/audio) montre l'audio en entrée avec les modèles Flash. Le modèle restera configurable.
-- **Données** : sur l'offre gratuite, Google peut utiliser les contenus envoyés pour améliorer ses produits. C'est déjà le cas pour les phrases analysées aujourd'hui, mais ici ce serait votre voix. Le serveur Dory ne garde pas l'audio.
+- **Données** : sur l'offre gratuite, Google peut utiliser les contenus envoyés pour améliorer ses produits. C'est déjà le cas pour les phrases analysées aujourd'hui, mais ici ce serait votre voix. Le serveur Farouk ne garde pas l'audio.
 
-## 6. Liaison avec le serveur Dory
+## 6. Liaison avec le serveur Farouk
 
 - **Jumelage sans saisir de mot de passe sur l'appareil**
-  1. Réglages → « Associer à Dory » : l'appareil affiche un code de 6 caractères.
+  1. Réglages → « Associer à Farouk » : l'appareil affiche un code de 6 caractères.
   2. Dans le web : Réglages → Appareils → saisir le code.
   3. Le serveur crée un **jeton d'appareil**, révocable, lié à votre compte et limité aux routes `/api/device/*`.
 - **Nouvelle collection côté serveur** : `devices` (utilisateur, nom, empreinte du jeton, dernière connexion). C'est un ajout au modèle de données, à documenter dans un ADR. Il remplace l'idée de `GET /api/display` notée dans `todo.md`.
@@ -131,7 +131,7 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
   - `PATCH` pour reporter ou supprimer une tâche.
   - `POST /api/device/voice` et `POST /api/device/tasks` pour la dictée.
 - **Hors ligne** : la dernière liste est en cache sur la microSD. Les actions (cocher, reporter) attendent dans une file, rejouée à la reconnexion. Le principe est le même que la file d'attente Android.
-- **Adresse du serveur** : saisie à la configuration, avec le Wi-Fi, sur le portail de l'appareil (point d'accès « Dory-XXXX »). Elle n'apparaît jamais dans le dépôt ni dans le firmware publié.
+- **Adresse du serveur** : saisie à la configuration, avec le Wi-Fi, sur le portail de l'appareil (point d'accès « Farouk-XXXX »). Elle n'apparaît jamais dans le dépôt ni dans le firmware publié.
 
 ## 7. Architecture du firmware et menu d'apps
 
@@ -171,7 +171,7 @@ Il propose : Terminer, Reporter à demain, Reporter à lundi, Priorité, Supprim
     - ▲ / ▼ choisissent le son, ● lance ; pendant la lecture, ▲ / ▼ règlent le volume (par 5 %, retenu) et ● arrête ; ● long règle une minuterie de 15, 30 ou 60 min ;
     - la lecture continue quand on quitte l'app (le menu d'apps et l'écran de veille l'affichent), se met en pause pendant une dictée, et empêche la veille légère ;
     - plus tard : des fichiers audio sur la microSD.
-  - **Réglages** : Wi-Fi, association à Dory, espace affiché, délai de veille, version. Les mises à jour du firmware par OTA depuis les releases GitHub viendront plus tard.
+  - **Réglages** : Wi-Fi, association à Farouk, espace affiché, délai de veille, version. Les mises à jour du firmware par OTA depuis les releases GitHub viendront plus tard.
 
 ## 8. Rafraîchissement et énergie
 

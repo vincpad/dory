@@ -210,7 +210,7 @@ int download(const std::string& path, const std::function<bool(const char*, int,
 
 Response uploadWav(const std::string& path, const uint8_t* wav, size_t size, const std::string& timezone) {
     if (!connected) return {};
-    const std::string boundary = "----dory-eink-boundary";
+    const std::string boundary = "----farouk-eink-boundary";
     std::string head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"timezone\"\r\n\r\n" + timezone +
                        "\r\n--" + boundary +
                        "\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"dictee.wav\"\r\n"

@@ -25,10 +25,10 @@ choix techniques : [ADR 0011](../docs/decisions/0011-appareil-eink.md).
 ## Wi-Fi et serveur depuis un téléphone
 
 Au premier démarrage (aucun Wi-Fi enregistré), ou depuis Réglages → Wi-Fi et serveur, la carte ouvre son
-propre point d'accès « Dory-XXXX » (WPA2, mot de passe tiré au hasard et affiché) et montre un QR code pour le
+propre point d'accès « Farouk-XXXX » (WPA2, mot de passe tiré au hasard et affiché) et montre un QR code pour le
 rejoindre. Le téléphone ouvre alors la page de réglage tout seul : la carte répond à toutes les requêtes DNS
 (portail captif). Sinon, la page est à http://192.168.4.1. On y choisit le Wi-Fi de la maison, son mot de
-passe et l'adresse du serveur Dory. La carte essaie ce Wi-Fi, puis `GET /api/health` sur le serveur, et
+passe et l'adresse du serveur Farouk. La carte essaie ce Wi-Fi, puis `GET /api/health` sur le serveur, et
 n'enregistre qu'en cas de succès. L'écran affiche le résultat, puis propose l'association à un compte. PWR ne
 met pas la carte en veille pendant ce réglage.
 
@@ -40,7 +40,7 @@ Avec `make firmware-console` lancé dans un terminal, depuis un autre :
 | Commande | Effet |
 | --- | --- |
 | `wifi <ssid> <mot de passe>` | enregistre le Wi-Fi et s'y connecte ; nom avec espaces : `wifi "Mon réseau" motdepasse` |
-| `server <url>` | adresse du serveur Dory (`make dev-device` affiche celle du Mac) |
+| `server <url>` | adresse du serveur Farouk (`make dev-device` affiche celle du Mac) |
 | `status` | état : Wi-Fi, association, heure, mémoire |
 | `sync` | synchronise les tâches |
 | `btn up\|down\|ok\|okl\|back\|hold\|release` | simule un bouton (`okl` : ● maintenu ; `hold`/`release` : BOOT maintenu puis relâché) |
@@ -71,9 +71,9 @@ sur la carte jusqu'à la dictée suivante). La console affiche `passage N ends a
 ## Mise à jour par Wi-Fi (OTA)
 
 Chaque `make firmware` porte sa propre version (`git describe` + heure de compilation). `make firmware-publish`
-dépose l'image dans `pb_data/firmware/dory.bin` du serveur de dev ; sur l'écran, Réglages → Mise à jour la trouve,
+dépose l'image dans `pb_data/firmware/farouk.bin` du serveur de dev ; sur l'écran, Réglages → Mise à jour la trouve,
 la télécharge dans l'autre emplacement (2 × 4 Mo), vérifie l'empreinte SHA-256 et redémarre. Si la nouvelle version
-redémarre avant d'avoir tourné 30 s, le bootloader revient à l'ancienne. En production, copier `dory.bin` dans le
+redémarre avant d'avoir tourné 30 s, le bootloader revient à l'ancienne. En production, copier `farouk.bin` dans le
 dossier `firmware/` du volume `pb_data`.
 
 ## Sons sur la carte microSD

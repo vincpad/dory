@@ -147,8 +147,8 @@ void recordTask(void*) {
     constexpr size_t kChunk = 1024;  // 32 ms
     // The codec clicks when it starts: drop the first 128 ms.
     for (int i = 0; ok && i < 4; i++) esp_codec_dev_read(mic, buffer + kHeader, kChunk);
-    static_assert(kChunk / 2 * 1000 / kRate == dory::Segmenter::kChunkMs, "segmenter chunk");
-    dory::Segmenter seg;
+    static_assert(kChunk / 2 * 1000 / kRate == farouk::Segmenter::kChunkMs, "segmenter chunk");
+    farouk::Segmenter seg;
     while (ok && recording && kHeader + length + kChunk <= kMaxBytes) {
         uint8_t* dst = buffer + kHeader + length;
         if (esp_codec_dev_read(mic, dst, kChunk) != ESP_CODEC_DEV_OK) break;
@@ -248,7 +248,7 @@ void playLoop(void*) {
         vTaskDelete(nullptr);
     }
     esp_codec_dev_set_out_vol(speaker, playVolume);
-    dory::sounds::Generator gen(playPreset, kRate, esp_random());
+    farouk::sounds::Generator gen(playPreset, kRate, esp_random());
     static int16_t chunk[512];  // 32 ms
     bool fading = false;
     while (!gen.done()) {
@@ -272,7 +272,7 @@ void playLoop(void*) {
 }  // namespace
 
 bool play(int preset, int volume) {
-    if (preset < 0 || preset >= dory::sounds::kCount || !init()) return false;
+    if (preset < 0 || preset >= farouk::sounds::kCount || !init()) return false;
     if (playTask) stopPlay();
     playVolume = volume;
     playStop = false;
@@ -282,7 +282,7 @@ bool play(int preset, int volume) {
         playPreset = -1;
         return false;
     }
-    ESP_LOGI(TAG, "playing %s at %d %%", dory::sounds::name(preset), volume);
+    ESP_LOGI(TAG, "playing %s at %d %%", farouk::sounds::name(preset), volume);
     return true;
 }
 

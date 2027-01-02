@@ -1,10 +1,10 @@
-# Déployer Dory
+# Déployer Farouk
 
-Ce document décrit ce dont Dory a besoin en production, indépendamment de l'infrastructure. Pour un exemple complet derrière Traefik, avec Dockge, voir le stack `dory/` du dépôt d'infrastructure de l'auteur (privé). Le `compose.yml` de ce dépôt sert de référence pour le développement.
+Ce document décrit ce dont Farouk a besoin en production, indépendamment de l'infrastructure. Pour un exemple complet derrière Traefik, avec Dockge, voir le stack `farouk/` du dépôt d'infrastructure de l'auteur (privé). Le `compose.yml` de ce dépôt sert de référence pour le développement.
 
 ## Image
 
-`ghcr.io/vincpad/dory`, publiée par la CI (`.github/workflows/image.yml`) à chaque tag `vX.Y.Z` :
+`ghcr.io/vincpad/farouk`, publiée par la CI (`.github/workflows/image.yml`) à chaque tag `vX.Y.Z` :
 
 | Tag | Contenu |
 | --- | --- |
@@ -21,23 +21,23 @@ Deux conteneurs, à exposer chacun sur son propre nom de domaine en HTTPS :
 
 | Service | Image | Port | Nom public |
 | --- | --- | --- | --- |
-| Dory | `ghcr.io/vincpad/dory` | 8090 | l'app, l'API et l'admin `/_/` |
+| Farouk | `ghcr.io/vincpad/farouk` | 8090 | l'app, l'API et l'admin `/_/` |
 | ntfy | `binwiederhier/ntfy:v2.38.4` | 80 | notifications Android (UnifiedPush) |
 
-ntfy ne fonctionne pas sous un sous-chemin : il lui faut son propre nom. Dory joint ntfy par le réseau interne (`NTFY_URL`). Les téléphones le joignent par son nom public (`NTFY_BASE_URL`).
+ntfy ne fonctionne pas sous un sous-chemin : il lui faut son propre nom. Farouk joint ntfy par le réseau interne (`NTFY_URL`). Les téléphones le joignent par son nom public (`NTFY_BASE_URL`).
 
 ## Données
 
 | Conteneur | Chemin | Contenu | À sauvegarder |
 | --- | --- | --- | --- |
-| Dory | `/pb/pb_data` | `data.db` (base de l'app, SQLite) | oui, avec une copie cohérente (`sqlite3 .backup`) |
+| Farouk | `/pb/pb_data` | `data.db` (base de l'app, SQLite) | oui, avec une copie cohérente (`sqlite3 .backup`) |
 | | | `auxiliary.db` (logs, SQLite) | facultatif |
 | | | `vapid.json` (clés Web Push) | **oui** : les perdre désabonne tous les navigateurs |
 | ntfy | `/var/lib/ntfy` | `user.db` (régénéré au démarrage), `cache.db` (messages en attente) | non |
 
-Pour restaurer : arrêter Dory, remettre `data.db` (même propriétaire), supprimer `data.db-wal` et `data.db-shm`, puis redémarrer.
+Pour restaurer : arrêter Farouk, remettre `data.db` (même propriétaire), supprimer `data.db-wal` et `data.db-shm`, puis redémarrer.
 
-## Variables d'environnement de Dory
+## Variables d'environnement de Farouk
 
 | Variable | Rôle |
 | --- | --- |
@@ -64,7 +64,7 @@ Ces réglages sont obligatoires ; voir `compose.yml` pour les valeurs exactes.
 
 1. **Admin** `https://<app>/_/` : *Settings → Application → Trusted proxy* : en-tête `X-Forwarded-For`, option *Use rightmost IP* (l'adresse ajoutée par le reverse proxy). Sinon, les logs et la limitation de débit voient l'IP du proxy.
 2. **Comptes** : *Collections → users → New record*. L'inscription publique est fermée. Ne pas lancer `make seed`, qui crée des comptes de démo.
-3. **Téléphone** : dans Dory, serveur `https://<app>` ; dans l'appli ntfy, serveur par défaut `https://<ntfy>`, puis rouvrir Dory.
+3. **Téléphone** : dans Farouk, serveur `https://<app>` ; dans l'appli ntfy, serveur par défaut `https://<ntfy>`, puis rouvrir Farouk.
 
 ## Mise à jour
 
@@ -73,7 +73,7 @@ Ces réglages sont obligatoires ; voir `compose.yml` pour les valeurs exactes.
 
 Les migrations de base s'appliquent au démarrage. Faire une sauvegarde avant : revenir à une version précédente après une migration demande de restaurer `data.db`.
 
-La première image publiée sur GHCR est privée. Il faut la rendre publique une fois (GitHub → *Packages* → `dory` → *Package settings* → *Change visibility*), ou connecter le serveur à GHCR avec un jeton.
+La première image publiée sur GHCR est privée. Il faut la rendre publique une fois (GitHub → *Packages* → `farouk` → *Package settings* → *Change visibility*), ou connecter le serveur à GHCR avec un jeton.
 
 ## App Android
 
@@ -81,14 +81,14 @@ Chaque tag `vX.Y.Z` publie aussi un APK signé dans une release GitHub (`.github
 
 **Clé de signature**, une seule fois :
 
-1. `scripts/release-key.sh` crée la clé dans `~/.dory-release/` et affiche son mot de passe.
+1. `scripts/release-key.sh` crée la clé dans `~/.farouk-release/` et affiche son mot de passe.
 2. Garder le fichier `.jks` et le mot de passe dans un gestionnaire de mots de passe. Une autre clé ne peut pas mettre à jour l'app installée : il faudrait la désinstaller sur chaque téléphone.
-3. Dans GitHub (*Settings → Secrets and variables → Actions*), créer `DORY_KEYSTORE_BASE64`, `DORY_KEYSTORE_PASSWORD`, `DORY_KEY_PASSWORD` et `DORY_KEY_ALIAS`, avec les valeurs affichées par le script.
+3. Dans GitHub (*Settings → Secrets and variables → Actions*), créer `FAROUK_KEYSTORE_BASE64`, `FAROUK_KEYSTORE_PASSWORD`, `FAROUK_KEY_PASSWORD` et `FAROUK_KEY_ALIAS`, avec les valeurs affichées par le script.
 
 **Sur le téléphone** :
 
 1. Si une version de développement est installée (`./gradlew installDebug`), la désinstaller : sa signature diffère. Les données reviennent du serveur à la connexion.
-2. Obtainium → *Ajouter une app* → `https://github.com/vincpad/dory`.
+2. Obtainium → *Ajouter une app* → `https://github.com/vincpad/farouk`.
 3. Installer, ouvrir, puis saisir l'adresse du serveur et ses identifiants.
 
-**Vérifier le code minifié avant un tag** : `./gradlew assembleStaging` produit le code de la release (R8), signé avec la clé de debug, installable à côté de l'app de debug (`io.github.vincpad.dory.staging`) et pointé sur la stack de dev. La CI le construit à chaque push.
+**Vérifier le code minifié avant un tag** : `./gradlew assembleStaging` produit le code de la release (R8), signé avec la clé de debug, installable à côté de l'app de debug (`io.github.vincpad.farouk.staging`) et pointé sur la stack de dev. La CI le construit à chaque push.

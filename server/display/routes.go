@@ -47,6 +47,8 @@ func (s *Service) Register(app core.App) {
 		g.POST("/tasks", s.create)
 		g.POST("/voice", s.voice)
 		g.GET("/firmware", s.firmware)
+		g.GET("/firmware/farouk.bin", s.firmwareBinary)
+		// Boards still on a firmware from before the rename ask for this one.
 		g.GET("/firmware/dory.bin", s.firmwareBinary)
 		return se.Next()
 	})

@@ -292,7 +292,7 @@ Les choix de départ sont fixés ; la phase de test se fait avec un seul utilisa
 | Accès externe | HTTPS derrière Traefik | Vérifier que le temps réel de PocketBase (SSE) passe par le proxy ; `/_/` protégé par le mot de passe du superutilisateur |
 | Distribution Android | APK installé à la main | Mises à jour via [Obtainium](https://github.com/ImranR98/Obtainium), qui suit les releases d’un dépôt GitHub, GitLab ou Gitea ; APK signé avec une clé de release stable |
 | Import Todoist | Non | Aucun |
-| Hébergement | Docker sur le NAS | Stack Dockge (dépôt `pablo_stacks`) : image Dory publiée sur GHCR et ntfy, derrière Traefik |
+| Hébergement | Docker sur le NAS | Stack Dockge (dépôt `pablo_stacks`) : image Farouk publiée sur GHCR et ntfy, derrière Traefik |
 | Sauvegardes | Le restic existant (backrest) | Données sur l’hôte ; le hook de backrest copie la base avec `sqlite3 .backup` avant chaque snapshot (`dump-databases.sh` de `pablo_stacks`) |
 | Notifications entre utilisateurs | Oui | ntfy auto-hébergé pour Android, Web Push pour le web (section Rappels) |
 | Commentaires et pièces jointes | Plus tard | Rien à prévoir dans le MVP ; PocketBase gère déjà les fichiers le moment venu |

@@ -2,7 +2,7 @@
 #pragma once
 #include "canvas.h"
 
-namespace dory::icons {
+namespace farouk::icons {
 
 // 40 x 40 icons at (x, y) for the app list.
 void tasks(Canvas& c, int x, int y, Color col);
@@ -14,4 +14,4 @@ void usb(Canvas& c, int x, int y, Color col);
 // Black disc of radius r with a white microphone (dictation screens).
 void micDisc(Canvas& c, int cx, int cy, int r);
 
-}  // namespace dory::icons
+}  // namespace farouk::icons

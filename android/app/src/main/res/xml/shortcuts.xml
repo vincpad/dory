@@ -6,8 +6,8 @@
         android:shortcutShortLabel="@string/shortcut_voice">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="io.github.vincpad.dory"
-            android:targetClass="io.github.vincpad.dory.quickadd.QuickAddActivity">
+            android:targetPackage="io.github.vincpad.farouk"
+            android:targetClass="io.github.vincpad.farouk.quickadd.QuickAddActivity">
             <extra android:name="mode" android:value="voice" />
         </intent>
     </shortcut>
@@ -17,8 +17,8 @@
         android:shortcutShortLabel="@string/shortcut_text">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="io.github.vincpad.dory"
-            android:targetClass="io.github.vincpad.dory.quickadd.QuickAddActivity">
+            android:targetPackage="io.github.vincpad.farouk"
+            android:targetClass="io.github.vincpad.farouk.quickadd.QuickAddActivity">
             <extra android:name="mode" android:value="text" />
         </intent>
     </shortcut>

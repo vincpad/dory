@@ -54,10 +54,10 @@ std::string jsonString(const std::string& body, const char* key) {
 
 void Platform::loadCache() {
     std::string cached = settings::get(settings::kTodayCache);
-    if (!cached.empty()) dory::parseToday(cached, data);
+    if (!cached.empty()) farouk::parseToday(cached, data);
     status.weather.place = settings::get(settings::kMeteoPlace);
     std::string meteo = settings::get(settings::kMeteoCache);
-    if (!meteo.empty() && !settings::get(settings::kMeteoLat).empty()) dory::parseWeather(meteo, status.weather);
+    if (!meteo.empty() && !settings::get(settings::kMeteoLat).empty()) farouk::parseWeather(meteo, status.weather);
 }
 
 bool Platform::refreshWeather() {
@@ -114,7 +114,7 @@ Platform::Fetched Platform::fetch(bool today, bool weather) {
     }
     std::string lat = settings::get(settings::kMeteoLat), lon = settings::get(settings::kMeteoLon);
     if (weather && net::online() && !lat.empty() && !lon.empty()) {
-        net::Response r = net::get("https://api.open-meteo.com" + dory::weatherPath(lat, lon));
+        net::Response r = net::get("https://api.open-meteo.com" + farouk::weatherPath(lat, lon));
         if (r.status == 200) {
             f.weather = true;
             f.weatherBody = std::move(r.body);
@@ -136,7 +136,7 @@ bool Platform::apply(Fetched& f) {
             changed = true;
         } else if (f.status == 304) {
             status.syncedAt = net::timeHHMM();
-        } else if (f.status == 200 && dory::parseToday(f.body, data)) {
+        } else if (f.status == 200 && farouk::parseToday(f.body, data)) {
             {
                 std::lock_guard<std::mutex> l(mu_);
                 etag_ = f.etag;
@@ -150,7 +150,7 @@ bool Platform::apply(Fetched& f) {
         status.weather = {};
     } else if (f.weather) {
         status.weather.place = settings::get(settings::kMeteoPlace);
-        if (dory::parseWeather(f.weatherBody, status.weather)) {
+        if (farouk::parseWeather(f.weatherBody, status.weather)) {
             settings::set(settings::kMeteoCache, f.weatherBody);
             weatherAtMs = static_cast<uint32_t>(esp_timer_get_time() / 1000);
             changed = true;
@@ -217,19 +217,19 @@ bool Platform::applyPending() {
     return apply(f);
 }
 
-bool Platform::completeTask(const dory::Task& t) {
+bool Platform::completeTask(const farouk::Task& t) {
     return act("POST", "/api/display/tasks/" + t.id + "/complete", "{\"occurrence_date\":\"" + t.dueDate + "\"}");
 }
 
-bool Platform::postpone(const dory::Task& t, const std::string& date) {
+bool Platform::postpone(const farouk::Task& t, const std::string& date) {
     return act("PATCH", "/api/display/tasks/" + t.id, "{\"due_date\":\"" + date + "\"}");
 }
 
-bool Platform::setPriority(const dory::Task& t, int priority) {
+bool Platform::setPriority(const farouk::Task& t, int priority) {
     return act("PATCH", "/api/display/tasks/" + t.id, "{\"priority\":" + std::to_string(priority) + "}");
 }
 
-bool Platform::deleteTask(const dory::Task& t) {
+bool Platform::deleteTask(const farouk::Task& t) {
     return act("PATCH", "/api/display/tasks/" + t.id, "{\"delete\":true}");
 }
 
@@ -281,7 +281,7 @@ void Platform::cancelRecording() {
     resumeSound();
 }
 
-dory::Dictation Platform::dictation() {
+farouk::Dictation Platform::dictation() {
     std::lock_guard<std::mutex> l(voiceMu_);
     return dict_;
 }
@@ -340,7 +340,7 @@ void Platform::voiceTask(void* arg) {
 void Platform::sendPassage(size_t from, size_t to, uint32_t gen) {
     size_t pcmSize = to - from, size = 44 + pcmSize;
     auto* wav = static_cast<uint8_t*>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM));
-    dory::VoiceResult out;
+    farouk::VoiceResult out;
     if (wav) {
         {
             // The buffer is reused by the next recording: copy under the lock.
@@ -354,7 +354,7 @@ void Platform::sendPassage(size_t from, size_t to, uint32_t gen) {
             net::Response r = net::uploadWav("/api/display/voice", wav, size, kTimezone);
             if (r.status == 0) {
                 out.status = "";  // offline
-            } else if (r.status != 200 || !dory::parseVoice(r.body, out)) {
+            } else if (r.status != 200 || !farouk::parseVoice(r.body, out)) {
                 ESP_LOGW(TAG, "voice: HTTP %d", r.status);
                 out = {};
                 out.status = "to_parse";
@@ -368,7 +368,7 @@ void Platform::sendPassage(size_t from, size_t to, uint32_t gen) {
     }
     std::lock_guard<std::mutex> l(voiceMu_);
     if (gen != dictGen_) return;
-    dory::addPassage(dict_, out);
+    farouk::addPassage(dict_, out);
     if (out.status != "ok") lost_.push_back({from, to});
 }
 
@@ -383,7 +383,7 @@ void Platform::scanSounds() {
     ESP_LOGI(TAG, "%u sound file(s) on the microSD", static_cast<unsigned>(files_.size()));
 }
 
-std::vector<dory::Services::SoundItem> Platform::soundList() {
+std::vector<farouk::Services::SoundItem> Platform::soundList() {
     std::vector<SoundItem> out;
     for (auto& f : files_) {
         int s = f.seconds();
@@ -392,7 +392,7 @@ std::vector<dory::Services::SoundItem> Platform::soundList() {
     }
     static const char* blurbs[] = {"Généré : moteur, souffle et grondement", "Généré : toutes les fréquences",
                                    "Généré : plus doux, comme la pluie", "Généré : grave, comme une cascade"};
-    for (int p = 0; p < dory::sounds::kCount; p++) out.push_back({dory::sounds::name(p), blurbs[p]});
+    for (int p = 0; p < farouk::sounds::kCount; p++) out.push_back({farouk::sounds::name(p), blurbs[p]});
     return out;
 }
 
@@ -433,8 +433,8 @@ void Platform::setVolume(int v) {
 uint32_t Platform::recordingMs() { return audio::elapsedMs(); }
 int Platform::recordingLevel() { return audio::level(); }
 
-bool Platform::createTasks(const std::vector<dory::Draft>& drafts, const std::string& transcript) {
-    net::Response r = net::request("POST", "/api/display/tasks", dory::createBody(drafts, kTimezone, transcript));
+bool Platform::createTasks(const std::vector<farouk::Draft>& drafts, const std::string& transcript) {
+    net::Response r = net::request("POST", "/api/display/tasks", farouk::createBody(drafts, kTimezone, transcript));
     if (r.status == 200) {
         etag_.clear();
         sync();
@@ -485,13 +485,13 @@ std::string Platform::version() { return esp_app_get_description()->version; }
 
 void Platform::checkUpdate() { ota::check(); }
 void Platform::installUpdate() { ota::install(); }
-dory::UpdateState Platform::updateState() { return ota::state(); }
+farouk::UpdateState Platform::updateState() { return ota::state(); }
 void Platform::startUsbDisk() {
     stopSound();  // the files are on the card
     files_.clear();
     usbdisk::start();
 }
-dory::UsbDisk Platform::usbDiskState() { return usbdisk::state(); }
+farouk::UsbDisk Platform::usbDiskState() { return usbdisk::state(); }
 void Platform::restart() {
     stopSound();
     ota::restart();
@@ -513,7 +513,7 @@ void Platform::setSpace(const std::string& id) {
 }
 
 void Platform::startSetup() { setupap::start(); }
-dory::SetupState Platform::setupState() { return setupap::state(); }
+farouk::SetupState Platform::setupState() { return setupap::state(); }
 void Platform::stopSetup() {
     setupap::stop();
     std::lock_guard<std::mutex> l(mu_);

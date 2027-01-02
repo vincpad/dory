@@ -17,11 +17,11 @@ import (
 )
 
 // Firmware updates (OTA) for the e-ink display: the server offers the image
-// found at pb_data/firmware/dory.bin (put there by `make firmware-publish`, or
+// found at pb_data/firmware/farouk.bin (put there by `make firmware-publish`, or
 // copied by hand in production). Its version is read from the ESP-IDF
 // application descriptor inside the image, so no manifest is needed.
 
-const firmwareFile = "dory.bin"
+const firmwareFile = "farouk.bin"
 
 // Firmware describes the offered image (GET /api/display/firmware).
 type Firmware struct {
@@ -31,7 +31,7 @@ type Firmware struct {
 	BuiltAt string `json:"built_at,omitempty"`
 }
 
-var errNotFirmware = errors.New("not a Dory ESP32 image")
+var errNotFirmware = errors.New("not a Farouk ESP32 image")
 
 // ESP-IDF image layout: a 24-byte image header, an 8-byte segment header,
 // then esp_app_desc_t (magic, secure_version, reserved[2], version[32],
@@ -55,7 +55,8 @@ func ReadFirmwareInfo(head []byte) (version, builtAt string, err error) {
 		return string(b)
 	}
 	d := head[appDescAt:]
-	if str(d[48:80]) != "dory" {
+	// "dory": images built before the project was renamed.
+	if p := str(d[48:80]); p != "farouk" && p != "dory" {
 		return "", "", errNotFirmware
 	}
 	return str(d[16:48]), str(d[96:112]) + " " + str(d[80:96]), nil

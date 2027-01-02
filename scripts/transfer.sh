@@ -3,7 +3,7 @@
 # local dev stack) to another (default: production), with their reminders and
 # labels. Dry run unless --apply.
 #
-#   scripts/transfer.sh --to-url https://dory.example.com [--to EMAIL] [--apply] [--with-done] [--from EMAIL]
+#   scripts/transfer.sh --to-url https://farouk.example.com [--to EMAIL] [--apply] [--with-done] [--from EMAIL]
 #
 # The destination password is asked for (or read from TO_PASSWORD); the
 # source defaults to the dev seed account (SRC_URL overrides the local stack).

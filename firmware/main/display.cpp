@@ -36,10 +36,10 @@ bool wake() {
 void full(const uint8_t* frame, bool clean) {
     if (!wake()) return;
     // A real full refresh every 5 screen changes, fast ones in between.
-    esp_err_t err = (clean || ++fasts % 5 == 0) ? epaper_3in97_display(panel, frame, dory::Canvas::kBytes)
-                                                 : epaper_3in97_display_fast(panel, frame, dory::Canvas::kBytes);
+    esp_err_t err = (clean || ++fasts % 5 == 0) ? epaper_3in97_display(panel, frame, farouk::Canvas::kBytes)
+                                                 : epaper_3in97_display_fast(panel, frame, farouk::Canvas::kBytes);
     if (err != ESP_OK) ESP_LOGE(TAG, "refresh: %s", esp_err_to_name(err));
-    std::memcpy(shown, frame, dory::Canvas::kBytes);
+    std::memcpy(shown, frame, farouk::Canvas::kBytes);
     partials = 0;
 }
 
@@ -62,22 +62,22 @@ bool init() {
     cfg.busy_gpio = board::kEpdBusy;
     cfg.clock_hz = 10 * 1000 * 1000;
     if (epaper_3in97_new(&cfg, &panel) != ESP_OK) return false;
-    shown = static_cast<uint8_t*>(heap_caps_malloc(dory::Canvas::kBytes, MALLOC_CAP_SPIRAM));
-    window = static_cast<uint8_t*>(heap_caps_malloc(dory::Canvas::kBytes, MALLOC_CAP_SPIRAM));
+    shown = static_cast<uint8_t*>(heap_caps_malloc(farouk::Canvas::kBytes, MALLOC_CAP_SPIRAM));
+    window = static_cast<uint8_t*>(heap_caps_malloc(farouk::Canvas::kBytes, MALLOC_CAP_SPIRAM));
     if (!shown || !window) return false;
-    std::memset(shown, 0, dory::Canvas::kBytes);  // forces a full first frame
+    std::memset(shown, 0, farouk::Canvas::kBytes);  // forces a full first frame
     partials = kMaxPartials;
     return wake();
 }
 
-void show(const uint8_t* frame, dory::Refresh mode) {
-    if (mode == dory::Refresh::None || !panel) return;
-    if (mode == dory::Refresh::Full || partials >= kMaxPartials) {
+void show(const uint8_t* frame, farouk::Refresh mode) {
+    if (mode == farouk::Refresh::None || !panel) return;
+    if (mode == farouk::Refresh::Full || partials >= kMaxPartials) {
         full(frame, false);
         return;
     }
     // Bounding box of the changed bytes, in panel coordinates.
-    constexpr int R = dory::Canvas::kRowBytes, H = dory::Canvas::kPanelHeight;
+    constexpr int R = farouk::Canvas::kRowBytes, H = farouk::Canvas::kPanelHeight;
     int top = H, bottom = -1, left = R, right = -1;
     for (int y = 0; y < H; y++) {
         const uint8_t* a = frame + y * R;
@@ -105,7 +105,7 @@ void show(const uint8_t* frame, dory::Refresh mode) {
         full(frame, false);
         return;
     }
-    std::memcpy(shown, frame, dory::Canvas::kBytes);
+    std::memcpy(shown, frame, farouk::Canvas::kBytes);
     partials++;
 }
 

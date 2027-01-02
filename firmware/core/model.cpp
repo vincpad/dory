@@ -4,7 +4,7 @@
 
 #include "cJSON.h"
 
-namespace dory {
+namespace farouk {
 namespace {
 
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
@@ -115,4 +115,4 @@ std::string createBody(const std::vector<Draft>& drafts, std::string_view timezo
     return out;
 }
 
-}  // namespace dory
+}  // namespace farouk

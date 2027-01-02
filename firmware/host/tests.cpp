@@ -9,7 +9,7 @@
 #include "sounds.h"
 #include "fake.h"
 
-using namespace dory;
+using namespace farouk;
 
 static int failures = 0;
 #define CHECK(cond)                                                       \
@@ -209,16 +209,16 @@ static void testSegmenter() {
 
 static void testSetup() {
     // Form and helpers.
-    auto f = setup::parseForm("ssid=Mon+r%C3%A9seau&pass=a%26b%3Dc&server=https%3A%2F%2Fdory.example.org%2F&empty=");
+    auto f = setup::parseForm("ssid=Mon+r%C3%A9seau&pass=a%26b%3Dc&server=https%3A%2F%2Ffarouk.example.org%2F&empty=");
     CHECK_EQ(f["ssid"], std::string("Mon réseau"));
     CHECK_EQ(f["pass"], std::string("a&b=c"));
     CHECK_EQ(f["empty"], std::string(""));
     CHECK_EQ(setup::urlDecode("100%"), std::string("100%"));
     CHECK_EQ(setup::htmlEscape("<b a=\"x\">&'"), std::string("&lt;b a=&quot;x&quot;&gt;&amp;&#39;"));
-    CHECK_EQ(setup::wifiQr("Dory-4F2A", "a;b:c"), std::string("WIFI:T:WPA;S:Dory-4F2A;P:a\\;b\\:c;;"));
-    CHECK_EQ(setup::normalizeServer(" HTTPS://dory.example.org/ "), std::string("https://dory.example.org"));
+    CHECK_EQ(setup::wifiQr("Farouk-4F2A", "a;b:c"), std::string("WIFI:T:WPA;S:Farouk-4F2A;P:a\\;b\\:c;;"));
+    CHECK_EQ(setup::normalizeServer(" HTTPS://farouk.example.org/ "), std::string("https://farouk.example.org"));
     CHECK_EQ(setup::normalizeServer("http://192.168.1.10:8092"), std::string("http://192.168.1.10:8092"));
-    CHECK_EQ(setup::normalizeServer("dory.example.org"), std::string(""));
+    CHECK_EQ(setup::normalizeServer("farouk.example.org"), std::string(""));
     CHECK_EQ(setup::normalizeServer("https://"), std::string(""));
     CHECK_EQ(setup::normalizeServer("https://a b"), std::string(""));
 
@@ -461,7 +461,7 @@ static void testPairing() {
     Rig r;
     for (int i = 0; i < 3; i++) r.press(Key::Down);  // Réglages
     r.press(Key::Ok);
-    r.press(Key::Ok);  // Associer à Dory
+    r.press(Key::Ok);  // Associer à Farouk
     r.wait(10);        // start: asks for a code
     CHECK_EQ(r.fake.calls.back(), std::string("pair"));
     r.wait(3100);
