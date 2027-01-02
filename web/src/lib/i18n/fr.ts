@@ -166,8 +166,11 @@ export const t = {
 	},
 	quick: {
 		label: 'Ajout rapide',
-		placeholder: 'Ajouter en langage naturel : « appeler le plombier mardi 9h urgent »',
+		placeholder:
+			'Nouvelle tâche, ou une phrase pour ✨ Analyser : « appeler le plombier mardi 9h urgent »',
 		analyze: 'Analyser',
+		analyzeHint: 'Analyser la phrase (date, projet, priorité, sous-tâches…)',
+		add: 'Ajouter',
 		analyzing: 'Analyse…',
 		dictate: 'Dicter',
 		stopDictation: 'Arrêter la dictée',

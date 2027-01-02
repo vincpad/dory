@@ -5,6 +5,7 @@
 	import { describeReminder, describeRRule } from '#lib/recurrence.ts';
 	import VoiceSession from './VoiceSession.svelte';
 	import { store } from '#lib/store.svelte.ts';
+	import type { Priority } from '#lib/types.ts';
 
 	interface Props {
 		/** In a project view, drafts without an explicit project go there. */
@@ -22,9 +23,49 @@
 	let message = $state('');
 	let editingRule = $state(false);
 	let voiceOpen = $state(false);
+	// Typed as is (Entrée, « Ajouter »): the chosen date, project, priority.
+	let dueDate = $state('');
+	let dueTime = $state('');
+	let priority = $state<Priority>(4);
+	let chosenProject = $state('');
+	const defaultProject = $derived(projectId || store.defaultProjectId());
+	const project = $derived(chosenProject || defaultProject);
 
-	async function analyze(event?: SubmitEvent) {
+	function resetChoices() {
+		dueDate = '';
+		dueTime = '';
+		priority = 4;
+		chosenProject = '';
+	}
+
+	async function add(event?: SubmitEvent) {
 		event?.preventDefault();
+		const title = text.trim();
+		if (!title || busy) return;
+		busy = true;
+		message = '';
+		try {
+			const task = await store.createTask({
+				title,
+				due_date: dueDate,
+				due_time: dueDate ? dueTime : '',
+				priority,
+				project_id: project
+			});
+			message = t.quick.saved(task.title);
+			text = '';
+			resetChoices();
+		} catch (err) {
+			console.error(err);
+			message = t.errors.generic;
+		} finally {
+			busy = false;
+		}
+	}
+
+	// « ✨ Analyser »: the LLM reads the sentence; the choices made here fill
+	// what it left out.
+	async function analyze() {
 		const input = text.trim();
 		if (!input || busy) return;
 		busy = true;
@@ -34,7 +75,12 @@
 			if (res.status === 'ok' && res.draft) {
 				const d = res.draft;
 				const isInbox = store.project(d.project_id)?.is_inbox ?? true;
-				if (projectId && isInbox) d.project_id = projectId;
+				if (isInbox && (chosenProject || projectId)) d.project_id = project;
+				if (!d.due_date && dueDate) {
+					d.due_date = dueDate;
+					d.due_time = dueTime;
+				}
+				if (d.priority === 4) d.priority = priority;
 				draft = d;
 				rawText = input;
 				warnings = res.warnings;
@@ -63,6 +109,7 @@
 			message = t.quick.saved(task.title);
 			cancel();
 			text = '';
+			resetChoices();
 		} catch (err) {
 			console.error(err);
 			message = t.errors.generic;
@@ -84,7 +131,7 @@
 	};
 </script>
 
-<form class="quick" onsubmit={analyze} aria-label={t.quick.label}>
+<form class="quick" onsubmit={add} aria-label={t.quick.label}>
 	<input
 		bind:value={text}
 		placeholder={t.quick.placeholder}
@@ -92,21 +139,53 @@
 		maxlength="2000"
 		disabled={busy}
 	/>
-	<button
-		type="button"
-		class="mic"
-		aria-label={t.voice.open}
-		title={t.voice.open}
-		onclick={() => {
-			message = '';
-			voiceOpen = true;
-		}}
-	>
-		🎤
-	</button>
-	<button type="submit" class="btn primary" disabled={busy || !text.trim()}>
-		{busy && !draft ? t.quick.analyzing : t.quick.analyze}
-	</button>
+	<div class="bar">
+		<div class="chips">
+			<DueField bind:date={dueDate} bind:time={dueTime} />
+			<label class="chip">
+				<span>#</span>
+				<select
+					value={project}
+					onchange={(e) => (chosenProject = e.currentTarget.value)}
+					aria-label={t.task.project}
+				>
+					{#each store.myProjects as p (p.id)}
+						<option value={p.id}>{projectLabel(p.id)}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="chip p{priority}">
+				<span>⚑</span>
+				<select bind:value={priority} aria-label={t.task.priority}>
+					{#each [1, 2, 3, 4] as p (p)}<option value={p}>P{p}</option>{/each}
+				</select>
+			</label>
+		</div>
+		<button
+			type="button"
+			class="mic"
+			aria-label={t.voice.open}
+			title={t.voice.open}
+			onclick={() => {
+				message = '';
+				voiceOpen = true;
+			}}
+		>
+			🎤
+		</button>
+		<button
+			type="button"
+			class="btn"
+			title={t.quick.analyzeHint}
+			onclick={analyze}
+			disabled={busy || !text.trim()}
+		>
+			✨ {busy && !draft ? t.quick.analyzing : t.quick.analyze}
+		</button>
+		<button type="submit" class="btn primary" disabled={busy || !text.trim()}>
+			{t.quick.add}
+		</button>
+	</div>
 </form>
 
 {#if message}<p class="message" role="status">{message}</p>{/if}
@@ -243,13 +322,24 @@
 <style>
 	.quick {
 		display: flex;
+		flex-direction: column;
 		gap: 6px;
 		margin: 4px 0 8px;
 	}
 
-	.quick input {
-		flex: 1;
+	.quick > input {
 		padding: 8px 10px;
+	}
+
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+
+	.bar .chips {
+		flex: 1;
 	}
 
 	.mic {

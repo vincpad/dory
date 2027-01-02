@@ -1,6 +1,6 @@
 // Natural-language quick add, against the dev stack's fake LLM provider
 // (compose.dev.yml forces LLM_PROVIDER=fake).
-import { expect, test } from './fixtures';
+import { expect, parisDate, test } from './fixtures';
 
 test.use({ locale: 'en-US' });
 
@@ -45,8 +45,9 @@ test('quick add: editable preview, then save', async ({ loggedIn: page, api }) =
 
 test('quick add: recurrence and subtasks from one sentence', async ({ loggedIn: page, api }) => {
 	const input = page.getByRole('textbox', { name: 'Ajout rapide' });
+	const analyze = page.getByRole('button', { name: 'Analyser' });
 	await input.fill('tous les lundis sortir les poubelles');
-	await input.press('Enter');
+	await analyze.click();
 	const preview = page.getByRole('region', { name: 'Aperçu de la tâche' });
 	await expect(preview.getByTestId('recurrence-chip')).toContainText('Tous les lundis');
 	await preview.getByRole('button', { name: 'Enregistrer' }).click();
@@ -56,7 +57,7 @@ test('quick add: recurrence and subtasks from one sentence', async ({ loggedIn: 
 	expect(weekly.recurrence_mode).toBe('fixed');
 
 	await input.fill('préparer la valise : passeport, chargeur et maillot');
-	await input.press('Enter');
+	await analyze.click();
 	const subtasks = preview.getByRole('list', { name: 'Sous-tâches' });
 	await expect(subtasks.getByRole('textbox')).toHaveCount(3);
 	await preview.getByRole('button', { name: 'Retirer la sous-tâche Chargeur' }).click();
@@ -68,6 +69,28 @@ test('quick add: recurrence and subtasks from one sentence', async ({ loggedIn: 
 	const parent = page.locator('[data-title="Préparer la valise"]');
 	await expect(parent.getByTestId('progress').first()).toHaveText('☑ 0/2');
 	await expect(parent.locator('.children [data-testid="task-row"]')).toHaveCount(2);
+});
+
+test('quick add: the text as typed, with a date and a priority, without the LLM', async ({
+	loggedIn: page,
+	api
+}) => {
+	const form = page.getByRole('form', { name: 'Ajout rapide' });
+	await form.getByRole('textbox', { name: 'Ajout rapide' }).fill('rappeler le garage demain');
+	await form.getByTestId('due-field').click();
+	await form.getByRole('button', { name: /^Demain/ }).click();
+	await form.getByLabel('Priorité').selectOption('2');
+	await form.getByRole('textbox', { name: 'Ajout rapide' }).press('Enter');
+	await expect(page.getByRole('status')).toContainText('« rappeler le garage demain » ajoutée.');
+	await expect(page.getByRole('region', { name: 'Aperçu de la tâche' })).toHaveCount(0);
+	// The choices are reset for the next one.
+	await expect(form.getByTestId('due-field')).not.toContainText('Demain');
+
+	const task = await api.findTask('rappeler le garage demain');
+	expect(task.due_date).toBe(parisDate(1));
+	expect(task.priority).toBe(2);
+	expect(task.raw_input).toBe('');
+	expect(task.status).not.toBe('to_parse');
 });
 
 test('quick add: provider failure saves the raw text as to_parse', async ({
